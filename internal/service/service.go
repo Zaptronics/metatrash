@@ -362,6 +362,14 @@ func (s *Service) dispatchRepository(ctx context.Context, r *repository, space, 
 		v := value.(WriteResult)
 		v.Hint = s.unpushedHint(ctx, r, v.NewState, in.Path)
 		return v, nil
+	case "deleteFolder":
+		if !validPath(in.Path) {
+			return nil, invalid("The folder's path is required, without a slash at the end; the space's top folder can't be deleted.")
+		}
+		if !hashPattern.MatchString(in.IfInState) {
+			return nil, invalid("ifInState must be a commit hash from read/list.")
+		}
+		return s.queued(ctx, r, func() (any, error) { return s.deleteFolder(ctx, r, space, in) })
 	case "write", "move", "delete":
 		if op == "write" && in.FromTemplate != "" {
 			if in.Text != nil {

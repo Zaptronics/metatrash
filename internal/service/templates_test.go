@@ -246,7 +246,7 @@ func TestSiteOffersFromTemplate(t *testing.T) {
 		t.Fatalf("site resources: %q", siteResources["from-template"])
 	}
 	for resource := range siteResources {
-		if !strings.Contains(siteResources[resource], "GET") && !strings.Contains(siteResources[resource], "POST") && !strings.Contains(siteResources[resource], "PUT") {
+		if !strings.Contains(siteResources[resource], "GET") && !strings.Contains(siteResources[resource], "POST") && !strings.Contains(siteResources[resource], "PUT") && !strings.Contains(siteResources[resource], "DELETE") {
 			t.Errorf("%s: %q", resource, siteResources[resource])
 		}
 	}

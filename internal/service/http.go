@@ -319,6 +319,12 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 		if r.Method == "GET" {
 			op = "export"
 		}
+	case "folder":
+		// Deleting a whole folder (0.107.0, folder_delete.go).
+		allow = "DELETE"
+		if r.Method == "DELETE" {
+			op = "deleteFolder"
+		}
 	case "move", "append":
 		allow = "POST"
 		if r.Method == "POST" {
@@ -440,7 +446,7 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 		sendError(w, problem(405, "invalid_request", "Unsupported method."))
 		return
 	}
-	write := op == "write" || op == "edit" || op == "append" || op == "move" || op == "delete" || op == "pull" || op == "push" || op == "reviews" || op == "upload" || op == "configure" || op == "rerun" || op == "fromTemplate"
+	write := op == "write" || op == "edit" || op == "append" || op == "move" || op == "delete" || op == "deleteFolder" || op == "pull" || op == "push" || op == "reviews" || op == "upload" || op == "configure" || op == "rerun" || op == "fromTemplate"
 	repo, space, err := access(write)
 	if err != nil {
 		var p *Error
@@ -716,7 +722,7 @@ func parseQuery(raw, op string) (Input, error) {
 		for _, k := range []string{"query", "prefix", "regex", "ignoreCase", "context", "limit", "revision", "rank"} {
 			allowed[k] = true
 		}
-	case "write", "delete":
+	case "write", "delete", "deleteFolder":
 		allowed["path"] = true
 	case "list":
 		allowed["prefix"], allowed["limit"], allowed["cursor"], allowed["blobs"], allowed["after"], allowed["since"] = true, true, true, true, true, true

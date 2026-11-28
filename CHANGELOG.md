@@ -1,10 +1,17 @@
 # Changelog
 
-## 0.106.0 - Bigger list pages (2026-11-28)
+## 0.107.0 - Deleting a folder (2026-11-29)
+
+- **A whole folder can be deleted** (Dave, small bugs batch item 7: on the website, Delete on a folder answered "File or revision not found", and a folder holding only its own AGENTS.md and .metatrash.json could not be removed anywhere). `DELETE /api/v1/spaces/{space}/folder?path=<folder>` (and the site and OAuth resources) with `{"ifInState", "strict"?}` removes every file under the folder, subfolders and the folder's own files included, in one commit, and the folder files of parents it leaves empty, as a file delete does. It answers `{space, oldState, newState, folder, deleted, rebased?}`. Refused: the space root, a path ending in `/`, a folder that is, holds or sits inside a GitHub folder (`protected_file`), any folder holding a file locked against the writer (`read_only_file`, nothing deleted), more than 5,000 files, and a missing folder (404, "There is no folder ..."). With an older ifInState and `strict: false` it goes ahead only when nothing under the folder changed, no file added either. MCP's `delete` is unchanged (files only; tool schema unchanged). `folder_delete.go` (new), `http.go`, `site_api.go`, `service.go`.
+- Site app: Slate Viewer 0.53.0 (Delete on a folder uses it).
+- Tests: `TestDeleteFolder` (an empty folder, a folder with a subfolder in one commit, a sibling left alone, rebased vs added file, strict, a locked file, the root and bad paths, GET refused, an emptied parent removed); `TestSiteOffersFromTemplate` allows a DELETE-only resource. No schema, grant, configuration or dependency change. See docs/release-0.107.0.md.
+
+## 0.106.0 - Bigger list pages and versioned Slate addresses (2026-11-28)
 
 - **A list page may hold up to 1,000 files** (Dave, small bugs batch: opening dave-zap/metatrash, about 2,787 files, took 28 list requests one after another, 3.1 s, on the site). `limit` on `files` (REST, site and OAuth resources) now goes up to `maxListLimit` (1,000; 100 before); history pages stay at 100 and search at its own maximum; the MCP tool schema keeps 100 as the most an agent asks for, so agents keep reading small pages. Every page already sorted the whole snapshot, so a tenth of the pages is a tenth of that work. Older clients asking 100 are unchanged. `service.go` (`page`), `http.go` (`parseQuery`).
+- **Slate's files get versioned addresses** (Dave, small ideas item 15: with fixed names, a cache in front of the site such as Cloudflare could keep serving an old Slate after a release). The app page links `/assets/slate.js?v=<hash>` and `/assets/slate.css?v=<hash>`, the hash being the first 16 hex digits of the SHA-256 of the file this server sends (embedded or the frontend bundle's), worked out once per file. That address answers `Cache-Control: public, max-age=31536000, immutable`; the plain address or an old hash answers `no-cache`, and every answer has an `ETag`, so a check of an unchanged file is a 304. Slate finds `mermaid/`, `languages/` and `charts/` next to its own address, so they are unaffected. `editor_version.go` (new), `browser.go`, `app_http.go`.
 - Site app: Slate Viewer 0.52.0 (lists a space 1,000 files a page, then refreshes with `since=` changes only).
-- Tests: `TestListPageLimit` (1,000 in one page, 100 still pages, 1,001 and history 101 refused, query parsing). No schema, grant, configuration, tool schema or dependency change. See docs/release-0.106.0.md.
+- Tests: `TestListPageLimit` (1,000 in one page, 100 still pages, 1,001 and history 101 refused, query parsing), `TestSlateVersionedAddresses` (the page links both hashes, a year for the current hash, `no-cache` otherwise, 304 on a matching ETag). No schema, grant, configuration, tool schema or dependency change. See docs/release-0.106.0.md.
 
 ## 0.105.0 - Record pointers and the record filter hook (2026-11-28)
 
