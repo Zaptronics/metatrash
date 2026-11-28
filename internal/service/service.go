@@ -757,12 +757,23 @@ func (s *Service) listChanges(ctx context.Context, r *repository, space, state s
 	return result, nil
 }
 
+// maxListLimit is the most files one list page holds (0.106.0; 100 before).
+// The site's Files list asks for whole spaces, and 28 requests one after
+// another for 2,787 files took 3 seconds; a tenth of the pages does the same
+// work on the server (each page sorts the same snapshot) with a tenth of the
+// round trips. History pages stay at 100.
+const maxListLimit = 1000
+
 func (s *Service) page(ctx context.Context, r *repository, space, op string, in Input) (any, error) {
 	if in.Limit == 0 {
 		in.Limit = 50
 	}
-	if in.Limit < 1 || in.Limit > 100 {
-		return nil, invalid("limit must be 1..100.")
+	top := 100
+	if op == "list" {
+		top = maxListLimit
+	}
+	if in.Limit < 1 || in.Limit > top {
+		return nil, invalid(fmt.Sprintf("limit must be 1..%d.", top))
 	}
 	filter := in.Prefix
 	if op == "history" {

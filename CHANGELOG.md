@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.106.0 - Bigger list pages (2026-11-28)
+
+- **A list page may hold up to 1,000 files** (Dave, small bugs batch: opening dave-zap/metatrash, about 2,787 files, took 28 list requests one after another, 3.1 s, on the site). `limit` on `files` (REST, site and OAuth resources) now goes up to `maxListLimit` (1,000; 100 before); history pages stay at 100 and search at its own maximum; the MCP tool schema keeps 100 as the most an agent asks for, so agents keep reading small pages. Every page already sorted the whole snapshot, so a tenth of the pages is a tenth of that work. Older clients asking 100 are unchanged. `service.go` (`page`), `http.go` (`parseQuery`).
+- Site app: Slate Viewer 0.52.0 (lists a space 1,000 files a page, then refreshes with `since=` changes only).
+- Tests: `TestListPageLimit` (1,000 in one page, 100 still pages, 1,001 and history 101 refused, query parsing). No schema, grant, configuration, tool schema or dependency change. See docs/release-0.106.0.md.
+
 ## 0.105.0 - Record pointers and the record filter hook (2026-11-28)
 
 - **Record pointers** (Dave, collaborative forms and workflows slice 2): a new kind of file whose text names a record an extension keeps (`record`, and optional `section`, `step`, `org`, `form`, `from`) instead of holding content. Only extension code writes one: `extension.FileChange.Record` in `SpaceFiles.Apply`, or `extension.RecordWriter.OpenSpace` (the module's Host) outside a tool call, in account spaces only. The index marks it (`record` on the file), as it marks virtual files, so the same text from anywhere else is never one, and writing it to a new path is refused (`record_pointer`). Writes, edits, appends and uploads over a pointer are refused (`record_pointer`); writing back its unchanged text (an older sync client) changes nothing; moving it within its space keeps it working; a GitHub pull over it makes an ordinary file. Without an extension that answers for records, nothing can make one, and any that exist read blank.

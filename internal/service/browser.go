@@ -92,10 +92,15 @@ func (h *httpAdapter) serveAsset(w http.ResponseWriter, r *http.Request) bool {
 		}
 		data, kind = b.ShareImage, "image/png"
 		w.Header().Set("Cache-Control", "public, max-age=86400")
-	case "/assets/slate.js":
-		data, kind = h.editorAsset("slate.js", slateJS), "text/javascript; charset=utf-8"
-	case "/assets/slate.css":
-		data, kind = h.editorAsset("slate.css", slateCSS), "text/css; charset=utf-8"
+	case "/assets/slate.js", "/assets/slate.css":
+		name := strings.TrimPrefix(r.URL.Path, "/assets/")
+		data, kind = h.editorAsset(name, slateJS), "text/javascript; charset=utf-8"
+		if name == "slate.css" {
+			data, kind = h.editorAsset(name, slateCSS), "text/css; charset=utf-8"
+		}
+		if h.editorUnchanged(w, r, data) {
+			return true
+		}
 	case "/assets/charts/charts.js":
 		data, kind = chartsJS, "text/javascript; charset=utf-8"
 		if bundle := h.service.frontend; bundle != nil && len(bundle.editor["charts/charts.js"]) != 0 {

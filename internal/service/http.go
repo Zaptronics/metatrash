@@ -780,8 +780,11 @@ func parseQuery(raw, op string) (Input, error) {
 	if _, ok := q["limit"]; ok {
 		in.Limit, err = strconv.Atoi(q.Get("limit"))
 		top := 100
-		if op == "search" {
+		switch op {
+		case "search":
 			top = maxSearchLimit
+		case "list":
+			top = maxListLimit
 		}
 		if err != nil || in.Limit < 1 || in.Limit > top {
 			return in, invalid(fmt.Sprintf("limit must be 1..%d.", top))

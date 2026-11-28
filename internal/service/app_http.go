@@ -121,9 +121,9 @@ var appTemplate = template.Must(template.New("app").Parse(`<!doctype html>
 {{if .Markdown}}<link rel="alternate" type="text/markdown" href="{{.BasePath}}{{.Markdown}}">
 {{end}}
 <script src="{{.BasePath}}/assets/app-start.js" nonce="{{.Nonce}}"></script>
-<link rel="stylesheet" href="{{.BasePath}}/assets/slate.css">
+<link rel="stylesheet" href="{{.BasePath}}/assets/slate.css?v={{.SlateCSS}}">
 {{range .Build.CSS}}<link rel="stylesheet" href="{{$.BasePath}}/app/{{.}}">
-{{end}}<script src="{{.BasePath}}/assets/slate.js"></script>
+{{end}}<script src="{{.BasePath}}/assets/slate.js?v={{.SlateJS}}"></script>
 </head>
 <body>
 <div id="app"></div>
@@ -221,9 +221,11 @@ func (h *httpAdapter) writeAppPage(w http.ResponseWriter, build *appBuild, page 
 	}
 	_ = appTemplate.Execute(w, struct {
 		Config, Title, BasePath, Nonce, Markdown, Description, SiteName, ShareImage string
+		SlateJS, SlateCSS                                                           string
 		Home, NoIndex                                                               bool
 		Build                                                                       *appBuild
-	}{string(encoded), page.Title, h.basePath, nonce, page.Markdown, h.homeDescription(), h.service.brandName(), shareImage, page.Home, page.NoIndex, build})
+	}{string(encoded), page.Title, h.basePath, nonce, page.Markdown, h.homeDescription(), h.service.brandName(), shareImage,
+		editorVersion(h.editorAsset("slate.js", slateJS)), editorVersion(h.editorAsset("slate.css", slateCSS)), page.Home, page.NoIndex, build})
 }
 
 // serveAppHome answers / with the app on the docs space's about.md (0.95.5;
