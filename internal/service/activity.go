@@ -52,6 +52,9 @@ type ActivityItem struct {
 	Ahead int `json:"ahead,omitempty"`
 	// RetryAt is when a failed or retrying conversion is tried again.
 	RetryAt string `json:"retryAt,omitempty"`
+	// Reason is why a conversion failed, in a word (0.109.0): unreachable,
+	// busy, timeout, no_text, too_big, missing_content or error.
+	Reason string `json:"reason,omitempty"`
 	// From is the original's path now, on a converted page.
 	From string `json:"from,omitempty"`
 	// Who is the person present; Action the folder action's name.
@@ -91,6 +94,9 @@ type doclingFailure struct {
 	why     string
 	soon    bool
 	at, due time.Time
+	// reason is why in a word, for the page's pop-up (0.109.0,
+	// doclingReason).
+	reason string
 }
 
 // note records pairing's word on path in space. Callers hold q.mu.
@@ -216,7 +222,7 @@ func (q *doclingQueue) activity(r *repository, files map[string]record) []Activi
 			if !ok || now.After(fail.due) {
 				continue
 			}
-			item := ActivityItem{Kind: "conversion", Path: p, State: "failed", Since: stamp(fail.at), RetryAt: stamp(fail.due),
+			item := ActivityItem{Kind: "conversion", Path: p, State: "failed", Since: stamp(fail.at), RetryAt: stamp(fail.due), Reason: fail.reason,
 				Message: "Docling couldn't convert this " + label + ": " + fail.why + ". Agents read its plain text instead."}
 			if fail.soon {
 				item.State = "retrying"

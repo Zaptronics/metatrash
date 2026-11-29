@@ -58,6 +58,20 @@ var helpGroups = []HelpGroup{
                                 (default /etc/metatrash/spaces.json) and -data
                                 DIR (default /var/lib/metatrash); run them as
                                 root or the service account`},
+	{Name: "virtual-files", Summary: "virtual files' content in the bucket", AccountConfig: true,
+		Subcommands: []string{"check", "owner", "claim", "sweep"},
+		Detail: `  virtual-files check [<space>] [-json]
+                                list every current virtual file whose content
+                                (or its text) is missing from the bucket: space,
+                                path, size, when uploaded, sha256. Changes nothing
+  virtual-files owner [-json]   which server the bucket belongs to; only that
+                                server's daily sweep deletes from it
+  virtual-files claim [-force]  mark the bucket as this server's (files/owner.json).
+                                Run it once on the server that owns the bucket;
+                                -force replaces a marker naming another server
+  virtual-files sweep -dry-run [<space>] [-json]
+                                what the daily sweep would delete, deleting nothing
+  <space> is owner/slug or a space ID. -data defaults to /var/lib/metatrash.`},
 	{Name: "users", Summary: "accounts", AccountConfig: true,
 		Subcommands: []string{"list", "show", "usage", "email-login", "set-limit", "rename"},
 		Detail: `  users list [-json]            list accounts with their spaces and sign-in methods

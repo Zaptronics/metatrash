@@ -213,6 +213,9 @@ type doclingJob struct {
 	r    *repository
 	info VirtualInfo
 	key  string
+	// fresh converts again although Markdown is stored (0.109.0,
+	// docling_fresh.go).
+	fresh bool
 }
 
 // doclingQueue converts PDFs in the background.
@@ -249,6 +252,12 @@ type doclingQueue struct {
 	running  map[string]time.Time
 	failures map[string]doclingFailure
 	notes    map[string]map[string]pathNote
+	// Convert again (0.109.0, docling_fresh.go): keys asked for while
+	// queued or converting, each key's last result, and each person's
+	// recent requests.
+	freshWant map[string]bool
+	freshDone map[string]freshResult
+	freshUse  map[string][]time.Time
 }
 
 // doclingRetrySoon marks a failure of the converter rather than of the PDF
@@ -261,7 +270,8 @@ const doclingRetrySoonAfter = 15 * time.Minute
 
 func newDoclingQueue(s *Service, d *doclingSettings) *doclingQueue {
 	q := &doclingQueue{s: s, settings: d, jobs: make(chan doclingJob, doclingQueueSize), pending: map[string]bool{}, missing: map[string]time.Time{}, failed: map[string]time.Time{}, tries: map[string]int{}, gaveUp: map[string]bool{}, pairWant: map[string][]string{},
-		queuedAt: map[string]time.Time{}, running: map[string]time.Time{}, failures: map[string]doclingFailure{}, notes: map[string]map[string]pathNote{}}
+		queuedAt: map[string]time.Time{}, running: map[string]time.Time{}, failures: map[string]doclingFailure{}, notes: map[string]map[string]pathNote{},
+		freshWant: map[string]bool{}, freshDone: map[string]freshResult{}, freshUse: map[string][]time.Time{}}
 	q.version, q.ident = d.version, d.ident
 	q.run = q.convertFile
 	if d.url != "" {
@@ -293,6 +303,10 @@ func (q *doclingQueue) start(ctx context.Context) {
 				case j := <-q.jobs:
 					q.mu.Lock()
 					q.running[j.key] = time.Now()
+					if q.freshWant[j.key] {
+						j.fresh = true
+						delete(q.freshWant, j.key)
+					}
 					q.mu.Unlock()
 					err := q.convert(ctx, j)
 					q.mu.Lock()
@@ -301,9 +315,12 @@ func (q *doclingQueue) start(ctx context.Context) {
 					delete(q.queuedAt, j.key)
 					now := time.Now()
 					var soon doclingRetrySoon
+					if j.fresh {
+						q.freshFinished(j.key, err, now)
+					}
 					if errors.As(err, &soon) {
 						q.failed[j.key] = now.Add(doclingRetrySoonAfter - doclingRetryAfter)
-						q.failures[j.key] = doclingFailure{why: soon.Error(), soon: true, at: now, due: now.Add(doclingRetrySoonAfter)}
+						q.failures[j.key] = doclingFailure{why: soon.Error(), soon: true, at: now, due: now.Add(doclingRetrySoonAfter), reason: doclingReason(err)}
 					} else if err != nil {
 						q.failed[j.key] = now
 						q.tries[j.key]++
@@ -315,12 +332,20 @@ func (q *doclingQueue) start(ctx context.Context) {
 							delete(q.tries, j.key)
 							delete(q.failures, j.key)
 						} else {
-							q.failures[j.key] = doclingFailure{why: err.Error(), at: now, due: now.Add(doclingRetryAfter)}
+							q.failures[j.key] = doclingFailure{why: err.Error(), at: now, due: now.Add(doclingRetryAfter), reason: doclingReason(err)}
 						}
 					} else {
 						delete(q.missing, j.key)
 						delete(q.failures, j.key)
 						delete(q.tries, j.key)
+						// A success ends any rest an earlier failure started.
+						delete(q.failed, j.key)
+						delete(q.gaveUp, j.key)
+					}
+					// Asked to convert again while this ran: once more, fresh.
+					again := q.freshWant[j.key] && ctx.Err() == nil
+					if again {
+						delete(q.freshWant, j.key)
 					}
 					for key, f := range q.failures {
 						if now.After(f.due) {
@@ -336,6 +361,9 @@ func (q *doclingQueue) start(ctx context.Context) {
 						}
 					}
 					q.mu.Unlock()
+					if again {
+						q.enqueueFresh(j.r, j.info)
+					}
 					if err != nil && ctx.Err() == nil {
 						log.Printf("docling: space %s, file %s: %v", j.r.id, j.info.SHA256[:12], err)
 					}
@@ -524,10 +552,13 @@ func (q *doclingQueue) convert(ctx context.Context, j doclingJob) error {
 	if store == nil {
 		return fmt.Errorf("no space-files bucket")
 	}
-	// Another server, or an earlier run, may have made it already.
-	if b, err := store.get(ctx, j.key); err == nil {
-		q.s.virtualTexts.add(j.key, string(b))
-		return nil
+	// Another server, or an earlier run, may have made it already; a fresh
+	// conversion makes it again and replaces it.
+	if !j.fresh {
+		if b, err := store.get(ctx, j.key); err == nil {
+			q.s.virtualTexts.add(j.key, string(b))
+			return nil
+		}
 	}
 	dir, err := os.MkdirTemp("", "metatrash-docling-*")
 	if err != nil {
@@ -556,7 +587,7 @@ func (q *doclingQueue) convert(ctx context.Context, j doclingJob) error {
 	if err := store.put(ctx, j.key, "text/markdown; charset=utf-8", []byte(text)); err != nil {
 		return err
 	}
-	q.s.virtualTexts.add(j.key, text)
+	q.s.virtualTexts.replace(j.key, text)
 	return nil
 }
 

@@ -42,6 +42,10 @@ var commandUsage = map[string]string{
 	"spaces rename":        "spaces rename <owner/slug|id> <new name> [-slug NEW-SLUG]",
 	"search-index status":  "search-index status [<space>] [-json] [-config FILE] [-data DIR]",
 	"search-index rebuild": "search-index rebuild <space>|-all [-config FILE] [-data DIR]",
+	"virtual-files check":  "virtual-files check [<space>] [-json] [-data DIR]",
+	"virtual-files owner":  "virtual-files owner [-json]",
+	"virtual-files claim":  "virtual-files claim [-force]",
+	"virtual-files sweep":  "virtual-files sweep -dry-run [<space>] [-json] [-data DIR]",
 }
 
 // runCommand runs a console command; the service starts only when the first
@@ -78,6 +82,8 @@ func Run(name string, args []string) error {
 		return checkCommand(args)
 	case "search-index":
 		return searchIndexCommand(args)
+	case "virtual-files":
+		return virtualFilesCommand(args)
 	}
 	printUsage(os.Stderr)
 	return fmt.Errorf("unknown command %q", name)

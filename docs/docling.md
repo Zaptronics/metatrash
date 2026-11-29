@@ -57,6 +57,15 @@ reading order across columns, and OCR for scanned pages.
   the new page for 15 minutes. It also lists folder action jobs and who has
   the space open on the site. The site's Files list shows it (Slate Viewer
   0.30.0). The queue keeps this in memory, so a restart forgets it.
+- **Converting again** (0.109.0). The Markdown is kept by content and
+  converter, so the same file always gets its first result, and a failed one
+  rests for a day (for good after three tries). `POST
+  .../convert?path=<file>` (site and OAuth resources) converts one file again
+  regardless, replacing its Markdown; `GET` the same says how it goes
+  (`queued`, `converting`, `converted`, `failed` with `reason`, `idle`).
+  Twenty a person an hour. Slate Viewer's Convert to Markdown uses it (0.57.0).
+  Failed conversions in activity carry `reason` (`unreachable`, `busy`,
+  `timeout`, `no_text`, `too_big`, `missing_content` or `error`).
 
 ## Where it runs
 

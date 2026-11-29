@@ -397,6 +397,19 @@ func (c *textCache) add(key, text string) {
 	}
 }
 
+// replace adds text under key in place of what is kept (0.109.0: a fresh
+// conversion's Markdown).
+func (c *textCache) replace(key, text string) {
+	c.mu.Lock()
+	if e, ok := c.entries[key]; ok {
+		c.bytes -= len(e.Value.(*textEntry).text)
+		c.order.Remove(e)
+		delete(c.entries, key)
+	}
+	c.mu.Unlock()
+	c.add(key, text)
+}
+
 // virtualContent is a virtual file's content.
 func (s *Service) virtualContent(ctx context.Context, r *repository, v VirtualInfo) ([]byte, error) {
 	store, _ := s.spaceFiles()

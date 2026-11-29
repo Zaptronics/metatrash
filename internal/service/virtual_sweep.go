@@ -18,6 +18,9 @@ import (
 // the history says: an upload stores its content before it commits the
 // pointer, so a sweep running in between must not take it.
 //
+// It deletes only from a bucket whose files/owner.json names this server
+// (0.109.0, virtual_owner.go).
+//
 // In B2 a delete hides the object; the bucket's lifecycle rule for files/
 // deletes hidden objects after a few days (docs/deployment.md), which
 // leaves time to recover from a mistake.
@@ -39,10 +42,21 @@ type sweepResult struct {
 // sweepVirtual sweeps every loaded account space.
 func (s *Service) sweepVirtual(ctx context.Context, now time.Time) {
 	store, _ := s.spaceFiles()
-	sweeper, ok := store.(objectSweeper)
+	bucket, ok := store.(bucketStore)
 	if !ok {
 		return
 	}
+	// A bucket another server shares is never swept (0.109.0,
+	// virtual_owner.go).
+	origin := ""
+	if s.accounts != nil {
+		origin = s.accounts.config.Origin
+	}
+	if err := sweepAllowed(ctx, bucket, origin); err != nil {
+		log.Printf("virtual files sweep: refused, nothing deleted: %v", err)
+		return
+	}
+	var sweeper objectSweeper = bucket
 	s.ownedMu.RLock()
 	repos := make([]*repository, 0, len(s.ownedRepos))
 	for _, r := range s.ownedRepos {

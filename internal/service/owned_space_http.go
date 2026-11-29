@@ -253,6 +253,10 @@ func (h *httpAdapter) serveSpacePage(w http.ResponseWriter, r *http.Request, cli
 			h.redirectToLogin(w, r)
 			return
 		}
+		if browsing(r, markdown || raw || export) {
+			h.leaveMissingPage(w, r, "")
+			return
+		}
 		sendError(w, missing())
 		return
 	}
@@ -326,6 +330,10 @@ func (h *httpAdapter) serveSpacePage(w http.ResponseWriter, r *http.Request, cli
 		title = brandText(h.service.brandName(), "Metatrash docs")
 	}
 	if isFolder {
+		if browsing(r, markdown) && !hasFilesUnder(files, folder) {
+			h.leaveMissingPage(w, r, spaceHomeFor(files, repo.homePage(ctx, files), path, root))
+			return
+		}
 		serveFolder(w, r, repo, files, folder, title, h.publicOrigin, root, markdown)
 		return
 	}
@@ -336,6 +344,10 @@ func (h *httpAdapter) serveSpacePage(w http.ResponseWriter, r *http.Request, cli
 	file, exists := files[path]
 	if !exists {
 		if !raw && redirectToFolder(w, r, files, path, root) {
+			return
+		}
+		if browsing(r, markdown || raw) {
+			h.leaveMissingPage(w, r, spaceHomeFor(files, repo.homePage(ctx, files), path, root))
 			return
 		}
 		sendError(w, missing())
@@ -488,4 +500,49 @@ func wantsPage(r *http.Request) bool {
 		return mode == "navigate"
 	}
 	return strings.Contains(r.Header.Get("Accept"), "text/html")
+}
+
+// browsing reports whether r is a person opening a page in the browser's
+// address bar (0.108.1): a navigation that asks for neither the file's
+// Markdown nor its bytes. Programs (web_fetch, configure, scripts) don't
+// send Sec-Fetch-Mode: navigate, so they still get the 404 they can act on.
+func browsing(r *http.Request, file bool) bool {
+	return !file && r.Header.Get("Sec-Fetch-Mode") == "navigate"
+}
+
+// hasFilesUnder reports whether files holds anything in folder.
+func hasFilesUnder(files map[string]record, folder string) bool {
+	prefix := folder + "/"
+	for path := range files {
+		if strings.HasPrefix(path, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+// spaceHomeFor is where a missing page in a readable space sends the
+// browser (0.108.1): the space's own top folder, which opens its home page,
+// when that page is there and isn't the one that's missing; else "" (the
+// site's place to start).
+func spaceHomeFor(files map[string]record, home, path, root string) string {
+	if _, ok := files[home]; !ok || home == path {
+		return ""
+	}
+	return root
+}
+
+// leaveMissingPage sends a browser whose page isn't there (a deleted file,
+// a space that went away or that this account can't open) somewhere it can
+// carry on (0.108.1), instead of the bare JSON 404 a program gets: target,
+// or the site's place to start (/spaces/, the public space). A sign-in that
+// reopens the last place this browser had open lands here when that place
+// has gone. The redirect is a page the app then remembers instead, so it
+// can't loop. Signed out, a private space still asks for sign-in first
+// (the caller handles that), so this reveals nothing new.
+func (h *httpAdapter) leaveMissingPage(w http.ResponseWriter, r *http.Request, target string) {
+	if target == "" {
+		target = h.basePath + "/spaces/"
+	}
+	http.Redirect(w, r, target, http.StatusFound)
 }

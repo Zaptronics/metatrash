@@ -599,6 +599,14 @@ func (s *Service) mutate(ctx context.Context, r *repository, space, op string, i
 	if err != nil {
 		return nil, err
 	}
+	if op == "move" {
+		// Settings naming the moved file follow it (0.109.0, folder_refs.go).
+		followed, err := r.moveSettingsPaths(ctx, files, pathMoves{from: in.From, to: dest}, texts, github)
+		if err != nil {
+			return nil, err
+		}
+		added = append(added, followed...)
+	}
 	state, err := r.commitFiles(ctx, head, files, texts, nil, append(changes, added...), "")
 	if err != nil {
 		return nil, err

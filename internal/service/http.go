@@ -394,6 +394,19 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 		if r.Method == "GET" {
 			op = "activity"
 		}
+	case "convert":
+		// Convert a virtual file again with Docling (0.109.0,
+		// docling_fresh.go), in owned spaces: POST starts, GET says how it goes.
+		if !accountResource {
+			sendError(w, missing())
+			return
+		}
+		allow = "GET, POST"
+		if r.Method == "POST" {
+			op = "convert"
+		} else if r.Method == "GET" {
+			op = "convertStatus"
+		}
 	case "rerun":
 		// Run a folder action again on its files (0.101.0, rerun.go): the
 		// website only.
@@ -446,7 +459,7 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 		sendError(w, problem(405, "invalid_request", "Unsupported method."))
 		return
 	}
-	write := op == "write" || op == "edit" || op == "append" || op == "move" || op == "delete" || op == "deleteFolder" || op == "pull" || op == "push" || op == "reviews" || op == "upload" || op == "configure" || op == "rerun" || op == "fromTemplate"
+	write := op == "write" || op == "edit" || op == "append" || op == "move" || op == "delete" || op == "deleteFolder" || op == "pull" || op == "push" || op == "reviews" || op == "upload" || op == "configure" || op == "rerun" || op == "fromTemplate" || op == "convert"
 	repo, space, err := access(write)
 	if err != nil {
 		var p *Error
@@ -496,6 +509,9 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 		return
 	case "rerun":
 		h.serveRerun(w, r, repo)
+		return
+	case "convert", "convertStatus":
+		h.serveConvert(w, r, repo)
 		return
 	case "fromTemplate":
 		h.serveFromTemplate(w, r, repo, space)

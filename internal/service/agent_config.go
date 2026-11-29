@@ -70,6 +70,33 @@ type webDownloadsConfig struct {
 	DailyLimit int `json:"dailyLimit"`
 }
 
+// store opens the bucket agents.downloads names (also for console commands,
+// virtual_check.go).
+func (d *webDownloadsConfig) store() (*s3Store, error) {
+	u, err := url.Parse(d.Endpoint)
+	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || (u.Path != "" && u.Path != "/") || u.RawQuery != "" {
+		return nil, fmt.Errorf("agents downloads endpoint must be the bucket's S3 address, such as https://s3.us-west-004.backblazeb2.com")
+	}
+	region := d.Region
+	if m := b2HostPattern.FindStringSubmatch(u.Host); region == "" && m != nil {
+		region = m[1]
+	}
+	if !regionPattern.MatchString(region) {
+		return nil, fmt.Errorf("agents downloads region is required (such as us-west-004) unless the endpoint is a Backblaze B2 address")
+	}
+	if !bucketPattern.MatchString(d.Bucket) {
+		return nil, fmt.Errorf("agents downloads bucket must be a bucket name")
+	}
+	if d.KeyID == "" || len(d.KeyID) > 128 || strings.ContainsAny(d.KeyID, " /\t\n") {
+		return nil, fmt.Errorf("agents downloads keyID must be the application key's ID")
+	}
+	secret, err := readLimitedFile(d.KeyFile, 4096)
+	if err != nil || strings.TrimSpace(string(secret)) == "" {
+		return nil, fmt.Errorf("agents downloads keyFile must hold the application key")
+	}
+	return &s3Store{endpoint: "https://" + u.Host, region: region, bucket: d.Bucket, keyID: d.KeyID, secret: strings.TrimSpace(string(secret)), http: s3HTTPClient()}, nil
+}
+
 // agentSettings are the loaded, validated settings.
 type agentSettings struct {
 	zone    *time.Location
@@ -164,30 +191,13 @@ func (c *agentsConfig) settings() (*agentSettings, error) {
 		}
 	}
 	if d := c.Downloads; d != nil {
-		u, err := url.Parse(d.Endpoint)
-		if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || (u.Path != "" && u.Path != "/") || u.RawQuery != "" {
-			return nil, fmt.Errorf("agents downloads endpoint must be the bucket's S3 address, such as https://s3.us-west-004.backblazeb2.com")
-		}
-		region := d.Region
-		if m := b2HostPattern.FindStringSubmatch(u.Host); region == "" && m != nil {
-			region = m[1]
-		}
-		if !regionPattern.MatchString(region) {
-			return nil, fmt.Errorf("agents downloads region is required (such as us-west-004) unless the endpoint is a Backblaze B2 address")
-		}
-		if !bucketPattern.MatchString(d.Bucket) {
-			return nil, fmt.Errorf("agents downloads bucket must be a bucket name")
-		}
-		if d.KeyID == "" || len(d.KeyID) > 128 || strings.ContainsAny(d.KeyID, " /\t\n") {
-			return nil, fmt.Errorf("agents downloads keyID must be the application key's ID")
-		}
-		secret, err := readLimitedFile(d.KeyFile, 4096)
-		if err != nil || strings.TrimSpace(string(secret)) == "" {
-			return nil, fmt.Errorf("agents downloads keyFile must hold the application key")
+		store, err := d.store()
+		if err != nil {
+			return nil, err
 		}
 		settings.downloadsKeyFile = d.KeyFile
 		settings.pdftotext = findPDFToText()
-		settings.downloads = &s3Store{endpoint: "https://" + u.Host, region: region, bucket: d.Bucket, keyID: d.KeyID, secret: strings.TrimSpace(string(secret)), http: s3HTTPClient()}
+		settings.downloads = store
 		if settings.fetchLimit = d.DailyLimit; settings.fetchLimit == 0 {
 			settings.fetchLimit = defaultFetchDailyLimit
 		}
