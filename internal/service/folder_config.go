@@ -88,6 +88,10 @@ type folderConfig struct {
 	// this folder. Inherited; DefaultTemplate "" turns an inherited one off.
 	Templates       []string `json:"templates,omitempty"`
 	DefaultTemplate *string  `json:"defaultTemplate,omitempty"`
+	// DeleteLock stops deletes in the folder (0.108.0, delete_lock.go):
+	// "folder" the folder itself, "all" everything in it too. Never
+	// inherited; only people set or lift it.
+	DeleteLock string `json:"deleteLock,omitempty"`
 }
 
 // Folder orders (sort).
@@ -254,6 +258,9 @@ func parseFolderConfig(text string) (folderConfig, error) {
 		if err := checkReadOnlyEntry(entry); err != nil {
 			return c, err
 		}
+	}
+	if c.DeleteLock != "" && c.DeleteLock != deleteLockFolder && c.DeleteLock != deleteLockAll {
+		return c, folderConfigError(fmt.Sprintf("deleteLock must be \"folder\" (the folder itself can't be deleted) or \"all\" (nothing in it can be deleted either), not %q.", c.DeleteLock))
 	}
 	if v := c.PublishedVersion; v != nil && (*v < 1 || *v > maxPublishedVersion) {
 		return c, folderConfigError(fmt.Sprintf("publishedVersion must be a whole number from 1 to %d.", maxPublishedVersion))
@@ -602,8 +609,8 @@ func parentFolder(folder string) string {
 
 // effectiveSettings returns folder's settings with inherited ones filled in,
 // as top-level keys like configKeys. text, when set, stands for the folder's
-// own file. Services, readOnly, publishedVersion, actions and inherit itself
-// are never inherited.
+// own file. Services, readOnly, publishedVersion, actions, home, sort,
+// deleteLock and inherit itself are never inherited.
 func (r *repository) effectiveSettings(ctx context.Context, files map[string]record, folder string, text *string) (map[string]string, error) {
 	own := ""
 	if text != nil {
@@ -623,7 +630,7 @@ func (r *repository) effectiveSettings(ctx context.Context, files map[string]rec
 		return nil, err
 	}
 	for k, v := range parent {
-		if _, set := keys[k]; !set && k != "services" && k != "readOnly" && k != "publishedVersion" && k != "actions" && k != "inherit" && k != "home" && k != "sort" {
+		if _, set := keys[k]; !set && k != "services" && k != "readOnly" && k != "publishedVersion" && k != "actions" && k != "inherit" && k != "home" && k != "sort" && k != "deleteLock" {
 			keys[k] = v
 		}
 	}

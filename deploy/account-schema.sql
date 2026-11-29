@@ -468,6 +468,10 @@ CREATE TABLE IF NOT EXISTS metatrash_space_usage (
 -- for existing databases; additive, so the schema version stays 25).
 ALTER TABLE metatrash_spaces
     ADD COLUMN IF NOT EXISTS storage_limit_bytes BIGINT UNSIGNED NULL;
+-- 0.108.0: solo spaces, only ever their owner's (also deploy/account-solo-spaces.sql for
+-- existing databases; additive, so the schema version stays 25).
+ALTER TABLE metatrash_spaces
+    ADD COLUMN IF NOT EXISTS solo TINYINT UNSIGNED NOT NULL DEFAULT 0;
 -- 0.101.0: what a pending invitation's apps may do (also deploy/account-invitation-permission.sql
 -- for existing databases; additive, so the schema version stays 25).
 ALTER TABLE metatrash_invitations

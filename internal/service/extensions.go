@@ -21,6 +21,11 @@ import (
 
 type extensionHost struct{ s *Service }
 
+// EnsureSoloSpace is extension.SoloSpaces (0.108.0, solo_spaces.go).
+func (h extensionHost) EnsureSoloSpace(ctx context.Context, userID, name string) (extension.SoloSpace, error) {
+	return h.s.EnsureSoloSpace(ctx, userID, name)
+}
+
 func (h extensionHost) Database() *sql.DB {
 	if h.s.ownedDB == nil {
 		return nil

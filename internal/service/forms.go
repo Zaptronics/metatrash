@@ -89,6 +89,9 @@ type formField struct {
 	// written (0.95.19, forms_flow.go).
 	Default string `json:"default,omitempty"`
 	ShowIf  string `json:"showIf,omitempty"`
+	// Section is the id of the section the field is in, if the form has
+	// sections (0.108.0).
+	Section string `json:"section,omitempty"`
 	attrs   map[string]string
 	pattern *regexp.Regexp
 	// line is the field's line in the template body (0-based), and
@@ -118,7 +121,28 @@ type formTemplate struct {
 	// NoReview (review: none, 0.99.0) files copies as complete: nobody
 	// reviews them, as for jobs moved to a "Task complete" folder.
 	NoReview bool
+	// Sections (0.108.0) split the form into parts that different people
+	// complete in turn, through an extension's workflow. A section starts at
+	// a line holding only {{section id=... title="..."}} and runs to the
+	// next one; every field after the first such line is in a section.
+	// Without an extension a form with sections is filled in whole, as
+	// before, and its section lines are left out of the filed copy.
+	Sections []formSection
+	// only, when set, renders just these sections (renderSections).
+	only map[string]bool
 }
+
+// formSection is one section of a form (0.108.0).
+type formSection struct {
+	ID    string `json:"id"`
+	Title string `json:"title,omitempty"`
+	line  int
+}
+
+// sectionIDPattern is what a section's id looks like.
+var sectionIDPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
+
+const maxFormSections = 20
 
 // FieldError is one field's problem in a refused submission.
 type FieldError struct {
@@ -326,6 +350,12 @@ func parseFormTemplate(text string) (formTemplate, error) {
 			problemText = fmt.Sprintf("line %d: ", line+1) + fmt.Sprintf(format, args...)
 		}
 		kind = strings.ToLower(kind)
+		if kind == "section" {
+			if msg := t.addSection(body, line, start, end, attrText, len(t.Fields)); msg != "" {
+				fail("%s", msg)
+			}
+			return
+		}
 		allowed, known := fieldAttributes[kind]
 		if !known {
 			fail("{{%s}} is not a field type; use text, textarea, number, date, time, email, phone, choice, select, yesno, sign or photo.", kind)
@@ -413,6 +443,9 @@ func parseFormTemplate(text string) (formTemplate, error) {
 	}
 	if len(t.Fields) == 0 {
 		return t, formError("it has no fields; add one such as {{text name=full_name required}}.")
+	}
+	if err := t.placeFields(); err != nil {
+		return t, err
 	}
 	if err := t.readShowIf(); err != nil {
 		return t, err
@@ -872,7 +905,7 @@ func (t formTemplate) render(answers formAnswers, sub submission) string {
 	out.WriteString("answers:\n")
 	for _, f := range t.Fields {
 		// A question its show-if did not ask is left out (0.95.19).
-		if !asked[f.Name] {
+		if !asked[f.Name] || t.only != nil && !t.only[f.Section] {
 			continue
 		}
 		value, ok := answers[f.Name]
@@ -897,9 +930,10 @@ func (t formTemplate) render(answers formAnswers, sub submission) string {
 	}
 	body := stripComments(t.body)
 	hidden := t.hiddenLines(asked)
+	sectionLines := t.sectionLines()
 	blank := true
 	for i, text := range body {
-		if hidden[i] || text == commentOnly || text == "" && blank {
+		if hidden[i] || text == commentOnly || sectionLines[i] || text == "" && blank {
 			continue
 		}
 		blank = text == ""

@@ -196,13 +196,13 @@ func TestFolderConfigRules(t *testing.T) {
 	do(owned, "move", Input{From: "notes/a.md", To: "site/a.md"}, "")
 
 	// Delete: ordinary files, not folder files; AGENTS.md in a GitHub folder
-	// belongs to the repository. notes/ lost its last file, and its folder files.
+	// belongs to the repository. notes/ lost its last file and stays (0.108.0).
 	listed := do(owned, "list", Input{}, "").(ListResult)
 	for _, f := range listed.Files {
 		inRepo := strings.HasPrefix(f.Path, "site/") || strings.HasPrefix(f.Path, "work/x/")
 		repoSettings := f.Path == "site/.metatrash.json" || f.Path == "work/x/.metatrash.json"
 		kept := (isFolderConfig(f.Path) || isAgentsFile(f.Path)) && (!inRepo || repoSettings)
-		if f.Deletable == kept || strings.HasPrefix(f.Path, "notes/") {
+		if f.Deletable == kept {
 			t.Fatalf("deletable wrong for %s", f.Path)
 		}
 	}

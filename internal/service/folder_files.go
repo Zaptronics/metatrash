@@ -232,61 +232,6 @@ func addFolderFiles(files map[string]record, texts map[string]string, github map
 	return changes, nil
 }
 
-// removeEmptyFolderFiles removes the folder files of each folder that held
-// one of paths (just deleted or moved away) and now holds nothing else, the
-// deepest first so a parent left empty goes too. The root keeps its files,
-// and GitHub folders are left alone. A folder file keep reports true for
-// counts as another file, so its folder stays.
-func removeEmptyFolderFiles(files map[string]record, github map[string]bool, keep func(string) bool, paths ...string) []commitChange {
-	var changes []commitChange
-	var folders []string
-	seen := map[string]bool{}
-	for _, path := range paths {
-		for _, folder := range folderChain(path)[1:] {
-			if !seen[folder] {
-				seen[folder] = true
-				folders = append(folders, folder)
-			}
-		}
-	}
-	sort.Slice(folders, func(i, j int) bool { return len(folders[i]) > len(folders[j]) })
-	for _, folder := range folders {
-		if githubFolderAround(github, folder) != "" {
-			continue
-		}
-		var left []string
-		empty := true
-		for g := range github {
-			if strings.HasPrefix(g, folder) {
-				// The GitHub folder's settings attach its repository.
-				empty = false
-			}
-		}
-		for p := range files {
-			if !empty {
-				break
-			}
-			if !strings.HasPrefix(p, folder) {
-				continue
-			}
-			if !isFolderFile(p) || keep != nil && keep(p) {
-				empty = false
-				continue
-			}
-			left = append(left, p)
-		}
-		if !empty {
-			continue
-		}
-		sort.Strings(left)
-		for _, p := range left {
-			changes = append(changes, commitChange{files[p].ID, "delete", p})
-			delete(files, p)
-		}
-	}
-	return changes
-}
-
 // addDefaultLocks adds the default locks, once, to a space made before
 // 0.95.12: to every .metatrash.json that does not inherit (the root, and any
 // folder that left its parent's settings), outside GitHub folders, keeping

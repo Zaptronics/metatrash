@@ -61,16 +61,22 @@ func TestDeleteFolder(t *testing.T) {
 		t.Fatalf("empty folder holds %v", got)
 	}
 
-	// Deleting a file by a folder's name is still not_found; the folder resource deletes it.
-	if code, _ := call("DELETE", "/api/v1/spaces/public/file?path=Top/Empty", map[string]any{"ifInState": state()}); code != 404 {
-		t.Fatalf("file delete of a folder: %d", code)
-	}
-	code, out := call("DELETE", "/api/v1/spaces/public/folder?path=Top/Empty", map[string]any{"ifInState": state(), "strict": false})
-	if code != 200 || out["deleted"] != float64(2) || out["folder"] != "Top/Empty/" {
-		t.Fatalf("delete empty folder: %d %v", code, out)
+	// A file delete of an empty folder's name deletes the folder (0.108.0);
+	// of a folder with files in it, it is refused.
+	code, out := call("DELETE", "/api/v1/spaces/public/file?path=Top/Empty", map[string]any{"ifInState": state()})
+	if folder, _ := out["folder"].(map[string]any); code != 200 || folder["path"] != "Top/Empty/" || folder["files"] != float64(2) || out["file"].(map[string]any)["path"] != "Top/Empty/.metatrash.json" {
+		t.Fatalf("file delete of an empty folder: %d %v", code, out)
 	}
 	if got := paths("Top/Empty/"); len(got) != 0 {
 		t.Fatalf("left behind: %v", got)
+	}
+	if code, out = call("DELETE", "/api/v1/spaces/public/file?path=Top/A", map[string]any{"ifInState": state()}); code != 409 || out["error"].(map[string]any)["code"] != "folder_not_empty" {
+		t.Fatalf("file delete of a full folder: %d %v", code, out)
+	}
+	write("Top/Empty/AGENTS.md", "# Agent instructions\n")
+	code, out = call("DELETE", "/api/v1/spaces/public/folder?path=Top/Empty", map[string]any{"ifInState": state(), "strict": false})
+	if code != 200 || out["deleted"] != float64(2) || out["folder"] != "Top/Empty/" {
+		t.Fatalf("delete empty folder: %d %v", code, out)
 	}
 
 	// A folder with notes and a subfolder goes in one commit.
@@ -136,12 +142,12 @@ func TestDeleteFolder(t *testing.T) {
 	if siteResources["folder"] != "DELETE" {
 		t.Fatalf("site API lacks folder: %q", siteResources["folder"])
 	}
-	// Deleting the last subfolder empties its parent: that goes too, as for a file.
+	// Deleting the last subfolder leaves its parent, with its own files (0.108.0).
 	write("Top/E/Only/one.md", "# one\n")
 	if code, out = call("DELETE", "/api/v1/spaces/public/folder?path=Top/E/Only", map[string]any{"ifInState": state(), "strict": false}); code != 200 {
 		t.Fatalf("nested: %d %v", code, out)
 	}
-	if got := paths("Top/E/"); len(got) != 0 {
-		t.Fatalf("parent left: %v", got)
+	if got := paths("Top/E/"); len(got) != 2 {
+		t.Fatalf("parent: %v", got)
 	}
 }

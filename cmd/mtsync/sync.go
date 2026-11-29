@@ -515,6 +515,9 @@ func (p *pass) run() error {
 	if err != nil {
 		return err
 	}
+	if err := p.deleteGoneFolders(handled); err != nil {
+		return err
+	}
 	for _, path := range paths {
 		if handled[path] {
 			continue
@@ -641,6 +644,104 @@ func (p *pass) moves(paths []string) (map[string]bool, error) {
 		p.logf("moved %s -> %s", from, to)
 	}
 	return handled, nil
+}
+
+// deleteGoneFolders deletes in the space, each as one change, the folders
+// deleted on this computer (0.108.0). A folder stays in the space when its
+// last other file goes, keeping its AGENTS.md and .metatrash.json, so
+// deleting its files one by one would bring the folder back here. A folder
+// counts as deleted here when it is gone from the disk, nothing under it is
+// here, and nothing under it changed in the space since it was last agreed;
+// files moved away (moves) have left it already. The outermost such folder
+// is deleted. When the space refuses (a server before 0.107.0, a lock, a
+// GitHub folder) its files are deleted one by one as before, and the folder
+// files come back.
+func (p *pass) deleteGoneFolders(handled map[string]bool) error {
+	if p.readOnly {
+		return nil
+	}
+	seen := map[string]bool{}
+	var dirs []string
+	for file := range p.remote {
+		for dir := path.Dir(file); dir != "." && dir != "/"; dir = path.Dir(dir) {
+			if !seen[dir] {
+				seen[dir] = true
+				dirs = append(dirs, dir)
+			}
+		}
+	}
+	sort.Slice(dirs, func(i, j int) bool {
+		if a, b := strings.Count(dirs[i], "/"), strings.Count(dirs[j], "/"); a != b {
+			return a < b
+		}
+		return dirs[i] < dirs[j]
+	})
+	var done []string
+	for _, dir := range dirs {
+		prefix := dir + "/"
+		inside := false
+		for _, d := range done {
+			inside = inside || strings.HasPrefix(prefix, d)
+		}
+		if inside || !p.folderGone(prefix) {
+			continue
+		}
+		m, err := p.c.removeFolder(p.ctx, dir, p.current)
+		if err != nil {
+			switch errorCode(err) {
+			case "state_mismatch":
+				return errRestart
+			case "", "rate_limited", "queue_full", "internal_error", "http_error", "unauthorized":
+				return err
+			}
+			p.logf("deleting folder %s in the space file by file: %v", dir, err)
+			continue
+		}
+		p.current = m.NewState
+		for file := range p.remote {
+			if strings.HasPrefix(file, prefix) {
+				delete(p.remote, file)
+			}
+		}
+		for file := range p.st.Files {
+			if strings.HasPrefix(file, prefix) {
+				p.agree(file)
+				handled[file] = true
+			}
+		}
+		done = append(done, prefix)
+		p.logf("deleted folder %s in the space", dir)
+	}
+	return nil
+}
+
+// folderGone reports whether the folder prefix (ending in /) was deleted
+// here: see deleteGoneFolders.
+func (p *pass) folderGone(prefix string) bool {
+	if _, err := os.Lstat(p.full(strings.TrimSuffix(prefix, "/"))); !errors.Is(err, os.ErrNotExist) {
+		return false
+	}
+	for file := range p.local {
+		if strings.HasPrefix(file, prefix) {
+			return false
+		}
+	}
+	for file := range p.unstable {
+		if strings.HasPrefix(file, prefix) {
+			return false
+		}
+	}
+	any := false
+	for file, rf := range p.remote {
+		if !strings.HasPrefix(file, prefix) {
+			continue
+		}
+		if b := p.st.Files[file].key(); b == "" || b != rf.key() {
+			return false
+		}
+		any = true
+	}
+	return any
 }
 
 // pullChange makes the local file match the space's version rf (none
@@ -794,8 +895,8 @@ func (p *pass) push(path string, lf localFile) error {
 	if lf.blob == "" {
 		if existed && !rf.Deletable {
 			// A folder's AGENTS.md and .metatrash.json cannot be deleted:
-			// restore them. When the folder's other files went too, the
-			// space removes them and the next pass deletes them here.
+			// restore them. A folder deleted here as a whole was deleted
+			// in the space already (deleteGoneFolders).
 			return p.pullChange(path, localFile{}, rf)
 		}
 		m, err := p.c.remove(p.ctx, path, p.current)
@@ -908,6 +1009,11 @@ func (p *pass) refused(path, blob string, err error) error {
 		// version back, keeping a local change as a conflict copy.
 		if r, ok := p.remote[path]; ok {
 			return p.restoreLocked(path, p.local[path], r, path+" is read-only in the space")
+		}
+	case "delete_locked":
+		// Its folder is locked against deleting (servers from 0.108.0).
+		if r, ok := p.remote[path]; ok && blob == "" {
+			return p.restoreLocked(path, localFile{}, r, path+" can't be deleted: its folder is locked against deleting in the space")
 		}
 	}
 	p.warn(path, blob, "%s was not uploaded: %s", path, e.Message)

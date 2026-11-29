@@ -28,6 +28,7 @@ type accessibleSpace struct {
 	OwnerID               string // set with ActingFor and for joined spaces (0.95.24)
 	CanWrite              bool   // owner, or member with read_write agent permission
 	Web                   bool   // readable on the web by anyone
+	Solo                  bool   // the user's own solo space (0.108.0)
 }
 
 // oauthTokenPair is returned to the client once; only digests are stored.
@@ -58,6 +59,10 @@ func (db *accountDatabase) accessibleSpaces(ctx context.Context, user userAccoun
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	spaces := []accessibleSpace{}
+	solo, err := db.soloSpaceIDs(ctx, user.ID)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := db.db.QueryContext(ctx, "SELECT "+ownedSpaceColumns+" FROM metatrash_spaces WHERE owner_user_id = ? AND provisioning_state = 'ready' ORDER BY created_at, space_id LIMIT 200", user.ID)
 	if err != nil {
 		return nil, fmt.Errorf("cannot list spaces")
@@ -68,7 +73,7 @@ func (db *accountDatabase) accessibleSpaces(ctx context.Context, user userAccoun
 			rows.Close()
 			return nil, err
 		}
-		spaces = append(spaces, accessibleSpace{ID: space.ID, Name: space.Name, Slug: space.Slug, Owner: user.Username, Owned: true, CanWrite: true, Web: space.Visibility == spaceWeb})
+		spaces = append(spaces, accessibleSpace{ID: space.ID, Name: space.Name, Slug: space.Slug, Owner: user.Username, Owned: true, CanWrite: true, Web: space.Visibility == spaceWeb, Solo: solo[space.ID]})
 	}
 	err = rows.Err()
 	rows.Close()

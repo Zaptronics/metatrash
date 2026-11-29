@@ -70,6 +70,9 @@ type siteSpace struct {
 	// Owned is a space the person owns; Web one anyone can read on the website.
 	Owned bool `json:"owned,omitempty"`
 	Web   bool `json:"web,omitempty"`
+	// PrivateSpace is the person's own solo space (0.108.0, solo_spaces.go):
+	// only theirs, never shared.
+	PrivateSpace bool `json:"privateSpace,omitempty"`
 }
 
 type siteSession struct {
@@ -280,7 +283,7 @@ func (h *httpAdapter) siteSession(ctx context.Context, user userAccount, signedI
 		if s.CanWrite {
 			access = "read_write"
 		}
-		out.Spaces = append(out.Spaces, siteSpace{Space: s.Owner + "/" + s.Slug, Name: s.Name, Owner: s.Owner, Access: access, Owned: s.Owned, Web: s.Web})
+		out.Spaces = append(out.Spaces, siteSpace{Space: s.Owner + "/" + s.Slug, Name: s.Name, Owner: s.Owner, Access: access, Owned: s.Owned, Web: s.Web, PrivateSpace: s.Solo})
 	}
 	// The count is a hint on the picker's Settings link: a failure leaves it out.
 	if invitations, _, err := h.accountMemberships(ctx, user); err == nil {
@@ -297,6 +300,12 @@ func (h *httpAdapter) siteSession(ctx context.Context, user userAccount, signedI
 // web. Like agentSpaceAccess it runs before quotas and Git, and returns the
 // canonical owner/slug.
 func (s *Service) siteSpaceAccess(ctx context.Context, user userAccount, signedIn bool, space, client string, write bool) (*repository, string, error) {
+	return s.siteSpaceLevel(ctx, user, signedIn, space, client, write, nil)
+}
+
+// siteSpaceLevel is siteSpaceAccess; with level set it stores the access
+// level there instead of refusing a write or reserving an operation.
+func (s *Service) siteSpaceLevel(ctx context.Context, user userAccount, signedIn bool, space, client string, write bool, level *string) (*repository, string, error) {
 	notFound := problem(404, "not_found", "Space not found.")
 	if !signedIn {
 		// Signed out, a private space and a missing one look the same.
@@ -389,11 +398,16 @@ func (s *Service) siteSpaceAccess(ctx context.Context, user userAccount, signedI
 	if repo == nil {
 		return nil, "", notFound
 	}
-	if write && access != "read_write" {
-		return nil, "", problem(403, "forbidden", "You can read this space but not change it.")
-	}
-	if err := s.reserveOwnedOperation(spaceID, client, write); err != nil {
-		return nil, "", err
+	if level != nil {
+		// SpaceAccessFor (0.108.0) wants the level, not an operation.
+		*level = access
+	} else {
+		if write && access != "read_write" {
+			return nil, "", problem(403, "forbidden", "You can read this space but not change it.")
+		}
+		if err := s.reserveOwnedOperation(spaceID, client, write); err != nil {
+			return nil, "", err
+		}
 	}
 	name := spaceID
 	if username != "" {

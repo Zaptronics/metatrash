@@ -58,6 +58,10 @@ type siteAccountSpace struct {
 	// Limit is the owner's storage limit for the space in bytes, 0 for none
 	// (0.99.3, space_limit.go).
 	Limit int64 `json:"limit,omitempty"`
+	// PrivateSpace is the account's solo space (0.108.0, solo_spaces.go):
+	// it can't be shared, moved or deleted, and doesn't count against the
+	// space allowance.
+	PrivateSpace bool `json:"privateSpace,omitempty"`
 }
 
 // siteUsage is storage in bytes: Git is the space's repository (every
@@ -439,11 +443,18 @@ func (h *httpAdapter) siteAccountOverview(ctx context.Context, user userAccount,
 	} else {
 		out.Storage = &siteStorage{siteUsage: siteUsage{Bytes: storage.Total, Git: storage.Git, Files: storage.Files, Measured: siteTime(storage.Oldest)}, Deleted: storage.Deleted}
 	}
-	if spaces, err := h.accountSpaces(ctx, user); err != nil {
+	solo, soloErr := h.service.ownedDB.soloSpaceIDs(ctx, user.ID)
+	if spaces, err := h.accountSpaces(ctx, user); err != nil || soloErr != nil {
 		out.Unavailable = append(out.Unavailable, "spaces")
 	} else {
+		counted := 0 // a solo space doesn't count against the allowance
 		for _, s := range spaces {
-			item := siteAccountSpace{ID: s.ID, Name: s.Name, Slug: s.Slug, Ready: s.Ready, Web: s.Web, Timezone: s.Timezone, Limit: h.service.spaceStorageLimit(s.ID)}
+			if !solo[s.ID] {
+				counted++
+			}
+		}
+		for _, s := range spaces {
+			item := siteAccountSpace{ID: s.ID, Name: s.Name, Slug: s.Slug, Ready: s.Ready, Web: s.Web, Timezone: s.Timezone, Limit: h.service.spaceStorageLimit(s.ID), PrivateSpace: solo[s.ID]}
 			if s.Ready && user.Username != "" {
 				item.Space = user.Username + "/" + s.Slug
 			}
@@ -452,11 +463,11 @@ func (h *httpAdapter) siteAccountOverview(ctx context.Context, user userAccount,
 			}
 			out.Spaces = append(out.Spaces, item)
 		}
-		out.CanCreate = user.Username != "" && len(spaces) < user.MaxPrivateSpaces
+		out.CanCreate = user.Username != "" && counted < user.MaxPrivateSpaces
 		// Ask the billing gate now, so the Spaces page offers a membership
 		// instead of a form that is refused (0.98.1). Only its own refusal
 		// counts: an unreadable billing state leaves the form as it was.
-		if len(spaces) < user.MaxPrivateSpaces {
+		if counted < user.MaxPrivateSpaces {
 			var refused *Error
 			if err := h.service.checkSpaceCreate(ctx, user.ID); errors.As(err, &refused) && refused.Code == "subscription_required" {
 				out.CanCreate = false

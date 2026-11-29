@@ -29,6 +29,31 @@ type Host interface {
 	Rate(string, int, int) error
 }
 
+// SoloSpaces is implemented by the Host a module is given when the account
+// database can keep solo spaces (Core 0.108.0): a module type-asserts its
+// Host to it. A solo space belongs to its owner alone, for good: nobody can
+// be invited, it can't be made readable on the web, moved, offered or
+// deleted by its owner, and it doesn't count against the owner's space
+// allowance. The owner's apps, agents, folder actions and Sync work in it as
+// in any space. EnsureSoloSpace returns userID's solo space, making it now,
+// named name, at <username>/private (private-2, ... when that is taken) if
+// the account has none. It answers ErrSoloNeedsUsername before the account
+// has a username, and ErrSoloUnavailable when the database has no solo
+// column yet (deploy/account-solo-spaces.sql).
+type SoloSpaces interface {
+	EnsureSoloSpace(ctx context.Context, userID, name string) (SoloSpace, error)
+}
+
+// SoloSpace is an account's solo space: its ID, owner/slug and name.
+type SoloSpace struct {
+	ID, Space, Name string
+}
+
+var (
+	ErrSoloNeedsUsername = errors.New("the account has no username yet")
+	ErrSoloUnavailable   = errors.New("solo spaces are not set up on this server")
+)
+
 // Mailer is implemented by the Host a module is given when the service can
 // send email (Core 0.95.27): a module type-asserts its Host to it. SendMail
 // sends one plain-text message through the service's own mail settings
@@ -199,5 +224,10 @@ type Write struct {
 	Bytes int64
 	// OnlyRemoves is true when the change deletes files and adds nothing.
 	OnlyRemoves bool
+	// Solo is true for a solo space (Core 0.108.0; see SoloSpaces).
+	Solo bool
+	// SpaceBytes is what the space takes up before the change, as last
+	// measured (Core 0.108.0): set for a solo space, 0 otherwise.
+	SpaceBytes int64
 }
 type Module func(Host) (Hooks, error)

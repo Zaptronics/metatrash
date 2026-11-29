@@ -30,11 +30,16 @@ const AccountDeletionGrace = 30 * 24 * time.Hour
 func deletedEmail(userID string) string { return "deleted-" + userID + "@deleted.invalid" }
 
 // ownedLiveSpaces counts the spaces the account owns that are not deleted.
+// A solo space (0.108.0) doesn't count: it goes with the account.
 func (db *accountDatabase) ownedLiveSpaces(ctx context.Context, q interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }, userID string) (int, error) {
 	var n int
-	err := q.QueryRowContext(ctx, "SELECT COUNT(*) FROM metatrash_spaces WHERE owner_user_id = ? AND provisioning_state IN ('provisioning', 'ready')", userID).Scan(&n)
+	query := "SELECT COUNT(*) FROM metatrash_spaces WHERE owner_user_id = ? AND provisioning_state IN ('provisioning', 'ready')"
+	if db.soloSpacesReady(ctx) {
+		query += " AND solo = 0"
+	}
+	err := q.QueryRowContext(ctx, query, userID).Scan(&n)
 	return n, err
 }
 
@@ -158,6 +163,13 @@ func (db *accountDatabase) purgeAccount(ctx context.Context, userID string, befo
 			log.Printf("deleted accounts: %s owns a space again; not purged", userID)
 		}
 		return "", false, err
+	}
+	// The account's solo space goes with it (0.108.0): deleted as if its
+	// hold had ended, so the next purge of deleted spaces removes it.
+	if db.soloSpacesReady(ctx) {
+		if _, err := tx.ExecContext(ctx, "UPDATE metatrash_spaces SET provisioning_state = 'deleted', deleted_at = ? WHERE owner_user_id = ? AND solo = 1 AND provisioning_state IN ('provisioning', 'ready')", now.Add(-deletedSpaceHold).Unix(), userID); err != nil {
+			return "", false, fmt.Errorf("cannot purge account: its solo space")
+		}
 	}
 	if db.extensionPurge != nil {
 		if err := db.extensionPurge(ctx, tx, userID); err != nil {

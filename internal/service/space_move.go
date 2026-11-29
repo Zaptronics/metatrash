@@ -25,6 +25,9 @@ type movedSpace struct {
 // moveSpace moves spaceID to the owner toUsername names, for actorID.
 func (db *accountDatabase) moveSpace(ctx context.Context, actorID, spaceID, toUsername string, now time.Time) (movedSpace, error) {
 	var result movedSpace
+	if err := db.refuseSolo(ctx, spaceID, "moved to another account"); err != nil {
+		return result, err
+	}
 	toUsername = strings.ToLower(strings.TrimSpace(toUsername))
 	if !usernamePattern.MatchString(toUsername) {
 		return result, invalid("Choose where to move the space.")

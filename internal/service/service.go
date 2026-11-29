@@ -429,6 +429,13 @@ func (s *Service) mutate(ctx context.Context, r *repository, space, op string, i
 	if err != nil {
 		return nil, err
 	}
+	// A folder's path: the folder as a whole (0.108.0).
+	if op == "move" && folderUnder(files, in.From) {
+		return s.moveFolder(ctx, r, space, in, head, files)
+	}
+	if op == "delete" && folderUnder(files, in.Path) {
+		return s.deleteEmptyFolder(ctx, r, space, in, files)
+	}
 	rebased := false
 	if head != in.IfInState {
 		touched := []string{in.Path}
@@ -452,8 +459,8 @@ func (s *Service) mutate(ctx context.Context, r *repository, space, op string, i
 	if err != nil {
 		return nil, err
 	}
-	// Files locked against the writer are left alone, and its change never
-	// removes such a folder file along with its emptied folder.
+	// Files locked against the writer are left alone. A folder stays when
+	// its last other file goes (0.108.0): only a folder delete removes it.
 	person := writerOf(ctx)
 	readOnly, err := r.readOnlyRules(ctx, files, nil)
 	if err != nil {
@@ -470,7 +477,6 @@ func (s *Service) mutate(ctx context.Context, r *repository, space, op string, i
 			}
 		}
 	}
-	keep := func(p string) bool { return blocks(fileLock(readOnly, p), person) }
 	readOnlyAfter, err := r.readOnlyRules(ctx, files, written)
 	if err != nil {
 		return nil, err
@@ -484,8 +490,11 @@ func (s *Service) mutate(ctx context.Context, r *repository, space, op string, i
 		if f.Protected {
 			return nil, folderFileKept(in.Path)
 		}
+		if err := r.checkDeleteLock(ctx, files, in.Path); err != nil {
+			return nil, err
+		}
 		delete(files, in.Path)
-		changes := append([]commitChange{{f.ID, "delete", in.Path}}, removeEmptyFolderFiles(files, github, keep, in.Path)...)
+		changes := []commitChange{{f.ID, "delete", in.Path}}
 		state, err := r.commitFiles(ctx, head, files, nil, nil, changes, "")
 		if err != nil {
 			return nil, err
@@ -586,9 +595,6 @@ func (s *Service) mutate(ctx context.Context, r *repository, space, op string, i
 		texts[dest] = *in.Text
 	}
 	changes := []commitChange{{f.ID, operation, dest}}
-	if op == "move" {
-		changes = append(changes, removeEmptyFolderFiles(files, github, keep, in.From)...)
-	}
 	added, err := addFolderFiles(files, texts, github, r.rootAgents, dest)
 	if err != nil {
 		return nil, err
@@ -616,7 +622,7 @@ func withBlob(f record) File {
 
 // folderFileKept is the refusal to delete or move a folder's own file.
 func folderFileKept(path string) *Error {
-	return problem(403, "protected_file", path+" belongs to its folder and cannot be deleted or moved; rewrite it instead. Every folder keeps its "+agentsFileName+" and "+folderConfigName+" until its last other file is deleted or moved away.")
+	return problem(403, "protected_file", path+" belongs to its folder and cannot be deleted or moved; rewrite it instead. Every folder keeps its "+agentsFileName+" and "+folderConfigName+" until the folder itself is deleted.")
 }
 
 // unchangedSince reports whether every path has the same file (ID and text,

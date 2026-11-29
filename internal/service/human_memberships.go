@@ -44,6 +44,9 @@ func (db *accountDatabase) membershipTransaction(ctx context.Context, spaceID, a
 // A duplicate live invitation returns the same ID without extending its expiry.
 // Expired, cancelled and accepted slots can be reused only for non-members.
 func (db *accountDatabase) inviteHuman(ctx context.Context, ownerID, spaceID, email string) (string, error) {
+	if err := db.refuseSolo(ctx, spaceID, "shared"); err != nil {
+		return "", err
+	}
 	email, err := normalizeEmail(email)
 	if err != nil {
 		return "", invalid("Enter a valid email address.")

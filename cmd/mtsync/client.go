@@ -446,6 +446,14 @@ func (c *client) remove(ctx context.Context, path, state string) (mutation, erro
 	return out, err
 }
 
+// removeFolder deletes a folder and everything in it as one change (servers
+// from 0.107.0).
+func (c *client) removeFolder(ctx context.Context, dir, state string) (mutation, error) {
+	var out mutation
+	err := c.do(ctx, "DELETE", "folder", url.Values{"path": {c.prefix + dir}}, map[string]any{"ifInState": state}, &out)
+	return out, err
+}
+
 func (c *client) move(ctx context.Context, from, to, state string) (mutation, error) {
 	var out mutation
 	err := c.do(ctx, "POST", "move", nil, map[string]any{"from": c.prefix + from, "to": c.prefix + to, "ifInState": state}, &out)

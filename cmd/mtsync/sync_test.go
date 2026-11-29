@@ -265,8 +265,17 @@ func TestSyncBothWays(t *testing.T) {
 	if _, ok := h.localText("inbox/dave/hello.txt"); ok {
 		t.Fatal("agent delete not applied")
 	}
+	// The folder stays with its own files (0.108.0) until it is deleted.
+	if _, ok := h.localText("inbox/dave/AGENTS.md"); !ok {
+		t.Fatal("folder left with its last file")
+	}
+	state, _ = h.remote()
+	if _, err := h.agent.removeFolder(h.ctx, "inbox", state); err != nil {
+		t.Fatal(err)
+	}
+	h.sync()
 	if _, err := os.Stat(filepath.Join(h.dir, "inbox")); !os.IsNotExist(err) {
-		t.Fatal("empty folder left behind")
+		t.Fatal("deleted folder left behind")
 	}
 
 	// AGENTS.md cannot be deleted in the space, so a local delete restores it.

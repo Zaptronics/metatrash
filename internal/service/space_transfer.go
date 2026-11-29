@@ -78,6 +78,9 @@ func (db *accountDatabase) checkTransferSchema(ctx context.Context) error {
 // who must be an active member with a public username. The caller checks the
 // owner confirmed it's them recently.
 func (db *accountDatabase) offerSpaceTransfer(ctx context.Context, ownerID, spaceID, toUserID string, now time.Time) error {
+	if err := db.refuseSolo(ctx, spaceID, "given to someone else"); err != nil {
+		return err
+	}
 	if !idPattern.MatchString(toUserID) {
 		return invalid("Choose a member of this space.")
 	}

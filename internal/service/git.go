@@ -60,6 +60,9 @@ type repository struct {
 	// storageLimit is the owner's limit for an owned space in bytes, 0 for
 	// none (space_limit.go).
 	storageLimit atomic.Int64
+	// solo marks a solo space (solo_spaces.go): its writes tell the write
+	// gate so.
+	solo atomic.Bool
 }
 
 // watch returns a channel that is closed at the next branch update.

@@ -95,7 +95,10 @@ func (s *Service) checkWrite(ctx context.Context, r *repository, bytes int64, on
 	if len(s.gates.write) == 0 {
 		return nil
 	}
-	w := extension.Write{ActorID: actorOf(ctx), OwnerID: s.repositoryOwner(r), SpaceID: r.id, Bytes: bytes, OnlyRemoves: onlyRemoves}
+	w := extension.Write{ActorID: actorOf(ctx), OwnerID: s.repositoryOwner(r), SpaceID: r.id, Bytes: bytes, OnlyRemoves: onlyRemoves, Solo: r.solo.Load()}
+	if w.Solo {
+		w.SpaceBytes = r.usage.snapshot().Total()
+	}
 	for _, hook := range s.gates.write {
 		if err := gateAnswer("write gate", w.SpaceID, hook(ctx, w)); err != nil {
 			return err

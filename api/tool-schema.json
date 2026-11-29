@@ -386,7 +386,7 @@
     },
     {
       "name": "write",
-      "description": "Create a file or replace its whole text; or, with fromTemplate in place of text, create a new file from a template (a .md file of the space; {{@today}}, {{@now}}, {{@name}}, {{@email}} and {{@title}} are filled in, and its newName front matter is left out). To change part of a file use edit; to add to one use append. Every folder has an AGENTS.md (what it holds and how to work in it; keep it current) and a .metatrash.json (its settings); they come with the folder's first file (write either to make an empty folder), go with its last, and cannot be deleted or moved. A .metatrash.json is checked: a JSON object with optional inherit (true: take the parent's settings but services), purpose (text), children ({\"name\" or \"folder/\": text}), readOnly ({\"name\", \"*.pdf\" or \"folder/\": level}), locked ({\"key\": level}: settings only people may change; also \"fillForms\" and \"takeQuizzes\": who may send the folder's forms and quizzes; levels: \"folderAgents\" stops the agents of folder actions, \"connectedAgents\" other agents, \"agents\" both, \"everyone\" people too), publishedVersion (a whole number; raising it publishes the folder's current files for people to read: only when asked), print ({\"image\":\"https://…\"}: an image Slate Viewer prints above the first page's title; only when asked), footer (up to 3 lines of Markdown, separated by \\n, the website shows centred below the folder's pages and its subfolders'; links to https, mailto: or /site paths, no HTML; :metatrash: is the wordmark; \"\" turns it off; only when asked), home (the name of a .md file in the folder that opens first, such as dashboard.md; only when asked), sort (\"z-a\" lists the folder Z to A for people, \"a-z\" A to Z, the default; only when asked), templates (up to 20 .md files new files here may start from: /Templates/meeting.md from the space root, otherwise from this folder; inherited) and defaultTemplate (the one a plain New File in Slate Viewer starts from; \"\" turns an inherited one off), services ([{\"type\":\"github\",\"repo\":\"owner/name\",\"branch\":\"main\"}] or [{\"type\":\"acknowledge\"}] (people confirm reading each published version; with \"newFiles\":true and no publishedVersion, each file added later instead) or [{\"type\":\"email\",\"allow\":[\"example.com\"]}]: messages to the folder's address arrive as .md files; allow/block senders, keep the -<id>.md ending when renaming; only when asked) and actions ([{\"name\":\"tidy-draft\",\"on\":\"inbound/*.md\",\"do\":\"plain-language instructions\"}]: an agent pinned to the folder runs once for each file that arrives and records the outcome in runner.md; only when asked); a refusal says which rule. Names starting with a dot are allowed only in a github folder. In a github folder: pull at the start of a session, change files, check pending, then push with a message.",
+      "description": "Create a file or replace its whole text; or, with fromTemplate in place of text, create a new file from a template (a .md file of the space; {{@today}}, {{@now}}, {{@name}}, {{@email}} and {{@title}} are filled in, and its newName front matter is left out). To change part of a file use edit; to add to one use append. Every folder has an AGENTS.md (what it holds and how to work in it; keep it current) and a .metatrash.json (its settings); they come with the folder's first file (write either to make an empty folder), stay when its last other file goes (the folder stays until it is deleted), and cannot be deleted or moved on their own. A .metatrash.json is checked: a JSON object with optional inherit (true: take the parent's settings but services), purpose (text), children ({\"name\" or \"folder/\": text}), readOnly ({\"name\", \"*.pdf\" or \"folder/\": level}), locked ({\"key\": level}: settings only people may change; also \"fillForms\" and \"takeQuizzes\": who may send the folder's forms and quizzes; levels: \"folderAgents\" stops the agents of folder actions, \"connectedAgents\" other agents, \"agents\" both, \"everyone\" people too), publishedVersion (a whole number; raising it publishes the folder's current files for people to read: only when asked), print ({\"image\":\"https://…\"}: an image Slate Viewer prints above the first page's title; only when asked), footer (up to 3 lines of Markdown, separated by \\n, the website shows centred below the folder's pages and its subfolders'; links to https, mailto: or /site paths, no HTML; :metatrash: is the wordmark; \"\" turns it off; only when asked), deleteLock (\"folder\": the folder can't be deleted, \"all\": nothing in it can; only people set or lift it), home (the name of a .md file in the folder that opens first, such as dashboard.md; only when asked), sort (\"z-a\" lists the folder Z to A for people, \"a-z\" A to Z, the default; only when asked), templates (up to 20 .md files new files here may start from: /Templates/meeting.md from the space root, otherwise from this folder; inherited) and defaultTemplate (the one a plain New File in Slate Viewer starts from; \"\" turns an inherited one off), services ([{\"type\":\"github\",\"repo\":\"owner/name\",\"branch\":\"main\"}] or [{\"type\":\"acknowledge\"}] (people confirm reading each published version; with \"newFiles\":true and no publishedVersion, each file added later instead) or [{\"type\":\"email\",\"allow\":[\"example.com\"]}]: messages to the folder's address arrive as .md files; allow/block senders, keep the -<id>.md ending when renaming; only when asked) and actions ([{\"name\":\"tidy-draft\",\"on\":\"inbound/*.md\",\"do\":\"plain-language instructions\"}]: an agent pinned to the folder runs once for each file that arrives and records the outcome in runner.md; only when asked); a refusal says which rule. Names starting with a dot are allowed only in a github folder. In a github folder: pull at the start of a session, change files, check pending, then push with a message.",
       "annotations": {
         "readOnlyHint": false,
         "destructiveHint": true,
@@ -1031,7 +1031,7 @@
     },
     {
       "name": "move",
-      "description": "Move a file in the space, keeping its ID and history. The destination must be absent; no folder moves; AGENTS.md, .metatrash.json and readOnly files never move.",
+      "description": "Move or rename a file in the space, keeping its ID and history; or, with from naming a folder, the whole folder with its subfolders, in one change. The destination must be absent. A folder's own AGENTS.md and .metatrash.json move only with their folder; readOnly files never move. Agents can't move a folder where it would take other locks from the folders around it, or out of a folder locked against deleting.",
       "annotations": {
         "readOnlyHint": false,
         "destructiveHint": true,
@@ -1163,6 +1163,27 @@
           "rebased": {
             "type": "boolean",
             "description": "Present (true) when ifInState was older than the space's state: the change was applied on top of newer changes to other files."
+          },
+          "folder": {
+            "type": "object",
+            "description": "Present when the change moved or deleted a whole folder: its path (ending in /), from (a move's old path) and how many files it held; file is then the folder's .metatrash.json.",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "from": {
+                "type": "string"
+              },
+              "files": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "path",
+              "files"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -1176,7 +1197,7 @@
     },
     {
       "name": "delete",
-      "description": "Delete a file; old revisions stay readable. A folder's AGENTS.md and .metatrash.json go only with its last other file; readOnly files are refused.",
+      "description": "Delete a file; old revisions stay readable. A folder stays when its last other file goes; with path naming a folder that holds only its AGENTS.md and .metatrash.json, the folder is deleted (a folder with files in it: delete them first). readOnly files are refused, and so are deletes in a folder whose deleteLock (set by people in .metatrash.json: \"folder\" keeps the folder, \"all\" everything in it) covers them: delete_locked.",
       "annotations": {
         "readOnlyHint": false,
         "destructiveHint": true,
@@ -1300,6 +1321,27 @@
           "rebased": {
             "type": "boolean",
             "description": "Present (true) when ifInState was older than the space's state: the change was applied on top of newer changes to other files."
+          },
+          "folder": {
+            "type": "object",
+            "description": "Present when the change moved or deleted a whole folder: its path (ending in /), from (a move's old path) and how many files it held; file is then the folder's .metatrash.json.",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "from": {
+                "type": "string"
+              },
+              "files": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "path",
+              "files"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [

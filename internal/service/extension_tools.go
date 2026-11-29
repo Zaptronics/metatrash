@@ -475,10 +475,13 @@ func (f *spaceFiles) apply(ctx context.Context, changes []extension.FileChange, 
 	if err != nil {
 		return "", err
 	}
-	keep := func(p string) bool { return blocks(fileLock(readOnly, p), person) }
+	locks, err := r.deleteLocks(ctx, files)
+	if err != nil {
+		return "", err
+	}
 	texts := map[string]string{}
 	var commit []commitChange
-	var written, deleted []string
+	var written []string
 	for _, c := range changes {
 		p := f.folder + c.Path
 		if level := fileLock(readOnly, p); blocks(level, person) {
@@ -502,9 +505,11 @@ func (f *spaceFiles) apply(ctx context.Context, changes []extension.FileChange, 
 			if rec.Protected {
 				return "", folderFileKept(c.Path)
 			}
+			if folder := fileDeleteLock(locks, p); folder != nil {
+				return "", deleteLocked(c.Path, *folder)
+			}
 			delete(files, p)
 			commit = append(commit, commitChange{rec.ID, "delete", p})
-			deleted = append(deleted, p)
 			continue
 		}
 		operation := "write"
@@ -561,7 +566,6 @@ func (f *spaceFiles) apply(ctx context.Context, changes []extension.FileChange, 
 		rec.ReadOnly = fileLock(readOnlyAfter, p)
 		files[p] = rec
 	}
-	commit = append(commit, removeEmptyFolderFiles(files, github, keep, deleted...)...)
 	added, err := addFolderFiles(files, texts, github, r.rootAgents, written...)
 	if err != nil {
 		return "", err

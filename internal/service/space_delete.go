@@ -33,6 +33,9 @@ func sameSpaceName(typed, name string) bool {
 // typed to confirm it. Pending invitations and ownership offers end with it.
 func (db *accountDatabase) deleteOwnedSpace(ctx context.Context, ownerID, spaceID, typedName string, now time.Time) (ownedSpace, error) {
 	var deleted ownedSpace
+	if err := db.refuseSolo(ctx, spaceID, "deleted (it goes when the account does)"); err != nil {
+		return deleted, err
+	}
 	err := db.membershipTransaction(ctx, spaceID, ownerID, true, func(ctx context.Context, tx *sql.Tx, space ownedSpace) error {
 		if !sameSpaceName(typedName, space.Name) {
 			return invalid("Type the space’s name, " + space.Name + ", to delete it.")

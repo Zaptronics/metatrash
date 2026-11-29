@@ -561,7 +561,7 @@ func (h *httpAdapter) renderConsentPage(w http.ResponseWriter, r *http.Request, 
 				}
 			}
 		}
-		if space.Owned && !space.ActingFor {
+		if space.Owned && !space.ActingFor && !space.Solo {
 			owned++
 		}
 		page.Spaces = append(page.Spaces, item)

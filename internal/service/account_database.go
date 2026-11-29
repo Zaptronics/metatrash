@@ -55,6 +55,9 @@ type accountDatabase struct {
 	// do (invitation_permission.go), looked up once.
 	invitePermissionOnce sync.Once
 	invitePermission     bool
+	// solo: the database keeps solo spaces (solo_spaces.go), looked up once.
+	soloOnce sync.Once
+	solo     bool
 }
 
 func readLimitedFile(path string, limit int64) ([]byte, error) {

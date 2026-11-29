@@ -116,6 +116,9 @@ type Mutation struct {
 	// change was applied on top of the head, because the files it touches
 	// had not changed (see unchangedSince). Other files may have.
 	Rebased bool `json:"rebased,omitempty"`
+	// Folder is set when the move or delete was of a whole folder (0.108.0,
+	// folder_move.go); File is then the folder's .metatrash.json.
+	Folder *FolderChange `json:"folder,omitempty"`
 }
 
 type WriteResult struct {

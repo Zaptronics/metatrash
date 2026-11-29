@@ -192,7 +192,11 @@ func (db *accountDatabase) reserveOwnedSpace(ctx context.Context, ownerID, id, n
 		return ownedSpace{}, fmt.Errorf("cannot read space reservation")
 	}
 	var count int
-	if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM metatrash_spaces WHERE owner_user_id = ? AND provisioning_state IN ('provisioning', 'ready')", ownerID).Scan(&count); err != nil {
+	countQuery := "SELECT COUNT(*) FROM metatrash_spaces WHERE owner_user_id = ? AND provisioning_state IN ('provisioning', 'ready')"
+	if db.soloSpacesReady(ctx) {
+		countQuery += " AND solo = 0" // a solo space doesn't count (0.108.0)
+	}
+	if err := tx.QueryRowContext(ctx, countQuery, ownerID).Scan(&count); err != nil {
 		return ownedSpace{}, fmt.Errorf("cannot check owned-space allowance")
 	}
 	if count >= owner.MaxPrivateSpaces {
@@ -305,6 +309,9 @@ func (s *Service) prepareOwnedSpace(ctx context.Context, space ownedSpace) error
 			return s.checkWrite(ctx, repo, bytes, onlyRemoves)
 		}
 		s.loadSpaceLimit(ctx, repo)
+		if solo, err := s.ownedDB.isSoloSpace(ctx, space.ID); err == nil {
+			repo.solo.Store(solo)
+		}
 		if space.State == "provisioning" {
 			result, err := s.ownedDB.db.ExecContext(ctx, "UPDATE metatrash_spaces SET provisioning_state = 'ready' WHERE space_id = ? AND owner_user_id = ? AND provisioning_state = 'provisioning'", space.ID, space.OwnerID)
 			if err != nil {
@@ -428,6 +435,11 @@ func (db *accountDatabase) spaceTimezones(ctx context.Context, ownerID string) (
 func (db *accountDatabase) setSpaceVisibility(ctx context.Context, ownerID, spaceID, visibility string) error {
 	if !idPattern.MatchString(ownerID) || !idPattern.MatchString(spaceID) || (visibility != spacePrivate && visibility != spaceWeb) {
 		return invalid("Invalid space setting.")
+	}
+	if visibility == spaceWeb {
+		if err := db.refuseSolo(ctx, spaceID, "made readable on the web"); err != nil {
+			return err
+		}
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()

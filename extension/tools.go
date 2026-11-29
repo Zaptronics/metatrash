@@ -86,7 +86,8 @@ type SpaceFiles interface {
 	// locks apply as for the caller's own writes, and .metatrash.json
 	// files and virtual files can't be changed this way (a record pointer
 	// only by another Record, or Delete). Folder files for new folders are
-	// added, and emptied folders lose theirs, as writes and deletes do. It
+	// added as writes do; a folder stays when its last other file goes, and
+	// a deleteLock in the folder's settings refuses deletes. It
 	// answers the new state, or the old one when nothing changed.
 	Apply(ctx context.Context, changes []FileChange, summary string) (state string, err error)
 }

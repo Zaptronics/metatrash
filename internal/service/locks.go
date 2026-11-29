@@ -259,8 +259,10 @@ func (r *repository) checkLocks(ctx context.Context, files map[string]record, pa
 	if len(levels) > 0 {
 		levels["inherit"] = stronger(levels["inherit"], lockAgents)
 	}
-	// A person can always lift locks.
+	// A person can always lift locks, and only a person sets or lifts a
+	// delete lock (0.108.0).
 	levels["locked"] = lockAgents
+	levels["deleteLock"] = lockAgents
 	for key, level := range levels {
 		if blocks(level, w) && before[key] != after[key] {
 			if level == lockEveryone {

@@ -8,19 +8,19 @@ import (
 
 // Deleting a folder (0.107.0, small bugs batch item 7). A folder is the files
 // under its path, with its own AGENTS.md and .metatrash.json, which a file
-// delete never removes while anything else is in the folder. Without this,
-// the website's Delete on a folder answered "File or revision not found" (it
-// asked to delete a file of that name), and a folder holding only its own two
-// files could not be removed at all.
+// delete never removes: since 0.108.0 a folder stays when its last other file
+// goes, so this is the only way a folder goes (and with it a file delete or
+// move of the folder's path, for a folder holding only those two files, see
+// folder_move.go).
 //
 // DELETE .../folder?path=<folder> {"ifInState", "strict"?} removes every file
-// under the folder, subfolders too, in one commit, and the folder files of
-// parent folders it leaves empty, as a file delete does. Refused: the space
-// root (no path), a folder that is, holds or is inside a GitHub folder (its
-// files belong to the repository: delete them there), and any folder holding
-// a file locked against the writer (the folder stays as it was). With an older
-// ifInState it goes ahead only when nothing under the folder changed since,
-// no file added either.
+// under the folder, subfolders too, in one commit. Parent folders stay, empty
+// or not. Refused: the space root (no path), a folder that is, holds or is
+// inside a GitHub folder (its files belong to the repository: delete them
+// there), any folder holding a file locked against the writer, and a folder a
+// deleteLock covers (delete_lock.go); the folder then stays as it was. With an
+// older ifInState it goes ahead only when nothing under the folder changed
+// since, no file added either.
 
 // FolderDeletion is the answer to a folder delete.
 type FolderDeletion struct {
@@ -85,13 +85,18 @@ func (s *Service) deleteFolder(ctx context.Context, r *repository, space string,
 			return nil, readOnlyFile(p, level)
 		}
 	}
-	changes := make([]commitChange, 0, len(paths)+2)
+	locks, err := r.deleteLocks(ctx, files)
+	if err != nil {
+		return nil, err
+	}
+	if folder := folderDeleteLock(locks, prefix); folder != nil {
+		return nil, deleteLocked(prefix, *folder)
+	}
+	changes := make([]commitChange, 0, len(paths))
 	for _, p := range paths {
 		changes = append(changes, commitChange{files[p].ID, "delete", p})
 		delete(files, p)
 	}
-	keep := func(p string) bool { return blocks(fileLock(readOnly, p), person) }
-	changes = append(changes, removeEmptyFolderFiles(files, github, keep, paths[0])...)
 	state, err := r.commitFiles(ctx, head, files, nil, nil, changes, "")
 	if err != nil {
 		return nil, err

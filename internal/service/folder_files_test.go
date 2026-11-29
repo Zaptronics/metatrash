@@ -70,7 +70,8 @@ func paths(t *testing.T, r *repository) string {
 }
 
 // Every folder gets AGENTS.md and .metatrash.json with its first file; they
-// cannot be deleted or moved, and go with the folder's last other file.
+// cannot be deleted or moved, and stay when the folder's last other file
+// goes (0.108.0): the folder goes only when it is deleted.
 func TestFolderFiles(t *testing.T) {
 	_, owned, do := folderFilesHarness(t)
 	ctx := context.Background()
@@ -113,15 +114,24 @@ func TestFolderFiles(t *testing.T) {
 	do(ctx, "move", Input{From: "README.md", To: "notes/README.md"}, "")
 	do(ctx, "delete", Input{Path: "notes/README.md"}, "")
 
-	// Moving the last file out empties notes/deep/ and with it notes/, whose
-	// rewritten AGENTS.md does not keep it: folder files go with the folder.
+	// Moving the last file out leaves notes/deep/ and notes/ in place, and
+	// deleting inbox/'s last file leaves inbox/.
 	do(ctx, "move", Input{From: "notes/deep/a.md", To: "inbox/a.md"}, "")
-	if got := paths(t, owned); got != ".metatrash.json AGENTS.md inbox/.metatrash.json inbox/AGENTS.md inbox/a.md" {
+	if got := paths(t, owned); got != ".metatrash.json AGENTS.md inbox/.metatrash.json inbox/AGENTS.md inbox/a.md notes/.metatrash.json notes/AGENTS.md notes/deep/.metatrash.json notes/deep/AGENTS.md" {
 		t.Fatalf("after move: %s", got)
 	}
 	do(ctx, "delete", Input{Path: "inbox/a.md"}, "")
-	if got := paths(t, owned); got != ".metatrash.json AGENTS.md" {
+	if got := paths(t, owned); got != ".metatrash.json AGENTS.md inbox/.metatrash.json inbox/AGENTS.md notes/.metatrash.json notes/AGENTS.md notes/deep/.metatrash.json notes/deep/AGENTS.md" {
 		t.Fatalf("after delete: %s", got)
+	}
+	// An empty folder goes with a delete of its path; one that holds a
+	// folder refuses.
+	do(ctx, "delete", Input{Path: "notes"}, "folder_not_empty")
+	do(ctx, "delete", Input{Path: "inbox"}, "")
+	do(ctx, "delete", Input{Path: "notes/deep"}, "")
+	do(ctx, "delete", Input{Path: "notes"}, "")
+	if got := paths(t, owned); got != ".metatrash.json AGENTS.md" {
+		t.Fatalf("after folder deletes: %s", got)
 	}
 	// The root keeps its files.
 	do(ctx, "delete", Input{Path: "AGENTS.md"}, "protected_file")
