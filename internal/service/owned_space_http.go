@@ -150,7 +150,11 @@ func (h *httpAdapter) serveSpacePage(w http.ResponseWriter, r *http.Request, cli
 	// ?export on the space's top folder downloads the whole space as a zip,
 	// for its owner and members (0.65.0).
 	export := r.URL.RawQuery == "export"
-	if r.URL.RawQuery != "" && !raw && !asked && !export {
+	// ?download sends any file as an attachment, and ?export on a folder
+	// (path/) that folder as a zip, for anyone who may read the space
+	// (0.110.0): the Download item in the site app's Files menu.
+	download := r.URL.RawQuery == "download"
+	if r.URL.RawQuery != "" && !raw && !asked && !export && !download {
 		sendError(w, missing())
 		return
 	}
@@ -204,7 +208,7 @@ func (h *httpAdapter) serveSpacePage(w http.ResponseWriter, r *http.Request, cli
 		level, managed, levelErr := h.service.ownedDB.levelOf(ctx, h.service.ownedDB.db, user.ID, space.OwnerID, space.ID)
 		switch {
 		case levelErr != nil && space.Visibility != spaceWeb:
-			h.sendGateRefusal(w, r, user, levelErr, markdown || raw || export)
+			h.sendGateRefusal(w, r, user, levelErr, markdown || raw || export || download)
 			return
 		case levelErr != nil:
 			member = false
@@ -220,7 +224,7 @@ func (h *httpAdapter) serveSpacePage(w http.ResponseWriter, r *http.Request, cli
 		if gateErr := h.service.ownedDB.gateFor(ctx, user.ID, space.OwnerID); gateErr != nil {
 			member = false
 			if space.Visibility != spaceWeb {
-				h.sendGateRefusal(w, r, user, gateErr, markdown || raw || export)
+				h.sendGateRefusal(w, r, user, gateErr, markdown || raw || export || download)
 				return
 			}
 		}
@@ -253,7 +257,7 @@ func (h *httpAdapter) serveSpacePage(w http.ResponseWriter, r *http.Request, cli
 			h.redirectToLogin(w, r)
 			return
 		}
-		if browsing(r, markdown || raw || export) {
+		if browsing(r, markdown || raw || export || download) {
 			h.leaveMissingPage(w, r, "")
 			return
 		}
@@ -293,15 +297,19 @@ func (h *httpAdapter) serveSpacePage(w http.ResponseWriter, r *http.Request, cli
 		http.Redirect(w, r, target, http.StatusTemporaryRedirect)
 		return
 	}
-	if export {
+	if export && path != "" && (docs || !strings.HasSuffix(path, "/")) {
+		sendError(w, missing())
+		return
+	}
+	if export && path == "" {
 		// A space readable on the web is still downloaded by members only.
-		if docs || !member || path != "" {
+		if docs || !member {
 			sendError(w, missing())
 			return
 		}
 		// serveExport knows only ?virtual=list.
 		r.URL.RawQuery = ""
-		h.serveExport(w, r, repo, owner+"/"+space.Slug)
+		h.serveExport(w, r, repo, owner+"/"+space.Slug, "")
 		return
 	}
 	defaulted := path == ""
@@ -309,7 +317,7 @@ func (h *httpAdapter) serveSpacePage(w http.ResponseWriter, r *http.Request, cli
 		path = "README.md"
 	}
 	folder, isFolder := strings.CutSuffix(path, "/")
-	if !validPath(folder) || raw && isFolder {
+	if !validPath(folder) || (raw || download) && isFolder {
 		sendError(w, invalid("Invalid path."))
 		return
 	}
@@ -330,6 +338,15 @@ func (h *httpAdapter) serveSpacePage(w http.ResponseWriter, r *http.Request, cli
 		title = brandText(h.service.brandName(), "Metatrash docs")
 	}
 	if isFolder {
+		if export {
+			if !hasFilesUnder(files, folder) {
+				sendError(w, missing())
+				return
+			}
+			r.URL.RawQuery = ""
+			h.serveExport(w, r, repo, owner+"/"+space.Slug, folder)
+			return
+		}
 		if browsing(r, markdown) && !hasFilesUnder(files, folder) {
 			h.leaveMissingPage(w, r, spaceHomeFor(files, repo.homePage(ctx, files), path, root))
 			return
@@ -346,11 +363,19 @@ func (h *httpAdapter) serveSpacePage(w http.ResponseWriter, r *http.Request, cli
 		if !raw && redirectToFolder(w, r, files, path, root) {
 			return
 		}
-		if browsing(r, markdown || raw) {
+		if browsing(r, markdown || raw || download) {
 			h.leaveMissingPage(w, r, spaceHomeFor(files, repo.homePage(ctx, files), path, root))
 			return
 		}
 		sendError(w, missing())
+		return
+	}
+	if download {
+		if file.Virtual != nil {
+			h.streamVirtual(w, r, repo, path, *file.Virtual, file.Virtual.Type, false)
+			return
+		}
+		h.serveDownload(w, r, repo, path, file.Blob)
 		return
 	}
 	if file.Record != nil && (raw || markdown) {
@@ -469,6 +494,21 @@ func (h *httpAdapter) serveRawImage(w http.ResponseWriter, r *http.Request, repo
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Content-Type", kind)
 	w.Header().Set("Content-Length", strconv.Itoa(len(content)))
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(content)
+	}
+}
+
+// serveDownload sends a file of a space as an attachment (path?download,
+// 0.110.0), whatever it holds: the browser saves it and never shows it on
+// this site. The caller has checked the visitor may read the space.
+func (h *httpAdapter) serveDownload(w http.ResponseWriter, r *http.Request, repo *repository, path, blob string) {
+	content, err := repo.blob(r.Context(), blob)
+	if err != nil {
+		sendError(w, err)
+		return
+	}
+	downloadHeaders(w, pathpkg.Base(path), "application/octet-stream", int64(len(content)), false)
 	if r.Method != http.MethodHead {
 		_, _ = w.Write(content)
 	}

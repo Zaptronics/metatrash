@@ -421,7 +421,7 @@ func TestVirtualFilesFollowUp(t *testing.T) {
 	exported := func(content exportContent) (map[string]string, ExportManifest) {
 		t.Helper()
 		var buf bytes.Buffer
-		if _, err := w.repo.exportZip(ctx, w.repo.id, &buf, content); err != nil {
+		if _, err := w.repo.exportZip(ctx, w.repo.id, &buf, content, ""); err != nil {
 			t.Fatal(err)
 		}
 		zr, err := zip.NewReader(bytes.NewReader(buf.Bytes()), int64(buf.Len()))

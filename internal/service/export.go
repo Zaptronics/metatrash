@@ -50,7 +50,11 @@ type exportContent func(ctx context.Context, v VirtualInfo) (io.ReadCloser, erro
 // it is text), else its pointer. Callers write to a buffer or a temporary
 // file and send it only once it is complete, so a failure is still an error
 // response; a space's current text is bounded by maxCurrentTextBytes.
-func (r *repository) exportZip(ctx context.Context, space string, out io.Writer, content exportContent) (string, error) {
+//
+// folder, when not empty, exports only the files under that folder, at their
+// paths inside it and without the manifest: a person's download of one
+// folder (0.110.0), not a backup of the space.
+func (r *repository) exportZip(ctx context.Context, space string, out io.Writer, content exportContent, folder string) (string, error) {
 	state, files, err := r.snapshot(ctx, "")
 	if err != nil {
 		return "", err
@@ -66,7 +70,14 @@ func (r *repository) exportZip(ctx context.Context, space string, out io.Writer,
 	committed = committed.UTC()
 	paths := make([]string, 0, len(files))
 	hashes := make([]string, 0, len(files))
+	prefix := ""
+	if folder != "" {
+		prefix = folder + "/"
+	}
 	for p, f := range files {
+		if !strings.HasPrefix(p, prefix) {
+			continue
+		}
 		paths = append(paths, p)
 		hashes = append(hashes, f.Blob)
 	}
@@ -102,13 +113,16 @@ func (r *repository) exportZip(ctx context.Context, space string, out io.Writer,
 		_, err = w.Write(text)
 		return err
 	}
-	if err := add(exportManifestName, append(m, '\n')); err != nil {
-		return "", err
+	if folder == "" {
+		if err := add(exportManifestName, append(m, '\n')); err != nil {
+			return "", err
+		}
 	}
 	for _, p := range paths {
 		f := files[p]
+		name := strings.TrimPrefix(p, prefix)
 		if f.Virtual == nil || content == nil {
-			if err := add(p, texts[f.Blob]); err != nil {
+			if err := add(name, texts[f.Blob]); err != nil {
 				return "", err
 			}
 			continue
@@ -118,7 +132,7 @@ func (r *repository) exportZip(ctx context.Context, space string, out io.Writer,
 		if f.Virtual.textIsContent() {
 			method = zip.Deflate
 		}
-		w, err := create(p, method)
+		w, err := create(name, method)
 		if err != nil {
 			return "", err
 		}
@@ -152,7 +166,7 @@ func ExportRepository(ctx context.Context, gitDir, space string) (string, []byte
 	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
 	var buf bytes.Buffer
-	state, err := (&repository{path: gitDir}).exportZip(ctx, space, &buf, nil)
+	state, err := (&repository{path: gitDir}).exportZip(ctx, space, &buf, nil, "")
 	if err != nil {
 		return "", nil, err
 	}
@@ -196,4 +210,20 @@ func ConfiguredSpaces(dataDir string) ([]string, error) {
 		}
 	}
 	return names, nil
+}
+
+// exportName is what an export is named after: the space, or the space and
+// a folder of it (0.110.0), with any character that isn't safe in a file
+// name (or in the quoted Content-Disposition name) as "-".
+func exportName(space, folder string) string {
+	name := space
+	if folder != "" {
+		name += "/" + folder
+	}
+	return strings.Map(func(r rune) rune {
+		if r == '/' || r == '-' || r == '_' || r == '.' || r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' {
+			return r
+		}
+		return '-'
+	}, name)
 }

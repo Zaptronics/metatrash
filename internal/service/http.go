@@ -493,7 +493,7 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 		h.servePending(w, r, repo, space)
 		return
 	case "export":
-		h.serveExport(w, r, repo, space)
+		h.serveExport(w, r, repo, space, "")
 		return
 	case "content", "upload":
 		h.serveContent(w, r, repo, space, op == "upload")
@@ -633,7 +633,9 @@ func allowLong(w http.ResponseWriter, d time.Duration) {
 // serveExport handles GET .../export: the space at its head as a zip, for
 // backups. It costs one read plus the export allowances, since one export
 // reads every file: one client cannot use up a space's exports alone.
-func (h *httpAdapter) serveExport(w http.ResponseWriter, r *http.Request, repo *repository, space string) {
+//
+// folder, when not empty, sends only that folder (see exportZip), named after it (0.110.0).
+func (h *httpAdapter) serveExport(w http.ResponseWriter, r *http.Request, repo *repository, space, folder string) {
 	allowLong(w, maxTransferTime)
 	// virtual=list leaves virtual files' content out (0.60.1): the zip then
 	// holds their pointers, and the manifest lists them.
@@ -667,7 +669,7 @@ func (h *httpAdapter) serveExport(w http.ResponseWriter, r *http.Request, repo *
 	}
 	defer os.Remove(tmp.Name())
 	defer tmp.Close()
-	state, err := repo.exportZip(ctx, space, tmp, content)
+	state, err := repo.exportZip(ctx, space, tmp, content, folder)
 	if err != nil {
 		sendError(w, err)
 		return
@@ -681,7 +683,7 @@ func (h *httpAdapter) serveExport(w http.ResponseWriter, r *http.Request, repo *
 		return
 	}
 	w.Header().Set("Content-Type", "application/zip")
-	w.Header().Set("Content-Disposition", `attachment; filename="`+exportFileName(space, state, time.Now())+`"`)
+	w.Header().Set("Content-Disposition", `attachment; filename="`+exportFileName(exportName(space, folder), state, time.Now())+`"`)
 	w.Header().Set("Content-Length", strconv.FormatInt(size, 10))
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")

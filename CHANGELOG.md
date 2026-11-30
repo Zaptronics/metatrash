@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.110.0 - Download files and folders (2026-11-30)
+
+Dave, testing Company 0.96.89: a right-click Download for files and folders in the site app.
+
+- **path?download** sends any file of an owned space as an attachment (`application/octet-stream`, sandboxed, `nosniff`), a virtual file as its content. Anyone who may read the space may download (members, or anyone for a space readable on the web). `owned_space_http.go` (`serveDownload`).
+- **folder/?export** sends that folder as a zip: its files at their paths inside it, no manifest, named `<owner>-<space>-<folder>-<date>-<state>.zip`, with the same rate limits as a space export. Same readers as ?download; the whole space (`/?export` on the top folder) is still for members only, and the docs space has neither. `export.go` (`exportZip` takes a folder, `exportName`), `http.go` (`serveExport`).
+- `TestDownloadFileAndFolderAgainstDatabase` (MariaDB).
+
 ## 0.109.0 - Converting again, safer sweeps, settings that follow moves (2026-11-30)
 
 Small bugs batch items 9 to 17 (Dave, 2026-11-29/30), with 0.108.1's missing-page fix (never tagged on its own) folded in.

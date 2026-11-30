@@ -195,6 +195,69 @@ func TestDownloadSpaceAgainstDatabase(t *testing.T) {
 	}
 }
 
+// The site app's Download item (0.110.0): path?download sends any file as an
+// attachment, and folder/?export that folder as a zip, to anyone who may read
+// the space.
+func TestDownloadFileAndFolderAgainstDatabase(t *testing.T) {
+	w := newOAuthWorld(t)
+	writePrivateReadme(w)
+	token := w.connect(w.owner, map[string]string{w.ownedID: "read_write"}, "")
+	for path, text := range map[string]string{"notes/data.csv": "a,b\n1,2\n", "notes/sub/x.json": "{\"x\":1}\n"} {
+		state := w.tool(token, "list", map[string]any{"space": w.ownedName}, "")["state"]
+		w.tool(token, "write", map[string]any{"space": w.ownedName, "path": path, "text": text, "ifInState": state}, "")
+	}
+	ownerSession, strangerSession := w.session(w.owner), w.session(w.user("stranger"))
+	base := "/spaces/" + w.ownedName + "/"
+
+	res := oauthCall(w.h, "GET", base+"notes/data.csv?download", nil, ownerSession)
+	if res.Code != 200 || res.Body.String() != "a,b\n1,2\n" || !strings.HasPrefix(res.Header().Get("Content-Disposition"), "attachment;") ||
+		res.Header().Get("Content-Type") != "application/octet-stream" || !strings.Contains(res.Header().Get("Content-Security-Policy"), "sandbox") {
+		t.Fatalf("file: %d %v %q", res.Code, res.Header(), res.Body.String())
+	}
+	res = oauthCall(w.h, "GET", base+"notes/?export", nil, ownerSession)
+	if res.Code != 200 || res.Header().Get("Content-Type") != "application/zip" || !strings.Contains(res.Header().Get("Content-Disposition"), "-notes-") {
+		t.Fatalf("folder: %d %v", res.Code, res.Header())
+	}
+	body := res.Body.Bytes()
+	archive, err := zip.NewReader(bytes.NewReader(body), int64(len(body)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := map[string]bool{}
+	for _, f := range archive.File {
+		names[f.Name] = true
+	}
+	if !names["data.csv"] || !names["sub/x.json"] || names[exportManifestName] || names["README.md"] {
+		t.Fatalf("folder zip holds %v", names)
+	}
+	for _, path := range []string{"nothing/?export", "notes/?download", "notes/missing.csv?download", "notes/data.csv?download=1"} {
+		if res := oauthCall(w.h, "GET", base+path, nil, ownerSession); res.Code != 404 && res.Code != 400 {
+			t.Fatalf("%s: %d", path, res.Code)
+		}
+	}
+	// Private: a stranger gets nothing.
+	if res := oauthCall(w.h, "GET", base+"notes/data.csv?download", nil, strangerSession); res.Code != 404 {
+		t.Fatalf("stranger file: %d", res.Code)
+	}
+	if res := oauthCall(w.h, "GET", base+"notes/?export", nil, strangerSession); res.Code != 404 {
+		t.Fatalf("stranger folder: %d", res.Code)
+	}
+	// Readable on the web: anyone may download a file or a folder (not the whole space).
+	w.s.accounts.markConfirmed(ownerSession.Value, w.owner.ID, time.Now())
+	if res := accountPost(w, ownerSession, "/spaces/"+w.ownedID+"/visibility", `{"visibility":"web"}`); res.Code != 200 {
+		t.Fatalf("make web: %d", res.Code)
+	}
+	if res := oauthCall(w.h, "GET", base+"notes/data.csv?download", nil, strangerSession); res.Code != 200 {
+		t.Fatalf("stranger file, web: %d", res.Code)
+	}
+	if res := oauthCall(w.h, "GET", base+"notes/?export", nil, strangerSession); res.Code != 200 {
+		t.Fatalf("stranger folder, web: %d", res.Code)
+	}
+	if res := oauthCall(w.h, "GET", base+"?export", nil, strangerSession); res.Code != 404 {
+		t.Fatalf("stranger space, web: %d", res.Code)
+	}
+}
+
 // The docs space: one web-readable space shown under /docs/ as part of the
 // site. Not readable on the web means not found for everyone, with no sign-in
 // page; the footer links to the legal pages only once it is configured.
