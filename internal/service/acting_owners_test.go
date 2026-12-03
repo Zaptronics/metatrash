@@ -141,6 +141,12 @@ func TestActingOwnerAgainstDatabase(t *testing.T) {
 	if res := siteCall(w, "GET", "/spaces/"+name+"/", "", adminSession, ""); res.Code != 200 {
 		t.Fatalf("admin space page: %d", res.Code)
 	}
+	// Folder actions, as the owner (0.110.1): nobody signs in as the organisation.
+	state = siteJSON(t, siteCall(w, "GET", site+"/files", "", adminSession, ""))["state"].(string)
+	actions := `{"text": "{\"actions\": [{\"name\": \"intake\", \"on\": \"intake/*.md\", \"do\": \"Check it.\"}]}\n", "ifInState": "` + state + `"}`
+	if res := siteCall(w, "PUT", site+"/file?path=.metatrash.json", actions, adminSession, csrf); res.Code != 200 && res.Code != 201 {
+		t.Fatalf("admin adds an action: %d %s", res.Code, res.Body)
+	}
 
 	// Listed with the spaces the admin can use, under the owner's name.
 	session := siteCall(w, "GET", "/api/v1/site/session", "", adminSession, "").Body.String()

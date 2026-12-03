@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.110.1 - Organisation admins manage folder actions (2026-12-02)
+
+Dave, testing Company 0.96.94: an organisation admin adding a folder action to an organisation space was told it wasn't theirs ("you can add, change or remove only your own actions").
+
+- **Whoever acts for a space's owner** (an organisation's admin, `extension.Hooks.ActsFor`) adds, changes and removes its folder actions as the owner would. Nobody signs in as an organisation, so its spaces could have no owner actions at all. `actions.go` (`checkActionsWriter`). Members still manage only their own (`"member"`) actions.
+- `TestActingOwnerAgainstDatabase` checks an admin adding an action.
+
 ## 0.110.0 - Download files and folders (2026-11-30)
 
 Dave, testing Company 0.96.89: a right-click Download for files and folders in the site app.

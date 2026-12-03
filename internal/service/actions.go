@@ -361,7 +361,10 @@ func (s *Service) checkActionsWriter(ctx context.Context, r *repository, files m
 		return problem(403, "forbidden", path+": actions can be added, changed or removed only by a person or an agent signed in as one (the space owner, or a member for their own actions), or by a folder action's job for the person who pays for it, where the folder's locks allow. Space keys cannot, because actions run on someone's tokens.")
 	}
 	before, after := actionsByName(old), actionsByName(text)
-	if actor == owner {
+	// Someone who acts for the owner account (an organisation's admin,
+	// extension.Hooks.ActsFor) manages its actions as the owner would
+	// (0.110.1): nobody signs in as an organisation.
+	if actor == owner || (s.ownedDB != nil && s.ownedDB.actsFor(ctx, actor, owner)) {
 		for name, a := range after {
 			if b, ok := before[name]; a.Member != "" && (!ok || !sameAction(a, b)) {
 				return problem(403, "forbidden", fmt.Sprintf("%s: action %q is %s's own and runs on their agent; you can remove it, or adopt it by taking out \"member\", but not add or change it in their name.", path, name, a.Member))
