@@ -66,7 +66,7 @@ func webDialControl(_, address string, _ syscall.RawConn) error {
 		return err
 	}
 	addr, err := netip.ParseAddr(host)
-	if err != nil || !publicAddr(addr) {
+	if err != nil || !publicAddress(addr) {
 		return fmt.Errorf("the address is not on the public internet")
 	}
 	return nil
@@ -103,7 +103,7 @@ func (f *httpFetcher) checkHost(u *url.URL) error {
 	if port := u.Port(); port != "" && port != "80" && port != "443" {
 		return problem(403, "forbidden_url", "Only the standard web ports (80 and 443) can be fetched.")
 	}
-	if addr, err := netip.ParseAddr(host); err == nil && !publicAddr(addr) || host == "localhost" || strings.HasSuffix(host, ".localhost") || strings.HasSuffix(host, ".local") || strings.HasSuffix(host, ".internal") || !strings.Contains(host, ".") {
+	if addr, err := netip.ParseAddr(host); err == nil && !publicAddress(addr) || host == "localhost" || strings.HasSuffix(host, ".localhost") || strings.HasSuffix(host, ".local") || strings.HasSuffix(host, ".internal") || !strings.Contains(host, ".") {
 		return problem(403, "forbidden_url", "Only addresses on the public internet can be fetched.")
 	}
 	return nil

@@ -216,7 +216,7 @@ func checkAgentEndpoint(endpoint string) error {
 	}
 	host := u.Hostname()
 	if addr, err := netip.ParseAddr(host); err == nil {
-		if !publicAddr(addr) {
+		if !publicAddress(addr) {
 			return invalid("The endpoint must be on the public internet.")
 		}
 		return nil
@@ -227,12 +227,6 @@ func checkAgentEndpoint(endpoint string) error {
 	return nil
 }
 
-func publicAddr(a netip.Addr) bool {
-	a = a.Unmap()
-	return a.IsValid() && a.IsGlobalUnicast() && !a.IsPrivate() && !a.IsLoopback() && !a.IsLinkLocalUnicast() &&
-		!netip.MustParsePrefix("100.64.0.0/10").Contains(a) && !netip.MustParsePrefix("fc00::/7").Contains(a)
-}
-
 // agentDialControl refuses connections to addresses that are not public.
 func agentDialControl(_, address string, _ syscall.RawConn) error {
 	host, _, err := net.SplitHostPort(address)
@@ -240,7 +234,7 @@ func agentDialControl(_, address string, _ syscall.RawConn) error {
 		return err
 	}
 	addr, err := netip.ParseAddr(host)
-	if err != nil || !publicAddr(addr) {
+	if err != nil || !publicAddress(addr) {
 		return fmt.Errorf("the agent's endpoint resolves to an address that is not public")
 	}
 	return nil

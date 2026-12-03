@@ -236,6 +236,17 @@ func TestReceiveEmail(t *testing.T) {
 	if _, err := w.s.receiveEmail(ctx, address2, testEmail("six@example.com", "", "x", "x"), extension.EmailChecks{DMARC: "fail"}); errorCode(err) != "sender_refused" {
 		t.Errorf("forged sender: %v", err)
 	}
+	// A sender domain without DMARC (SES says GRAY) or a relay that didn't
+	// check proves nothing: anyone could have written that From (F-04).
+	for _, unproven := range []extension.EmailChecks{{DMARC: "GRAY"}, {}, {SPF: "pass", DMARC: "gray"}, {DKIM: "pass", DMARC: "gray"}} {
+		if _, err := w.s.receiveEmail(ctx, address2, testEmail("unproven@example.com", "", "x", "x"), unproven); errorCode(err) != "sender_refused" {
+			t.Errorf("unproven sender %+v: %v", unproven, err)
+		}
+	}
+	signed := append([]byte("DKIM-Signature: v=1; a=rsa-sha256; d=amazonaws.com; s=x; b=abc\r\n"), testEmail("signed@example.com", "", "x", "x")...)
+	if _, err := w.s.receiveEmail(ctx, address2, signed, extension.EmailChecks{DKIM: "pass", DMARC: "gray"}); err != nil {
+		t.Errorf("DKIM-signed sender without DMARC: %v", err)
+	}
 	other := bytes.Replace(testEmail("seven@example.com", "", "x", "x"), []byte("no-reply@sns.amazonaws.com"), []byte("bob@example.org"), 1)
 	if _, err := w.s.receiveEmail(ctx, address2, other, checks); errorCode(err) != "sender_refused" {
 		t.Errorf("sender not allowed: %v", err)
@@ -247,6 +258,46 @@ func TestReceiveEmail(t *testing.T) {
 	}
 	// A GitHub folder cannot take email.
 	w.do(asOwner(ctx, w.repo), "write", Input{Path: "site/.metatrash.json", Text: ptr(`{"services":[{"type":"github","repo":"a/b"},{"type":"email"}]}`)}, "invalid_request")
+}
+
+// senderProven: DMARC pass, or (no DMARC record) a DKIM pass where every
+// signature is the From domain's own (security audit 2026-12-03, F-04).
+func TestSenderProven(t *testing.T) {
+	message := func(signatures ...string) *emailMessage {
+		var b strings.Builder
+		for _, d := range signatures {
+			b.WriteString("DKIM-Signature: v=1; a=rsa-sha256;\r\n\t d=" + d + "; s=sel; b=abc\r\n")
+		}
+		m, err := parseEmail(append([]byte(b.String()), testEmail("p@example.com", "", "x", "x")...))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m // From: no-reply@sns.amazonaws.com
+	}
+	for _, c := range []struct {
+		checks extension.EmailChecks
+		msg    *emailMessage
+		want   bool
+	}{
+		{extension.EmailChecks{DMARC: "pass"}, message(), true},
+		{extension.EmailChecks{DMARC: "fail", DKIM: "pass"}, message("amazonaws.com"), false},
+		{extension.EmailChecks{}, message("amazonaws.com"), false},
+		{extension.EmailChecks{DMARC: "gray"}, message("amazonaws.com"), false},
+		{extension.EmailChecks{DMARC: "gray", DKIM: "pass"}, message(), false},
+		{extension.EmailChecks{DMARC: "gray", DKIM: "pass", SPF: "pass"}, message(), false},
+		{extension.EmailChecks{DMARC: "gray", DKIM: "pass"}, message("amazonaws.com"), true},
+		{extension.EmailChecks{DMARC: "none", DKIM: "pass"}, message("SNS.AmazonAWS.com"), true},
+		{extension.EmailChecks{DMARC: "gray", DKIM: "pass"}, message("mail.sns.amazonaws.com"), true},
+		// A passing signature of the attacker's own domain can't stand in.
+		{extension.EmailChecks{DMARC: "gray", DKIM: "pass"}, message("attacker.example"), false},
+		{extension.EmailChecks{DMARC: "gray", DKIM: "pass"}, message("amazonaws.com", "attacker.example"), false},
+		{extension.EmailChecks{DMARC: "gray", DKIM: "pass"}, message("notamazonaws.com"), false},
+		{extension.EmailChecks{DMARC: "gray", DKIM: "fail"}, message("amazonaws.com"), false},
+	} {
+		if got := senderProven(normalChecks(c.checks), c.msg); got != c.want {
+			t.Errorf("%+v %v: %v, want %v", c.checks, c.msg.dkimDomains, got, c.want)
+		}
+	}
 }
 
 func errorCode(err error) string {

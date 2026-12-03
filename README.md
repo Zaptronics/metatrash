@@ -94,7 +94,10 @@ sent and `push` with a message. Commits are made by the Metatrash app, which
 GitHub signs, and name the pushing user as co-author. Pulls and pushes are
 made on request (by an agent or over REST); nothing syncs with GitHub on its
 own yet. Binaries and files over the file limit travel both ways as virtual
-files. Details in [docs/github.md](docs/github.md).
+files. Only the space owner (or an admin acting for an organisation that owns
+it) can add a GitHub service or change its repository, branch or push setting,
+since the folder reaches GitHub through the owner's connection; members can
+still pull, push and remove the service (0.111.0). Details in [docs/github.md](docs/github.md).
 
 ## Pictures, PDFs and other binaries
 

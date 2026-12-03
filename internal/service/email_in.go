@@ -310,8 +310,8 @@ func (s *Service) receiveEmail(ctx context.Context, recipient string, raw []byte
 	if senderMatches(target.service.Block, sender) {
 		return extension.EmailReceipt{}, problem(403, "sender_refused", "This folder does not take email from this sender.")
 	}
-	if target.service.Allow != nil && (!senderMatches(target.service.Allow, sender) || checks.DMARC == "fail") {
-		return extension.EmailReceipt{}, problem(403, "sender_refused", "This folder takes email only from the senders it allows.")
+	if target.service.Allow != nil && (!senderMatches(target.service.Allow, sender) || !senderProven(checks, msg)) {
+		return extension.EmailReceipt{}, problem(403, "sender_refused", "This folder takes email only from the senders it allows, and only when the message proves it comes from them (DMARC, or a DKIM signature of the sender's own domain).")
 	}
 	if err := s.rates.take(allowance{"email:folder:" + target.repo.id + ":" + target.folder, emailFolderPerHour, 3600}, allowance{"email:space:" + target.repo.id, emailSpacePerHour, 3600}); err != nil {
 		return extension.EmailReceipt{}, err
@@ -349,6 +349,35 @@ func (s *Service) receiveEmail(ctx context.Context, recipient string, raw []byte
 		log.Printf("email: filed %d bytes in space %s folder %q as %s", len(raw), target.repo.id, target.folder, receipt.Path)
 	}
 	return receipt, nil
+}
+
+// senderProven says whether a message really comes from its From address, as
+// far as the relay's checks show: an allow list must not take mail anyone can
+// write with an allowed address in From (security audit 2026-12-03, F-04).
+// DMARC passing proves it (it needs SPF or DKIM aligned with From). A domain
+// with no DMARC record ("gray" or "none") is proven by a DKIM pass when every
+// DKIM signature on the message is by the From domain or a domain within it,
+// or it within that one (relaxed alignment), so a passing signature of some
+// other domain can't stand in. SPF alone is not enough: it checks the
+// envelope sender, which needn't match From. No checks at all (a relay that
+// didn't say) proves nothing.
+func senderProven(checks extension.EmailChecks, msg *emailMessage) bool {
+	if checks.DMARC == "pass" {
+		return true
+	}
+	if checks.DMARC != "gray" && checks.DMARC != "none" || checks.DKIM != "pass" || len(msg.dkimDomains) == 0 {
+		return false
+	}
+	_, from, ok := strings.Cut(msg.fromAddress(), "@")
+	if !ok || from == "" {
+		return false
+	}
+	for _, d := range msg.dkimDomains {
+		if d == "" || !(d == from || strings.HasSuffix(from, "."+d) || strings.HasSuffix(d, "."+from)) {
+			return false
+		}
+	}
+	return true
 }
 
 // normalChecks lower-cases the relay's verdicts and keeps known ones.

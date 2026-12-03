@@ -42,6 +42,9 @@ type emailMessage struct {
 	rawHash     string
 	// skipped describes parts left out for the limits.
 	skipped []string
+	// dkimDomains are the d= domains of the message's DKIM-Signature
+	// headers, in lower case ("" for one without d=).
+	dkimDomains []string
 }
 
 type emailAttachment struct {
@@ -88,6 +91,9 @@ func parseEmail(raw []byte) (*emailMessage, error) {
 		m.from = list[0]
 	}
 	m.fromText = headerText(h.Get("From"))
+	for _, sig := range h["Dkim-Signature"] {
+		m.dkimDomains = append(m.dkimDomains, dkimDomain(sig))
+	}
 	for _, a := range addressList(parser, h.Get("To")) {
 		m.to = append(m.to, a)
 	}
@@ -187,6 +193,17 @@ func messageIDs(v string) []string {
 		}
 	}
 	return ids
+}
+
+// dkimDomain is the d= tag of a DKIM-Signature header, in lower case.
+func dkimDomain(header string) string {
+	for _, tag := range strings.Split(header, ";") {
+		name, value, ok := strings.Cut(tag, "=")
+		if ok && strings.TrimSpace(name) == "d" {
+			return strings.ToLower(strings.Join(strings.Fields(value), ""))
+		}
+	}
+	return ""
 }
 
 // fromAddress is the sender's address in lower case, or "".

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.111.0 - Security fixes from the source audit (2026-12-03)
+
+From the source security audit of 2026-12-03 (Company docs/security-audit-2026-12-03.md). Tier: Core, all of it: each closes a hole in what a self-hosted Metatrash does.
+
+- **Only the space owner connects a folder to GitHub** (F-02, High). A GitHub folder pulls and pushes through the space owner's GitHub installation, which may reach every repository of their organisation, but any writer of the space (a member, a read-write guest, or their connected agent) could write a folder's `.metatrash.json` naming another repository of the owner's, then pull its source into the space or push into it. Now adding a `github` service or changing its `repo`, `branch`, `push` or any other field needs the space owner or someone who acts for them (`extension.Hooks.ActsFor`, an organisation's admin), as actions already did; a folder action's job only when its payer is the owner and no contributor pays. Removing a GitHub service, and every other key, stay with the locks. The same repository in other capitals is no change. `services_writer.go` (new, `checkServicesWriter`, called beside `checkActionsWriter` in `service.go`).
+- **Email allow lists need proof of the sender** (F-04, Medium). An allowed sender was refused only when DMARC failed, but SES reports GRAY when the sender's domain has no DMARC record, and a mail drop that sends no checks counted as no failure: anyone could put an allowed address in From. An allow match now needs DMARC to pass, or, with no DMARC record (`gray`/`none`), DKIM to pass with every DKIM signature's `d=` the From domain or a domain within it or containing it. No checks proves nothing. `email_in.go` (`senderProven`), `email_parse.go` (`dkimDomains`). docs/email.md says so. Folders without an allow list are unchanged.
+- **One public-address check** (F-05, Low). `web_fetch` and agent provider endpoints used `publicAddr`, which let NAT64 (`64:ff9b::/96`), 6to4 (`2002::/16`), `0.0.0.0/8`, `192.0.0.0/24` and the documentation and benchmark ranges through; it is gone and they use `publicAddress`, the OAuth client metadata check. Not reachable on today's IPv4-only servers. `agent_store.go`, `web_fetch.go`, `oauth_clients.go`.
+- **Image alt text** (F-01): the site's own copy of Slate in `internal/service/web/slate.js` gets Slate 0.28.2's one-character fix (`alt=""${...}"` → `alt="${...}"`), so alt text in a table can't add `style=` (a full-page overlay) or event handlers to a picture. Company builds the site from its pinned Slate, which needs Slate 0.28.2.
+- Tests: `TestGitHubServicesOwnerOnly`, `TestGitHubServiceKeys`, `TestSenderProven`, `TestPublicAddressRanges` (new); `TestReceiveEmail` also refuses GRAY, missing and SPF-only checks and takes a DKIM-signed sender without DMARC. No schema, grant, dependency or configuration change. See docs/release-0.111.0.md.
+
 ## 0.110.1 - Organisation admins manage folder actions (2026-12-02)
 
 Dave, testing Company 0.96.94: an organisation admin adding a folder action to an organisation space was told it wasn't theirs ("you can add, change or remove only your own actions").

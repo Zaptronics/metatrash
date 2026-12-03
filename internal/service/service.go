@@ -511,6 +511,9 @@ func (s *Service) mutate(ctx context.Context, r *repository, space, op string, i
 		if err := s.checkActionsWriter(ctx, r, files, in.Path, *in.Text); err != nil {
 			return nil, err
 		}
+		if err := s.checkServicesWriter(ctx, r, files, in.Path, *in.Text); err != nil {
+			return nil, err
+		}
 	}
 	dest := in.Path
 	var f record

@@ -304,6 +304,11 @@ func redirectSource(raw string) string {
 // publicAddress reports whether an address may be contacted for metadata.
 // Loopback, private, link-local (including cloud metadata), shared, multicast
 // and unspecified addresses are refused at connection time.
+// publicAddress is the one check of "may the server connect here": web_fetch,
+// agent providers and OAuth client metadata all use it (until 0.110.2 the
+// agent and web_fetch check was a weaker publicAddr that let NAT64, 6to4,
+// 0.0.0.0/8 and the documentation ranges through; security audit 2026-12-03,
+// F-05).
 func publicAddress(addr netip.Addr) bool {
 	addr = addr.Unmap()
 	if !addr.IsValid() || addr.IsLoopback() || addr.IsPrivate() || addr.IsLinkLocalUnicast() || addr.IsLinkLocalMulticast() || addr.IsInterfaceLocalMulticast() || addr.IsMulticast() || addr.IsUnspecified() {

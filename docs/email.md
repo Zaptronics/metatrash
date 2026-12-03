@@ -44,7 +44,7 @@ under **Attachments** in the file. Without a virtual-file bucket
 
 | Key | Meaning |
 | --- | --- |
-| `allow` | When set, only these senders get through: an address (`a@example.com`), a domain (`example.com`) or a domain and its subdomains (`*.example.com`), all in lower case. A sender on the list whose DMARC check failed is refused as forged. |
+| `allow` | When set, only these senders get through: an address (`a@example.com`), a domain (`example.com`) or a domain and its subdomains (`*.example.com`), all in lower case. The message must also prove it comes from that sender (0.111.0): DMARC passed, or, for a domain with no DMARC record, DKIM passed and every DKIM signature is by the sender's own domain (or one within it). Anything else, including a mail drop that sent no checks, is refused as possibly forged. SPF alone is not enough, as it checks the envelope sender, not From. |
 | `block` | Senders to refuse, in the same forms. Block wins over allow. |
 | `address` | The address's version, 1 by default. Raise it to retire the address and get a new one. |
 | `history` | `strip` (the default) or `keep`. |
