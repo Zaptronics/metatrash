@@ -33,6 +33,10 @@ type Service struct {
 	searchIdx *searchIndexes
 	// queryCache keeps the parsed rows of dashboard sources (0.99.0).
 	queryCache queryCache
+	// dataCatalogCache and frontMatterKeys keep data source discovery
+	// (0.112.0, data_sources.go) cheap between changes.
+	dataCatalogCache dataCatalogCache
+	frontMatterKeys  frontMatterKeysCache
 	// presence is who has each space open on the site (activity.go).
 	presence            presenceBoard
 	configurationFrozen bool
@@ -274,6 +278,14 @@ func (s *Service) dispatchRepository(ctx context.Context, r *repository, space, 
 		return nil, missing()
 	}
 	switch op {
+	case "list_data_sources":
+		return s.listDataSources(ctx, r, space, in.Prefix)
+	case "get_schema":
+		source := ""
+		if in.Source != nil {
+			source = *in.Source
+		}
+		return s.dataSchema(ctx, r, space, in.Prefix, source)
 	case "read":
 		if !validPath(in.Path) {
 			return nil, invalid("Invalid path.")

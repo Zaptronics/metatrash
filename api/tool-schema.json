@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "0.22.0",
+  "schemaVersion": "0.23.0",
   "status": "implemented",
   "clients": {
     "mtsync": {"minVersion": "0.94.2"},
@@ -1642,6 +1642,213 @@
           "fields",
           "count",
           "value"
+        ]
+      }
+    },
+    {
+      "name": "list_data_sources",
+      "description": "List the structured data in a space without browsing it: CSV files, folders of filed form copies, and folders of Markdown notes that share front matter fields. Each source has a logical name, its kind and path, and what it can do. Describe one with get_schema; query reads it by path.",
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "space": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,47}(/[a-z0-9][a-z0-9-]{0,47})?$",
+            "description": "owner/slug from spaces, or public."
+          },
+          "prefix": {
+            "type": "string",
+            "maxLength": 241,
+            "pattern": "^([^/\\\\\u0000-\u001f\u007f-\u009f]+/){0,7}$",
+            "default": "",
+            "description": "Only sources in this folder (ending in /); empty for the whole space."
+          }
+        },
+        "required": [
+          "space"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "space": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Logical name, unique in the space."
+                },
+                "kind": {
+                  "type": "string",
+                  "description": "csv, forms (filed form copies), notes (Markdown notes sharing front matter fields) or folder."
+                },
+                "path": {
+                  "type": "string",
+                  "description": "The .csv file, or the folder ending in /."
+                },
+                "description": {
+                  "type": "string"
+                },
+                "forms": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "capabilities": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "query: dashboard cards and the query tool read it."
+                }
+              },
+              "required": [
+                "name",
+                "kind",
+                "path",
+                "capabilities"
+              ]
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "space",
+          "state",
+          "sources"
+        ]
+      }
+    },
+    {
+      "name": "get_schema",
+      "description": "Describe one data source: its rows and each field's name, type (number, date, time, boolean, list or text, guessed from the values), how many rows fill it, and a few example values. Name a source from list_data_sources, or give the path of a .csv file or a folder ending in /.",
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "space": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,47}(/[a-z0-9][a-z0-9-]{0,47})?$",
+            "description": "owner/slug from spaces, or public."
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 241,
+            "description": "A name from list_data_sources, or a .csv file or folder/ path."
+          }
+        },
+        "required": [
+          "space",
+          "source"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "space": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "source": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "Logical name, unique in the space."
+              },
+              "kind": {
+                "type": "string",
+                "description": "csv, forms (filed form copies), notes (Markdown notes sharing front matter fields) or folder."
+              },
+              "path": {
+                "type": "string",
+                "description": "The .csv file, or the folder ending in /."
+              },
+              "description": {
+                "type": "string"
+              },
+              "forms": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "capabilities": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "query: dashboard cards and the query tool read it."
+              }
+            },
+            "required": [
+              "name",
+              "kind",
+              "path",
+              "capabilities"
+            ]
+          },
+          "rows": {
+            "type": "integer"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "filled": {
+                  "type": "integer"
+                },
+                "examples": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "type",
+                "filled"
+              ]
+            }
+          }
+        },
+        "required": [
+          "space",
+          "state",
+          "source",
+          "rows",
+          "fields"
         ]
       }
     },

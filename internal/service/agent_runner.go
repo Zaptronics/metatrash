@@ -995,8 +995,13 @@ func (a *agentRunner) execute(ctx context.Context, j *agentJob) (jobOutcome, err
 			}
 			j.Steps++
 			if !action.allows(use.Name) {
-				results = append(results, rawBlock(contentBlock{Type: "tool_result", ToolUseID: use.ID, IsError: true,
-					Content: fmt.Sprintf(`{"error":{"code":"invalid_request","message":"This action's agent may use only %s."}}`, strings.Join(action.Tools, ", "))}))
+				message := "This action's agent may use only " + strings.Join(action.Tools, ", ") + "."
+				if len(action.Tools) == 0 {
+					// An opt-in tool the action doesn't list.
+					message = "This action doesn't list " + use.Name + " in its tools."
+				}
+				b, _ := json.Marshal(map[string]any{"error": map[string]string{"code": "invalid_request", "message": message}})
+				results = append(results, rawBlock(contentBlock{Type: "tool_result", ToolUseID: use.ID, IsError: true, Content: string(b)}))
 				continue
 			}
 			var result json.RawMessage
@@ -1273,8 +1278,13 @@ func (a *agentRunner) callTool(ctx context.Context, r *repository, space string,
 	if args.To != "" {
 		in.To = p + args.To
 	}
-	if name == "list" || name == "search" {
+	if name == "list" || name == "search" || name == "list_data_sources" {
 		in.Prefix = p + args.Prefix
+	}
+	if name == "get_schema" {
+		// The source is a name or a path from the pinned folder, which
+		// bounds what it may describe.
+		in.Prefix, in.Source = p, args.Source
 	}
 	switch name {
 	case "write", "edit", "append", "delete":

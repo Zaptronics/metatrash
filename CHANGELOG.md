@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.112.0 - Data sources: find structured data and its fields (2026-12-04)
+
+Slice 1 of the Collumii data sources architecture (Dave, 2026-12-04; Company docs/collumii_data_sources_architecture.md). Tier: Core: one person running their own Metatrash needs their agents to find the data in a space, and it builds on the dashboard query (0.99.0), which is Core.
+
+- **list_data_sources** (MCP, tool schema 0.23.0; REST `GET .../data-sources?prefix=`): the structured data in a space, found at head without browsing: `.csv` files, folders of filed form copies (`forms`), and folders of two or more Markdown notes that share a front matter field besides common page keys (`notes`). Each has a logical name made from its path (`service/jobs/` is `service_jobs`; clashes get `_2`), its kind, path, a description and `capabilities` (`query` for now). Dot folders and folders over 5,000 files are left out. `data_sources.go` (new).
+- **get_schema** (REST `GET .../schema?source=`): one source by name or path (a `.csv` file or a folder ending in `/`, listed or not): its rows and each field's type (`date`, `time`, `number`, `boolean`, `list` or `text`, guessed from the values), how many rows fill it and up to three examples. It reads rows as the dashboard query does (`loadQuerySource`), so a card sees the same fields.
+- Discovery is cached by the space's files, and each Markdown file's front matter keys by blob, so after a change only new files are read.
+- **Folder actions** may list `list_data_sources` and `get_schema` in `tools`. Like `submit` they are opt-in, so other jobs' tool definitions stay under the runner's size budget. A job is pinned: it sees only sources under its folder, with paths from its folder, and `get_schema` refuses names and paths outside it (`not_found`). An action with no `tools` list that calls an opt-in tool is now refused ("This action doesn't list ... in its tools") instead of running it; `submit` was already refused in `callTool`. `runner_tools.go`, `actions.go` (`allows`), `agent_runner.go`.
+- Site API: `data-sources` and `schema` (GET).
+- Tests: `TestDataSources`, `TestDataSourcesPinnedAgent` (new); `TestMCPSmoke` (12 tools) and `TestOAuthProtectedMCPAgainstDatabase` (18 account tools) count the two new tools. Full suite with MariaDB. No schema, grant, dependency or configuration change. Guide: docs/data-sources.md; docs/dashboards.md points to it. See docs/release-0.112.0.md.
+
 ## 0.111.0 - Security fixes from the source audit (2026-12-03)
 
 From the source security audit of 2026-12-03 (Company docs/security-audit-2026-12-03.md). Tier: Core, all of it: each closes a hole in what a self-hosted Metatrash does.

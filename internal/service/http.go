@@ -310,6 +310,15 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 		if r.Method == "GET" {
 			op = "search"
 		}
+	case "data-sources":
+		// Data sources (0.112.0, data_sources.go).
+		if r.Method == "GET" {
+			op = "list_data_sources"
+		}
+	case "schema":
+		if r.Method == "GET" {
+			op = "get_schema"
+		}
 	case "edit":
 		allow = "POST"
 		if r.Method == "POST" {
@@ -742,6 +751,10 @@ func parseQuery(raw, op string) (Input, error) {
 		}
 	case "write", "delete", "deleteFolder":
 		allowed["path"] = true
+	case "list_data_sources":
+		allowed["prefix"] = true
+	case "get_schema":
+		allowed["source"] = true
 	case "list":
 		allowed["prefix"], allowed["limit"], allowed["cursor"], allowed["blobs"], allowed["after"], allowed["since"] = true, true, true, true, true, true
 	case "history":
@@ -769,6 +782,9 @@ func parseQuery(raw, op string) (Input, error) {
 		in.Since = value[0]
 	}
 	in.Query = q.Get("query")
+	if value, ok := q["source"]; ok {
+		in.Source = &value[0]
+	}
 	for name, target := range map[string]*bool{"regex": &in.Regex, "ignoreCase": &in.IgnoreCase, "rank": &in.Rank} {
 		if value, ok := q[name]; ok {
 			if value[0] != "true" && value[0] != "false" {

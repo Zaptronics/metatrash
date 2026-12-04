@@ -14,42 +14,48 @@ import (
 
 // runnerToolText is each tool's description for a job.
 var runnerToolText = map[string]string{
-	"read":       "Read a file: its text, blob and the state. Long files: startLine and lineCount. ifBlob returns unchanged: true if the file still has that blob.",
-	"search":     "Find lines in the folder's files, like grep: path, line number and text. Plain text, or RE2 with regex.",
-	"write":      "Create a file or replace its whole text; needs ifInState from a read, list or search. To change part of a file use edit; to add to one, append.",
-	"edit":       "Change part of a file: each oldText must match the current text exactly once (or set replaceAll). No ifInState needed.",
-	"append":     "Add text at the end of a file (creating it), or before line.",
-	"list":       "List the folder's files and the state. since: only what changed since that state.",
-	"move":       "Move or rename a file, or a whole folder (from names the folder), keeping history; the destination must be absent. Needs ifInState.",
-	"delete":     "Delete a file, or an empty folder (only its AGENTS.md and .metatrash.json left); folders stay when their last file goes. Needs ifInState.",
-	"history":    "A file's changes by file ID, newest first. Read an old text with read's path and revision.",
-	"web_search": "Search the web: titles, URLs and snippets.",
-	"submit":     "Fill in and send a form in this folder: path and answers by field name. The form decides where its copy goes; the reply is the receipt.",
-	"web_fetch":  "Download a URL already in this conversation into a web/… reference: path (the text, Markdown for a page) and original. Read and search it like a file; move it into the folder to keep it.",
+	"read":              "Read a file: its text, blob and the state. Long files: startLine and lineCount. ifBlob returns unchanged: true if the file still has that blob.",
+	"search":            "Find lines in the folder's files, like grep: path, line number and text. Plain text, or RE2 with regex.",
+	"write":             "Create a file or replace its whole text; needs ifInState from a read, list or search. To change part of a file use edit; to add to one, append.",
+	"edit":              "Change part of a file: each oldText must match the current text exactly once (or set replaceAll). No ifInState needed.",
+	"append":            "Add text at the end of a file (creating it), or before line.",
+	"list":              "List the folder's files and the state. since: only what changed since that state.",
+	"move":              "Move or rename a file, or a whole folder (from names the folder), keeping history; the destination must be absent. Needs ifInState.",
+	"delete":            "Delete a file, or an empty folder (only its AGENTS.md and .metatrash.json left); folders stay when their last file goes. Needs ifInState.",
+	"history":           "A file's changes by file ID, newest first. Read an old text with read's path and revision.",
+	"web_search":        "Search the web: titles, URLs and snippets.",
+	"submit":            "Fill in and send a form in this folder: path and answers by field name. The form decides where its copy goes; the reply is the receipt.",
+	"list_data_sources": "List the structured data in the folder: CSV files, folders of filed form copies, and folders of notes sharing front matter fields; name, kind and path of each.",
+	"get_schema":        "Describe one data source: its rows and each field's type, how many rows fill it, and example values. A name from list_data_sources or a path.",
+	"web_fetch":         "Download a URL already in this conversation into a web/… reference: path (the text, Markdown for a page) and original. Read and search it like a file; move it into the folder to keep it.",
 }
 
 // runnerArgText describes the arguments a job is offered; any other
 // argument of the MCP tool is left out (the full schema still accepts it).
 var runnerArgText = map[string]map[string]string{
-	"read":       {"path": "", "startLine": "First line, from 1.", "lineCount": "", "ifBlob": "Blob from an earlier read.", "revision": "A state or revision from history."},
-	"search":     {"query": "", "prefix": "Subfolder ending in /; empty for the whole folder.", "regex": "", "ignoreCase": "", "context": "Lines around each match.", "limit": "", "path": "A web/… reference to search instead of the folder."},
-	"write":      {"path": "", "text": "", "ifInState": "State from a read, list or search.", "createOnly": "Fail if the file exists."},
-	"edit":       {"path": "", "edits": "", "ifInState": "Optional: refuse if the file changed since."},
-	"append":     {"path": "", "text": "", "line": "Insert before this line (1 = top); leave out for the end.", "ifBlob": "Add only if the file still has this blob."},
-	"list":       {"prefix": "Subfolder ending in /; empty for the whole folder.", "since": "An earlier state: list only what changed since.", "limit": "", "cursor": "nextCursor from the previous page."},
-	"move":       {"from": "", "to": "", "ifInState": "State from a read, list or search."},
-	"delete":     {"path": "", "ifInState": "State from a read, list or search."},
-	"history":    {"id": "File ID from read or list.", "limit": "", "cursor": "nextCursor from the previous page."},
-	"web_search": {"query": "", "count": "Results, 1 to 20 (default 5)."},
-	"web_fetch":  {"url": "A full http or https address."},
-	"submit":     {"path": "The form, a .md file in this folder.", "answers": "Answers by field name; a photo field takes a list of paths of .jpg or .png pictures in this space.", "resends": "A copy of yours sent back for more information.", "today": "Today's date, YYYY-MM-DD."},
+	"read":              {"path": "", "startLine": "First line, from 1.", "lineCount": "", "ifBlob": "Blob from an earlier read.", "revision": "A state or revision from history."},
+	"search":            {"query": "", "prefix": "Subfolder ending in /; empty for the whole folder.", "regex": "", "ignoreCase": "", "context": "Lines around each match.", "limit": "", "path": "A web/… reference to search instead of the folder."},
+	"write":             {"path": "", "text": "", "ifInState": "State from a read, list or search.", "createOnly": "Fail if the file exists."},
+	"edit":              {"path": "", "edits": "", "ifInState": "Optional: refuse if the file changed since."},
+	"append":            {"path": "", "text": "", "line": "Insert before this line (1 = top); leave out for the end.", "ifBlob": "Add only if the file still has this blob."},
+	"list":              {"prefix": "Subfolder ending in /; empty for the whole folder.", "since": "An earlier state: list only what changed since.", "limit": "", "cursor": "nextCursor from the previous page."},
+	"move":              {"from": "", "to": "", "ifInState": "State from a read, list or search."},
+	"delete":            {"path": "", "ifInState": "State from a read, list or search."},
+	"history":           {"id": "File ID from read or list.", "limit": "", "cursor": "nextCursor from the previous page."},
+	"web_search":        {"query": "", "count": "Results, 1 to 20 (default 5)."},
+	"list_data_sources": {"prefix": "Subfolder ending in /; empty for the whole folder."},
+	"get_schema":        {"source": "A name from list_data_sources, or a .csv file or folder/ path."},
+	"web_fetch":         {"url": "A full http or https address."},
+	"submit":            {"path": "The form, a .md file in this folder.", "answers": "Answers by field name; a photo field takes a list of paths of .jpg or .png pictures in this space.", "resends": "A copy of yours sent back for more information.", "today": "Today's date, YYYY-MM-DD."},
 }
 
 // runnerToolNames are the tools an action may list in "tools".
-var runnerToolNames = []string{"read", "search", "write", "edit", "append", "list", "move", "delete", "history", "web_search", "web_fetch", "submit"}
+var runnerToolNames = []string{"read", "search", "write", "edit", "append", "list", "move", "delete", "history", "list_data_sources", "get_schema", "web_search", "web_fetch", "submit"}
 
 // runnerOptInTools are offered only to actions whose tools list them.
-var runnerOptInTools = map[string]bool{"submit": true}
+// The data source tools (0.112.0) are opt-in too, so jobs that don't use
+// them don't pay for their definitions on every step.
+var runnerOptInTools = map[string]bool{"submit": true, "list_data_sources": true, "get_schema": true}
 
 // slimSchemaKeys are left out of what the model sees; the full schema still
 // enforces them.
@@ -116,7 +122,7 @@ func slim(v any) any {
 }
 
 // toolsFor narrows a job's tools to those the action lists: when it lists
-// none, all but the opt-in ones (submit).
+// none, all but the opt-in ones (submit, list_data_sources, get_schema).
 func toolsFor(tools []json.RawMessage, allowed []string) []json.RawMessage {
 	keep := map[string]bool{}
 	for _, name := range allowed {

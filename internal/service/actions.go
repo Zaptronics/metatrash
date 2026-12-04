@@ -47,7 +47,7 @@ type folderAction struct {
 	Web   *bool  `json:"web,omitempty"`
 	Steps int    `json:"steps,omitempty"`
 	// Tools narrows the agent's tools to these names (runner_tools.go);
-	// left out, it gets all of them.
+	// left out, it gets all but the opt-in ones (runnerOptInTools).
 	Tools []string `json:"tools,omitempty"`
 	// AgentsMd adds the folder's AGENTS.md to the prompt. It is written for
 	// agents doing general work in the folder, so a job with a set task
@@ -247,7 +247,7 @@ func (a folderAction) webEnabled() bool { return a.Web == nil || *a.Web }
 // the action lists none.
 func (a folderAction) allows(tool string) bool {
 	if len(a.Tools) == 0 {
-		return true
+		return !runnerOptInTools[tool]
 	}
 	group, module := registeredModuleTool(tool)
 	for _, name := range a.Tools {

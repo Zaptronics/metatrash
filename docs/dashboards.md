@@ -10,6 +10,9 @@ cards is normal Markdown, so a dashboard reads like any other page; cards
 next to each other flow as a grid across the page and stack on a narrow
 screen.
 
+To see which sources a space has and what fields they hold, agents call
+`list_data_sources` and `get_schema` (0.112.0, [data-sources.md](data-sources.md)).
+
 The dashboard holds the layout, not the data. A card names a **source** (a
 folder of Markdown files, or a CSV file) and a small query over it. People,
 agents and forms keep the sources up to date; every dashboard that reads a

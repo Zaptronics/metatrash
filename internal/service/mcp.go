@@ -134,7 +134,7 @@ func (h *httpAdapter) mcpHandler(schema []byte, account bool) (http.Handler, err
 	for _, tool := range catalog.Tools {
 		op := tool.Name
 		switch op {
-		case "read", "write", "edit", "append", "search", "list", "move", "delete", "history", "query":
+		case "read", "write", "edit", "append", "search", "list", "move", "delete", "history", "query", "list_data_sources", "get_schema":
 		case "configure":
 			// Virtual files are kept in account spaces only.
 			if !account {
