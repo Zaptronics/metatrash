@@ -84,28 +84,42 @@ func (h *httpAdapter) serveQuery(w http.ResponseWriter, r *http.Request, repo *r
 	sendJSON(w, 200, value)
 }
 
-// serveSQL answers POST .../sql {"sql": "SELECT ..."} (0.112.0).
-func (h *httpAdapter) serveSQL(w http.ResponseWriter, r *http.Request, repo *repository, space string) {
-	if r.URL.RawQuery != "" {
-		sendError(w, invalid("Unknown query parameter."))
-		return
-	}
-	var in struct {
-		SQL string `json:"sql"`
-	}
-	if err := readJSONBody(w, r, maxSQLText+1024, &in); err != nil {
-		if err == errBadBody {
-			err = invalid(`Send {"sql": "SELECT ..."}: one SELECT over the space's data sources (docs/data-sources.md).`)
-		}
-		sendError(w, err)
-		return
-	}
-	value, err := h.service.executeSQL(r.Context(), repo, space, "", in.SQL)
+// serveSQL answers POST .../sql {"sql": "..."} (0.112.0); the adapter
+// has read the body to choose read or write access.
+func (h *httpAdapter) serveSQL(w http.ResponseWriter, r *http.Request, repo *repository, space, text string) {
+	value, err := h.service.executeSQL(r.Context(), repo, space, "", text)
 	if err != nil {
 		sendError(w, err)
 		return
 	}
 	sendJSON(w, 200, value)
+}
+
+// serveTableLock answers POST .../table-lock {"table": "...", "locked":
+// false}: a person releases (or sets again) a table's lock against agents
+// (0.112.0).
+func (h *httpAdapter) serveTableLock(w http.ResponseWriter, r *http.Request, repo *repository, space string) {
+	if r.URL.RawQuery != "" {
+		sendError(w, invalid("Unknown query parameter."))
+		return
+	}
+	var in struct {
+		Table  string `json:"table"`
+		Locked *bool  `json:"locked"`
+	}
+	if err := readJSONBody(w, r, 4096, &in); err != nil || in.Table == "" || in.Locked == nil {
+		if err == nil || err == errBadBody {
+			err = invalid(`Send {"table": "<name>", "locked": false} to let agents change or drop a table, or true to lock it again.`)
+		}
+		sendError(w, err)
+		return
+	}
+	t, err := h.service.setTableLock(r.Context(), repo, in.Table, *in.Locked)
+	if err != nil {
+		sendError(w, err)
+		return
+	}
+	sendJSON(w, 200, map[string]any{"space": space, "database": spaceDatabaseName, "table": t})
 }
 
 // NoticeStatus says whether the caller has done one file a dashboard shows.

@@ -167,7 +167,7 @@ func (h *httpAdapter) mcpHandler(schema []byte, account bool) (http.Handler, err
 			if err := decodeMCPInput(raw, &args); err != nil {
 				return mcpFailure(err), nil
 			}
-			write := op == "write" || op == "edit" || op == "append" || op == "move" || op == "delete" || op == "configure"
+			write := op == "write" || op == "edit" || op == "append" || op == "move" || op == "delete" || op == "configure" || op == "execute_sql" && sqlNeedsWrite(args.SQL)
 			if op == "search" && args.Rank {
 				// limit counts files with rank, and defaults to fewer.
 				var given map[string]json.RawMessage

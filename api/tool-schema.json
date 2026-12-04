@@ -1854,9 +1854,10 @@
     },
     {
       "name": "execute_sql",
-      "description": "Run one read-only SQL SELECT (DuckDB dialect; WITH, joins, GROUP BY and window functions allowed) over a space's data sources. Tables are the source names from list_data_sources (get_schema gives their fields); a query may join up to 10. Returns the columns with their types and up to 500 rows as arrays in column order, with truncated when there were more. Nothing can be changed, and no files other than the sources can be read. Needs the server's SQL turned on (sql_unavailable otherwise; use query).",
+      "description": "Run one SQL statement on a space's data. A SELECT (DuckDB dialect; WITH, joins, GROUP BY and window functions allowed) reads the data sources: tables are the source names from list_data_sources (get_schema gives their fields), up to 10 in one query; it returns the columns with their types and up to 500 rows as arrays in column order, with truncated when there were more. Reads need the server's SQL turned on (sql_unavailable otherwise; use query). One INSERT, UPDATE, DELETE or REPLACE, or CREATE, ALTER or DROP of a TABLE or INDEX (SQLite dialect), changes the space's own database instead and needs write access; it returns how many rows changed and which tables were created, altered or dropped. Tables a person created are locked: agents may change their rows but not alter or drop them (table_locked). Names starting with _metatrash or sqlite_ are reserved.",
       "annotations": {
-        "readOnlyHint": true,
+        "readOnlyHint": false,
+        "destructiveHint": true,
         "openWorldHint": true
       },
       "inputSchema": {
@@ -1871,7 +1872,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 8000,
-            "description": "One SELECT, such as SELECT type, count(*) AS jobs FROM service_jobs GROUP BY type."
+            "description": "One statement: SELECT type, count(*) AS jobs FROM service_jobs GROUP BY type, or INSERT INTO visits (day, people) VALUES ('2026-12-04', 12)."
           }
         },
         "required": [
@@ -1922,14 +1923,37 @@
           },
           "truncated": {
             "type": "boolean"
+          },
+          "database": {
+            "type": "string",
+            "description": "A change: the database it changed (main)."
+          },
+          "changed": {
+            "type": "integer",
+            "description": "A change: rows inserted, updated or deleted."
+          },
+          "created": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "A change: tables it created, with who made them and their lock."
+          },
+          "altered": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "dropped": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
-          "space",
-          "state",
-          "sources",
-          "columns",
-          "rows"
+          "space"
         ]
       }
     },

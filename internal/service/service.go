@@ -39,6 +39,8 @@ type Service struct {
 	frontMatterKeys  frontMatterKeysCache
 	// sql runs execute_sql, nil when global.sql is off (data_sql.go).
 	sql *sqlEngine
+	// databases are the spaces' SQLite databases (data_db.go).
+	databases *spaceDatabases
 	// presence is who has each space open on the site (activity.go).
 	presence            presenceBoard
 	configurationFrozen bool
@@ -146,6 +148,7 @@ func OpenWithWriteScheduler(ctx context.Context, configPath, keysPath, dataDir s
 		return nil, err
 	}
 	s = &Service{ownedRepos: map[string]*repository{}, ownedRoot: filepath.Join(dataDir, "owned-repos"), config: c, keys: keys, repos: map[string]*repository{}, rates: limiter{buckets: map[string]bucket{}}, cursorKey: make([]byte, 32), stop: make(chan struct{}), lockPath: lock, rootAgents: rootAgents}
+	s.databases = newSpaceDatabases(filepath.Join(dataDir, "databases"))
 	if _, err = rand.Read(s.cursorKey); err != nil {
 		return nil, err
 	}
@@ -207,6 +210,7 @@ func (s *Service) Close() {
 	s.autoPull.wg.Wait()
 	// The storage meter writes what changed before the database closes.
 	s.stopStorageMeter()
+	s.databases.close()
 	if s.accounts != nil {
 		_ = s.accounts.store.Close()
 	}

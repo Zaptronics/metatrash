@@ -320,10 +320,18 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 			op = "get_schema"
 		}
 	case "sql":
-		// execute_sql (0.112.0): a read, sent as JSON.
+		// execute_sql (0.112.0), sent as JSON: a read, or a change to the
+		// space's database.
 		allow = "POST"
 		if r.Method == "POST" {
 			op = "execute_sql"
+		}
+	case "table-lock":
+		// A person locks or releases a database table against agents
+		// (0.112.0).
+		allow = "POST"
+		if r.Method == "POST" {
+			op = "table_lock"
 		}
 	case "edit":
 		allow = "POST"
@@ -474,7 +482,27 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 		sendError(w, problem(405, "invalid_request", "Unsupported method."))
 		return
 	}
-	write := op == "write" || op == "edit" || op == "append" || op == "move" || op == "delete" || op == "deleteFolder" || op == "pull" || op == "push" || op == "reviews" || op == "upload" || op == "configure" || op == "rerun" || op == "fromTemplate" || op == "convert"
+	// execute_sql needs write access only for a change, so its body is
+	// read first.
+	var sqlText string
+	if op == "execute_sql" {
+		if r.URL.RawQuery != "" {
+			sendError(w, invalid("Unknown query parameter."))
+			return
+		}
+		var in struct {
+			SQL string `json:"sql"`
+		}
+		if err := readJSONBody(w, r, maxSQLText+1024, &in); err != nil {
+			if err == errBadBody {
+				err = invalid(`Send {"sql": "..."}: one SELECT over the space's data sources, or one change to its database (docs/data-sources.md).`)
+			}
+			sendError(w, err)
+			return
+		}
+		sqlText = in.SQL
+	}
+	write := op == "write" || op == "edit" || op == "append" || op == "move" || op == "delete" || op == "deleteFolder" || op == "pull" || op == "push" || op == "reviews" || op == "upload" || op == "configure" || op == "rerun" || op == "fromTemplate" || op == "convert" || op == "table_lock" || op == "execute_sql" && sqlNeedsWrite(sqlText)
 	repo, space, err := access(write)
 	if err != nil {
 		var p *Error
@@ -490,7 +518,10 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 		h.serveQuery(w, r, repo, space)
 		return
 	case "execute_sql":
-		h.serveSQL(w, r, repo, space)
+		h.serveSQL(w, r, repo, space, sqlText)
+		return
+	case "table_lock":
+		h.serveTableLock(w, r, repo, space)
 		return
 	case "notices":
 		h.serveNotices(w, r, repo, space)

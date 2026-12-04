@@ -151,35 +151,56 @@ func sqlUnavailable() *Error {
 	return problem(503, "sql_unavailable", "SQL is not turned on for this server (global.sql in the spaces configuration). The query tool reads the same sources.")
 }
 
-// executeSQL runs one read-only SELECT over the sources under scope (a
-// folder ending in /, or "" for the space). Sources are tables by their
-// names from list_data_sources.
-func (s *Service) executeSQL(ctx context.Context, r *repository, space, scope, sql string) (SQLResult, error) {
-	if s.sql == nil {
-		return SQLResult{}, sqlUnavailable()
-	}
+// executeSQL runs one statement for the sources under scope (a folder
+// ending in /, or "" for the space). A SELECT reads the sources, tables by
+// their names from list_data_sources, through DuckDB (SQLResult). A write
+// changes the space's database (SQLWriteResult); the caller has checked
+// write access (sqlNeedsWrite).
+func (s *Service) executeSQL(ctx context.Context, r *repository, space, scope, sql string) (any, error) {
 	scope, err := cleanScope(scope)
 	if err != nil {
-		return SQLResult{}, err
+		return nil, err
 	}
 	sql = strings.TrimSpace(sql)
 	for strings.HasSuffix(sql, ";") {
 		sql = strings.TrimSpace(strings.TrimSuffix(sql, ";"))
 	}
 	if sql == "" {
-		return SQLResult{}, invalid("sql is one SELECT statement over the sources list_data_sources names.")
+		return nil, invalid("sql is one statement: a SELECT over the sources list_data_sources names, or a change to the space's database.")
 	}
 	if len(sql) > maxSQLText {
-		return SQLResult{}, invalid(fmt.Sprintf("sql is at most %d characters.", maxSQLText))
+		return nil, invalid(fmt.Sprintf("sql is at most %d characters.", maxSQLText))
 	}
 	if strings.ContainsRune(sql, 0) {
-		return SQLResult{}, invalid("sql can't hold a NUL character.")
+		return nil, invalid("sql can't hold a NUL character.")
+	}
+	st := sortSQL(sql)
+	if st.write {
+		if scope != "" {
+			return nil, problem(403, "forbidden", "SQL: the database belongs to the whole space, and this agent works in one folder; it can only read the folder's files as sources.")
+		}
+		if err := checkSQLWrite(st); err != nil {
+			return nil, err
+		}
+		return s.writeSQL(ctx, r, space, st)
+	}
+	return s.readSQL(ctx, r, space, scope, sql)
+}
+
+// sqlNeedsWrite reports whether execute_sql's text changes data, so the
+// transport checks write access first.
+func sqlNeedsWrite(sql string) bool { return sortSQL(strings.TrimSpace(sql)).write }
+
+// readSQL runs one read-only SELECT through DuckDB.
+func (s *Service) readSQL(ctx context.Context, r *repository, space, scope, sql string) (SQLResult, error) {
+	if s.sql == nil {
+		return SQLResult{}, sqlUnavailable()
 	}
 	state, files, err := r.snapshot(ctx, "")
 	if err != nil {
 		return SQLResult{}, err
 	}
-	all, err := s.dataCatalog(ctx, r, files)
+	all, err := s.spaceCatalog(ctx, r, files, scope)
 	if err != nil {
 		return SQLResult{}, err
 	}
@@ -190,7 +211,7 @@ func (s *Service) executeSQL(ctx context.Context, r *repository, space, scope, s
 	}
 	var used []DataSource
 	for _, src := range all {
-		if words[src.Name] && strings.HasPrefix(src.Path, scope) {
+		if words[strings.ToLower(src.Name)] && strings.HasPrefix(src.Path, scope) && (src.Kind != dataSourceTable || scope == "") {
 			used = append(used, src)
 		}
 	}
@@ -254,7 +275,29 @@ func (s *Service) executeSQL(ctx context.Context, r *repository, space, scope, s
 	// The sources, as CSV files of their rows.
 	var script strings.Builder
 	result := SQLResult{Space: space, State: state, Sources: []string{}, Columns: []SQLColumn{}, Rows: [][]any{}}
-	for _, src := range used {
+	for i, src := range used {
+		if src.Kind == dataSourceTable {
+			db, err := s.databases.get(databaseKey(r), false)
+			if err != nil || db == nil {
+				return SQLResult{}, problem(500, "internal_error", "The space's database could not be opened.")
+			}
+			file := filepath.Join(sources, fmt.Sprintf("t%d.csv", i))
+			names, types, err := exportTable(ctx, db, src.Name, file)
+			if err != nil {
+				var p *Error
+				if errors.As(err, &p) {
+					return SQLResult{}, p
+				}
+				return SQLResult{}, sqliteProblem(err)
+			}
+			cols := make([]string, len(names))
+			for j := range names {
+				cols[j] = sqlQuote(names[j]) + ": " + sqlQuote(types[j])
+			}
+			fmt.Fprintf(&script, "CREATE VIEW %s AS SELECT * FROM read_csv(%s, header = true, auto_detect = false, delim = ',', quote = '\"', escape = '\"', new_line = '\\n', nullstr = '\\N', allow_quoted_nulls = false, columns = {%s});\n", sqlIdent(src.Name), sqlQuote(file), strings.Join(cols, ", "))
+			result.Sources = append(result.Sources, src.Name)
+			continue
+		}
 		kind := querySourceFolder
 		if src.Kind == dataSourceCSV {
 			kind = querySourceCSV
@@ -263,7 +306,7 @@ func (s *Service) executeSQL(ctx context.Context, r *repository, space, scope, s
 		if err != nil {
 			return SQLResult{}, err
 		}
-		file := filepath.Join(sources, src.Name+".csv")
+		file := filepath.Join(sources, fmt.Sprintf("s%d.csv", i))
 		if err := writeSQLSource(file, rows, scope); err != nil {
 			return SQLResult{}, err
 		}

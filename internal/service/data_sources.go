@@ -36,6 +36,8 @@ const (
 	// dataSourceFolder is a folder get_schema was asked for by path that is
 	// not one of the kinds above.
 	dataSourceFolder = "folder"
+	// dataSourceTable is a table of the space's database.
+	dataSourceTable = "table"
 )
 
 // DataSource is one source in a space.
@@ -44,14 +46,20 @@ type DataSource struct {
 	// digits and _, made from the path.
 	Name string `json:"name"`
 	Kind string `json:"kind"`
-	// Path is the CSV file, or the folder ending in /.
-	Path        string `json:"path"`
+	// Path is the CSV file, or the folder ending in /; empty for a table.
+	Path string `json:"path"`
+	// Database is a table's database (main).
+	Database string `json:"database,omitempty"`
+	// CreatedBy (person or agent) and Locked describe a table: a locked
+	// table's columns can't be changed, nor the table dropped, by agents.
+	CreatedBy   string `json:"createdBy,omitempty"`
+	Locked      bool   `json:"locked,omitempty"`
 	Description string `json:"description,omitempty"`
 	// Forms are the forms whose filed copies a forms folder holds.
 	Forms []string `json:"forms,omitempty"`
 	// Capabilities are what may be done with the source: query (dashboard
-	// cards and the query tool), and sql (execute_sql) when the server has
-	// it turned on.
+	// cards and the query tool), sql (read with execute_sql, when the server
+	// has it turned on) and write (a table's rows, with execute_sql).
 	Capabilities []string `json:"capabilities"`
 }
 
@@ -370,13 +378,13 @@ func (s *Service) listDataSources(ctx context.Context, r *repository, space, sco
 	if err != nil {
 		return DataSourcesResult{}, err
 	}
-	all, err := s.dataCatalog(ctx, r, files)
+	all, err := s.spaceCatalog(ctx, r, files, scope)
 	if err != nil {
 		return DataSourcesResult{}, err
 	}
 	result := DataSourcesResult{Space: space, State: state, Sources: []DataSource{}}
 	for _, src := range all {
-		if !strings.HasPrefix(src.Path, scope) {
+		if !strings.HasPrefix(src.Path, scope) || src.Kind == dataSourceTable && scope != "" {
 			continue
 		}
 		if len(result.Sources) == maxDataSources {
@@ -404,7 +412,7 @@ func (s *Service) dataSchema(ctx context.Context, r *repository, space, scope, s
 	if err != nil {
 		return DataSchemaResult{}, err
 	}
-	all, err := s.dataCatalog(ctx, r, files)
+	all, err := s.spaceCatalog(ctx, r, files, scope)
 	if err != nil {
 		return DataSchemaResult{}, err
 	}
@@ -412,7 +420,7 @@ func (s *Service) dataSchema(ctx context.Context, r *repository, space, scope, s
 	byPath := strings.Contains(source, "/") || strings.HasSuffix(strings.ToLower(source), ".csv")
 	if !byPath {
 		for i := range all {
-			if all[i].Name == source && strings.HasPrefix(all[i].Path, scope) {
+			if (all[i].Name == source || all[i].Kind == dataSourceTable && strings.EqualFold(all[i].Name, source)) && strings.HasPrefix(all[i].Path, scope) {
 				found = &all[i]
 				break
 			}
@@ -450,6 +458,13 @@ func (s *Service) dataSchema(ctx context.Context, r *repository, space, scope, s
 			// Not listed, so execute_sql can't name it.
 			found = &DataSource{Name: dataSourceName(p), Kind: kind, Path: p, Capabilities: []string{"query"}}
 		}
+	}
+	if found.Kind == dataSourceTable {
+		fields, rows, err := s.tableSchema(ctx, r, DatabaseTable{Name: found.Name})
+		if err != nil {
+			return DataSchemaResult{}, err
+		}
+		return DataSchemaResult{Space: space, State: state, Source: *found, Rows: rows, Fields: fields}, nil
 	}
 	sourceKind := querySourceFolder
 	if found.Kind == dataSourceCSV {
@@ -532,4 +547,42 @@ func describeField(name string, rows []queryRow) DataField {
 		field.Type = "text"
 	}
 	return field
+}
+
+// spaceCatalog is the file sources and, for the whole space (scope ""),
+// the tables of its database. A table keeps its own name; a file source
+// with the same name gets _file after it.
+func (s *Service) spaceCatalog(ctx context.Context, r *repository, files map[string]record, scope string) ([]DataSource, error) {
+	all, err := s.dataCatalog(ctx, r, files)
+	if err != nil {
+		return nil, err
+	}
+	if scope != "" {
+		return all, nil
+	}
+	tables, err := s.databaseTables(ctx, r)
+	if err != nil {
+		return nil, err
+	}
+	if len(tables) == 0 {
+		return all, nil
+	}
+	taken := map[string]bool{}
+	out := make([]DataSource, 0, len(all)+len(tables))
+	for _, t := range tables {
+		taken[strings.ToLower(t.Name)] = true
+		caps := []string{"write"}
+		if s.sql != nil {
+			caps = []string{"sql", "write"}
+		}
+		out = append(out, DataSource{Name: t.Name, Kind: dataSourceTable, Database: spaceDatabaseName, CreatedBy: t.CreatedBy, Locked: t.Locked,
+			Description: "A table of the space's database.", Capabilities: caps})
+	}
+	for _, src := range all {
+		if taken[strings.ToLower(src.Name)] {
+			src.Name += "_file"
+		}
+		out = append(out, src)
+	}
+	return out, nil
 }

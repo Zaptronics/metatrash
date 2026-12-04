@@ -47,7 +47,11 @@ func TestExecuteSQL(t *testing.T) {
 	s := openPublicTestService(t)
 	ctx := context.Background()
 	r := s.repos["public"]
-	sql := func(scope, text string) (SQLResult, error) { return s.executeSQL(ctx, r, "public", scope, text) }
+	sql := func(scope, text string) (SQLResult, error) {
+		v, err := s.executeSQL(ctx, r, "public", scope, text)
+		res, _ := v.(SQLResult)
+		return res, err
+	}
 	if _, err := sql("", "SELECT 1"); err == nil || err.(*Error).Code != "sql_unavailable" {
 		t.Fatalf("off: %v", err)
 	}

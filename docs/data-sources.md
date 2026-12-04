@@ -5,14 +5,16 @@ Core 0.112.0. Tool schema 0.23.0.
 A **data source** is structured data in a space: rows with named fields.
 Agents and people find them without browsing every folder, and see what
 fields each one has before they write a dashboard card or a query. Three
-kinds are found automatically, at the space's head, every time they are
-asked for, so a new, moved or renamed file is found at its new place:
+kinds are found automatically in the space's files, at its head, every time
+they are asked for, so a new, moved or renamed file is found at its new
+place. The fourth is the tables of the space's own database:
 
 | Kind | What it is | Rows |
 | --- | --- | --- |
 | `csv` | A `.csv` file whose first line names the fields. | One per line. |
 | `forms` | A folder holding filed form copies (front matter with `form` and `submittedAt`). | One per file; the answers are fields. |
 | `notes` | A folder of two or more Markdown files that all have front matter and share at least one field besides common page keys (title, description, tags, date and the like). | One per file; front matter keys are fields. |
+| `table` | A table of the space's database (below). | Its rows. |
 
 Files and folders whose names start with a dot are never sources, nor are
 folders with more files than a dashboard reads (5,000). A folder that is
@@ -22,7 +24,8 @@ Each source has a **name**: its path in lower case with every other
 character as `_`, without `.csv` or the trailing `/` (`Sales 2026.csv` is
 `sales_2026`, `service/jobs/` is `service_jobs`; a name starting with a digit
 gets `t_` in front). Names are unique in a space: when two paths make the
-same name, the later path (A to Z) gets `_2`, `_3` and so on.
+same name, the later path (A to Z) gets `_2`, `_3` and so on. A table keeps
+its own name; a file source with the same name gets `_file` added.
 
 ## Tools
 
@@ -40,9 +43,10 @@ without a time), `time` (HH:MM), `number`, `boolean` (true/false, yes/no),
 `list` (a field with several values in a row) or `text`. `file` and `folder`
 give no examples.
 
-**execute_sql** (`space`, `sql`): one read-only SQL `SELECT` (DuckDB's
-dialect: `WITH`, joins, `GROUP BY`, window functions) over the sources, which
-are tables by their names. A query may read up to 10 sources. It returns the
+**execute_sql** (`space`, `sql`): one SQL statement. A `SELECT` reads; a
+change goes to the space's database (below). A `SELECT` (DuckDB's dialect:
+`WITH`, joins, `GROUP BY`, window functions) reads the sources, which are
+tables by their names, files and database tables alike. A query may read up to 10 sources. It returns the
 columns with their types and up to 500 rows, each an array in column order,
 with `truncated` when there were more. Lists of values are joined with `; `.
 It needs SQL turned on for the server (below); otherwise it answers
@@ -55,14 +59,57 @@ GROUP BY j.type ORDER BY cost DESC
 ```
 
 Errors: `sql_error` (400, DuckDB's message: a typo, an unknown table, or
-anything but one SELECT), `sql_timeout` (408), `result_too_large` (413),
-`sql_busy` (503).
+anything but one SELECT), `sql_timeout` (408), `result_too_large` (413; also
+a table of more than 200,000 rows), `sql_busy` (503).
 
 REST, on a space's API (key, OAuth or site session):
 
 - `GET .../data-sources?prefix=<folder/>`
 - `GET .../schema?source=<name or path>`
-- `POST .../sql` with `{"sql": "SELECT ..."}`
+- `POST .../sql` with `{"sql": "SELECT ..."}` (or a change)
+- `POST .../table-lock` with `{"table": "visits", "locked": false}` (people
+  only)
+
+## The space's database
+
+Every space has a database called `main`: SQLite, kept by the service under
+its data folder (`databases/`), outside the space's Git history. It is made
+the first time something writes to it. Its tables are data sources of the
+whole space (not of a folder), listed with kind `table`, `database: main`,
+who made them (`createdBy`: person or agent) and whether they are `locked`.
+
+execute_sql changes it with one statement in SQLite's dialect, and needs
+write access to the space (a read-only key or connection is refused):
+
+- `INSERT`, `UPDATE`, `DELETE` or `REPLACE` changes rows (also after `WITH`).
+- `CREATE TABLE`, `ALTER TABLE` and `DROP TABLE` change tables;
+  `CREATE [UNIQUE] INDEX` and `DROP INDEX` indexes. No temporary or virtual
+  tables, views or triggers.
+
+```sql
+CREATE TABLE visits (day TEXT, people INTEGER, note TEXT)
+INSERT INTO visits VALUES ('2026-12-04', 12, 'market day')
+```
+
+It answers with `changed` (rows inserted, updated or deleted) and the
+tables `created`, `altered` or `dropped`. Names starting with `_metatrash` or
+`sqlite_` are reserved. A database holds up to 1 GB (`storage_limit`, 507,
+beyond that). A change runs alone, in a transaction, with a time limit.
+
+**Who may change tables.** Anyone who may write to the space, person or
+agent, may create tables and change their rows. A table a **person** creates
+is locked against agents: an agent can still add, change and delete its rows
+and index it, but altering its columns, renaming it or dropping it answers
+`table_locked` (403) and nothing changes. Tables an **agent** creates stay
+free for agents to alter and drop, as scratch tables. A person releases a
+table's lock (or sets it again) with `POST .../table-lock`; a renamed table
+keeps its lock.
+
+Reads see the database through DuckDB like the other sources: each table
+the query names is copied, typed, into the query's folder first, so reads
+need SQL turned on; changes don't. Agents running folder actions can read
+tables only when their folder is the whole space, and can't change the
+database from inside a folder.
 
 ## Turning on SQL
 
@@ -93,14 +140,17 @@ folder, can't install or load extensions, has its memory and threads capped,
 and can't change those settings (`lock_configuration`). DuckDB's own parser
 checks, in a run of its own, that the SQL is one SELECT. The process gets an
 empty environment and a time limit, its output is capped, and the folder is
-removed afterwards. Nothing a query does changes the space.
+removed afterwards. Nothing a SELECT does changes the space. DuckDB never
+opens the space's database: Go copies the tables a query names into the
+folder.
 
 ## Folder actions
 
 An agent running a folder action is pinned to its folder: it sees only the
 sources in that folder and below, with paths from its folder; `get_schema`
 refuses a name or path outside it (`not_found`) and `execute_sql` has no
-tables for them. The three tools are offered only to actions that list them
+tables for them. A pinned agent sees no database tables and can't change the
+database (`forbidden`). The three tools are offered only to actions that list them
 in `tools`, as `submit` is, so other jobs don't pay for their definitions:
 
 ```json
