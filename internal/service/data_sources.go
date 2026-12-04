@@ -55,8 +55,10 @@ type DataSource struct {
 	Table string `json:"table,omitempty"`
 	// CreatedBy (person or agent) and Locked describe a table: a locked
 	// table's columns can't be changed, nor the table dropped, by agents.
-	CreatedBy   string `json:"createdBy,omitempty"`
-	Locked      bool   `json:"locked,omitempty"`
+	CreatedBy string `json:"createdBy,omitempty"`
+	// Locked is set on every table, true or false (0.114.0), so an agent
+	// never reads a missing field as unlocked or locked.
+	Locked      *bool  `json:"locked,omitempty"`
 	Description string `json:"description,omitempty"`
 	// Forms are the forms whose filed copies a forms folder holds.
 	Forms []string `json:"forms,omitempty"`
@@ -583,7 +585,7 @@ func (s *Service) spaceCatalog(ctx context.Context, r *repository, files map[str
 		} else {
 			taken[strings.ToLower(t.Name)] = true
 		}
-		out = append(out, DataSource{Name: name, Kind: dataSourceTable, Database: t.Database, Table: t.Name, CreatedBy: t.CreatedBy, Locked: t.Locked,
+		out = append(out, DataSource{Name: name, Kind: dataSourceTable, Database: t.Database, Table: t.Name, CreatedBy: t.CreatedBy, Locked: &t.Locked,
 			Description: desc, Capabilities: caps})
 	}
 	for _, src := range all {

@@ -95,6 +95,17 @@ func (h *httpAdapter) serveSQL(w http.ResponseWriter, r *http.Request, repo *rep
 	sendJSON(w, 200, value)
 }
 
+// serveSQLPage answers POST .../sql {"sql": "...", "read": true, "page":
+// {...}}: one page of a read for a grid card (0.114.0).
+func (h *httpAdapter) serveSQLPage(w http.ResponseWriter, r *http.Request, repo *repository, space, text string, page *sqlPage) {
+	value, err := h.service.executeSQLPage(r.Context(), repo, space, text, page)
+	if err != nil {
+		sendError(w, err)
+		return
+	}
+	sendJSON(w, 200, value)
+}
+
 // serveTableLock answers POST .../table-lock {"table": "...", "locked":
 // false}: a person releases (or sets again) a table's lock against agents
 // (0.112.0).

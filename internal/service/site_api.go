@@ -152,8 +152,10 @@ func (h *httpAdapter) serveSiteAPI(w http.ResponseWriter, r *http.Request, clien
 	// A dashboard card's query is a POST only to carry its body: it reads,
 	// with the same access as reading the files, so a visitor to a space
 	// shared on the web sees its dashboards (0.99.2). It still needs the
-	// site's Origin above; signed out there is no session to forge.
-	readingPost := r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/query")
+	// site's Origin above; signed out there is no session to forge. A SQL
+	// card's POST .../sql is the same (0.114.0): signed out, a change is
+	// still refused, by the write access its SQL needs.
+	readingPost := r.Method == http.MethodPost && (strings.HasSuffix(r.URL.Path, "/query") || strings.HasSuffix(r.URL.Path, "/sql"))
 	if !read {
 		if !signedIn {
 			if !readingPost {

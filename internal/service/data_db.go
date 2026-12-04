@@ -653,7 +653,7 @@ func (s *Service) writeSQL(ctx context.Context, r *repository, space, database s
 }
 
 func tableLocked(name string) *Error {
-	return problem(403, "table_locked", "SQL: "+name+" was made by a person, so agents can't change its columns or drop it; a person can release the lock in the space's data source settings. Its rows can still be changed.")
+	return problem(403, "table_locked", "SQL: "+name+" is locked by a person, so agents can't change its columns or drop it; a person can release the lock in the space's data source settings. Its rows can still be changed.")
 }
 
 // sqliteProblem turns a SQLite error into sql_error, or storage_limit when

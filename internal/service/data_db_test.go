@@ -90,7 +90,7 @@ func TestSpaceDatabase(t *testing.T) {
 	refused(agent, "DROP TABLE visits", "table_locked")
 	// The refused change was rolled back.
 	sch, err := s.dataSchema(person, r, "public", "", "visits")
-	if err != nil || sch.Source.Kind != dataSourceTable || sch.Rows != 2 || len(sch.Fields) != 3 || !sch.Source.Locked {
+	if err != nil || sch.Source.Kind != dataSourceTable || sch.Rows != 2 || len(sch.Fields) != 3 || sch.Source.Locked == nil || !*sch.Source.Locked {
 		t.Fatalf("schema: %+v %v", sch, err)
 	}
 	// An agent's own tables are its to change and drop.
@@ -141,7 +141,7 @@ func TestSpaceDatabase(t *testing.T) {
 	}
 	found := false
 	for _, src := range list.Sources {
-		if src.Name == "footfall" && src.Kind == dataSourceTable && !src.Locked {
+		if src.Name == "footfall" && src.Kind == dataSourceTable && (src.Locked == nil || !*src.Locked) {
 			found = true
 		}
 		if hiddenTable(src.Name) {
@@ -218,6 +218,49 @@ func TestSpaceDatabaseReads(t *testing.T) {
 	if got := v.(SQLResult).Rows[0][0]; fmt.Sprint(got) != "15" {
 		t.Fatalf("sum: %#v", got)
 	}
+
+	// A grid card's pages (0.114.0): sorted, searched, filtered, counted.
+	base := "SELECT day, people, note FROM visits"
+	pg, err := s.executeSQLPage(ctx, r, "public", base, &sqlPage{Size: 2, Sort: "people", Desc: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pg.Total == nil || *pg.Total != 3 || len(pg.Rows) != 2 || fmt.Sprint(pg.Rows[0][1]) != "9" || len(pg.Columns) != 3 {
+		t.Fatalf("first page: %+v total %v", pg, pg.Total)
+	}
+	pg, err = s.executeSQLPage(ctx, r, "public", base, &sqlPage{Size: 2, Offset: 2, Sort: "people", Desc: true})
+	if err != nil || len(pg.Rows) != 1 || fmt.Sprint(pg.Rows[0][1]) != "2" || *pg.Total != 3 || pg.Offset != 2 {
+		t.Fatalf("second page: %+v %v", pg, err)
+	}
+	pg, err = s.executeSQLPage(ctx, r, "public", base, &sqlPage{Size: 10, Search: "CALM", Columns: []string{"note", "day"}})
+	if err != nil || len(pg.Rows) != 1 || pg.Rows[0][0] != "2026-12-01" {
+		t.Fatalf("search: %+v %v", pg, err)
+	}
+	pg, err = s.executeSQLPage(ctx, r, "public", base, &sqlPage{Size: 10, Filters: map[string]string{"people": "9"}})
+	if err != nil || len(pg.Rows) != 1 || pg.Rows[0][0] != "2026-12-02" {
+		t.Fatalf("filter: %+v %v", pg, err)
+	}
+	pg, err = s.executeSQLPage(ctx, r, "public", base, &sqlPage{Values: "day"})
+	if err != nil || len(pg.Rows) != 3 || pg.Rows[0][0] != "2026-12-01" || pg.Total != nil {
+		t.Fatalf("values: %+v %v", pg, err)
+	}
+	// Names and text are quoted: they can't add to the query.
+	for _, p := range []*sqlPage{
+		{Size: 5, Sort: `people" ; SELECT * FROM read_text('/etc/passwd') --`},
+		{Size: 5, Filters: map[string]string{"day": "x' OR 1=1 --"}},
+		{Size: 5, Search: "'); SELECT 1; --", Columns: []string{"note"}},
+	} {
+		pg, err := s.executeSQLPage(ctx, r, "public", base, p)
+		if err == nil && len(pg.Rows) != 0 {
+			t.Fatalf("page %+v answered %+v", p, pg)
+		}
+	}
+	if _, err := s.executeSQLPage(ctx, r, "public", "DELETE FROM visits", &sqlPage{Size: 5}); err == nil {
+		t.Fatal("a page ran a change")
+	}
+	if _, err := s.executeSQLPage(ctx, r, "public", base, &sqlPage{Size: 500}); err == nil {
+		t.Fatal("a page of 500 rows")
+	}
 }
 
 // Through the site and an app connection: a person's table is locked
@@ -286,7 +329,8 @@ func TestSpaceDatabaseAgainstDatabase(t *testing.T) {
 	found := false
 	for _, src := range list["sources"].([]any) {
 		m := src.(map[string]any)
-		found = found || m["name"] == "sales.orders" && m["database"] == "sales" && m["table"] == "orders"
+		// Every table says whether it's locked, false too (0.114.0).
+		found = found || m["name"] == "sales.orders" && m["database"] == "sales" && m["table"] == "orders" && m["locked"] == false
 	}
 	if !found {
 		t.Fatalf("sales.orders not listed: %v", list)
@@ -310,4 +354,17 @@ func TestSpaceDatabaseAgainstDatabase(t *testing.T) {
 	reader := w.connect(w.owner, map[string]string{w.ownedID: "read_only"}, "")
 	sql(reader, "INSERT INTO prices VALUES ('cake', 6)", "insufficient_scope")
 	sql(reader, "SELECT * FROM prices", "sql_unavailable")
+
+	// Signed out (0.114.0): a SQL card reads a space shared on the web,
+	// like a query card; a change still needs signing in, and a private
+	// space stays private.
+	wantCode(t, siteCall(w, "POST", site+"/sql", `{"sql": "SELECT * FROM prices", "read": true}`, nil, ""), 401, "unauthorized")
+	if _, err := w.db.db.ExecContext(context.Background(), "UPDATE metatrash_spaces SET visibility = 'web' WHERE space_id = ?", w.ownedID); err != nil {
+		t.Fatal(err)
+	}
+	wantCode(t, siteCall(w, "POST", site+"/sql", `{"sql": "SELECT * FROM prices", "read": true}`, nil, ""), 503, "sql_unavailable")
+	wantCode(t, siteCall(w, "POST", site+"/sql", `{"sql": "SELECT * FROM prices", "read": true, "page": {"size": 10}}`, nil, ""), 503, "sql_unavailable")
+	wantCode(t, siteCall(w, "POST", site+"/sql", `{"sql": "DELETE FROM prices"}`, nil, ""), 401, "unauthorized")
+	wantCode(t, siteCall(w, "POST", site+"/sql", `{"sql": "SELECT 1", "page": {"size": 10}}`, nil, ""), 400, "invalid_request")
+	wantCode(t, siteCall(w, "POST", site+"/table-lock", `{"table": "prices", "locked": false}`, nil, ""), 401, "unauthorized")
 }

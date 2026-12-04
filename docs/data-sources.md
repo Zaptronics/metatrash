@@ -67,7 +67,17 @@ REST, on a space's API (key, OAuth or site session):
 - `GET .../data-sources?prefix=<folder/>`
 - `GET .../schema?source=<name or path>`
 - `POST .../sql` with `{"sql": "SELECT ..."}` (or a change; `"read": true`
-  refuses a change, as dashboard cards send)
+  refuses a change, as dashboard cards send). With `"read": true`, `"page"`
+  asks for one page of the result (0.114.0, grid cards): `{"size": 25,
+  "offset": 0, "sort": "day", "desc": true, "search": "north", "columns":
+  ["place"], "filters": {"place": "North"}}` answers that page's rows and
+  `total`, the rows before paging (`size` 1 to 200; search ignores case;
+  a filter keeps rows whose column, as text, is the value). `{"values":
+  "place"}` instead answers the column's different values (up to 200), for
+  a filter's choices. Column names are quoted as names and values as text,
+  so a page can't change the query, which runs as any other read.
+  Signed out, the site API runs a read on a space shared on the web, as a
+  query card's (0.114.0); a change still needs signing in.
 - `POST .../table-lock` with `{"table": "visits", "locked": false}` (people
   only; `"database"` for a database other than main)
 - `GET .../databases`: the space's databases and their tables; `POST
@@ -170,6 +180,23 @@ A card can read with SQL (Slate 0.29.0, Slate Viewer 0.63.0): `sql:` in place of
 SELECT on one line. A chart takes the first column as its label and the second as its number; a count
 shows the first value of a one-row answer; a table or list shows the rows. The website sends it with
 `"read": true`, so a card can never change anything. The desktop app doesn't run SQL cards yet.
+
+A grid (Slate 0.30.0, Slate Viewer 0.64.0, Metatrash 0.114.0) is a table to browse: `show: grid`
+with `sql:` or `source:`, `page-size` (25; up to 200), `search` (the columns the search box looks
+in) and `filters` (columns with a drop-down of their values). Click a header to sort. A `sql:` grid
+asks for each page (`page` above), so it suits big tables; a `source:` grid pages up to 500 rows in
+the browser and works without SQL.
+
+````markdown
+```card
+title: Visits
+size: full
+show: grid
+sql: SELECT day, people, place FROM visits ORDER BY day DESC
+search: place
+filters: place
+```
+````
 
 ````markdown
 ```card

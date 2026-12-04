@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -137,6 +138,107 @@ type SQLResult struct {
 	Columns   []SQLColumn `json:"columns"`
 	Rows      [][]any     `json:"rows"`
 	Truncated bool        `json:"truncated,omitempty"`
+	// Total is how many rows the query gives before paging, for a page
+	// (sqlPage); Offset is where the page starts.
+	Total  *int `json:"total,omitempty"`
+	Offset int  `json:"offset,omitempty"`
+}
+
+// sqlPage asks a read for one page of its rows, searched, filtered and
+// sorted around the query (0.114.0, a dashboard grid card). Column names
+// are only ever quoted identifiers and values quoted literals, so they
+// can't change what the query is; the wrapped query is still checked as
+// one SELECT and runs locked down like any other.
+type sqlPage struct {
+	Size   int    `json:"size"`
+	Offset int    `json:"offset"`
+	Sort   string `json:"sort"`
+	Desc   bool   `json:"desc"`
+	// Search looks for text, ignoring case, in the Columns named.
+	Search  string   `json:"search"`
+	Columns []string `json:"columns"`
+	// Filters keep the rows whose column, as text, is the value given.
+	Filters map[string]string `json:"filters"`
+	// Values asks instead for a column's different values, for a filter's
+	// choices: up to maxSQLValues of them, in order.
+	Values string `json:"values"`
+}
+
+const (
+	maxSQLPage    = 200
+	maxSQLValues  = 200
+	maxPageNames  = 20
+	maxPageText   = 200
+	maxPageOffset = 10_000_000
+	sqlTotalName  = "metatrash_total"
+)
+
+// check refuses a page the grid could not have sent.
+func (p *sqlPage) check() error {
+	if p.Values == "" && (p.Size < 1 || p.Size > maxSQLPage) {
+		return invalid(fmt.Sprintf("page.size is from 1 to %d rows.", maxSQLPage))
+	}
+	if p.Offset < 0 || p.Offset > maxPageOffset {
+		return invalid("page.offset is out of range.")
+	}
+	if len(p.Columns) > maxPageNames || len(p.Filters) > maxPageNames {
+		return invalid(fmt.Sprintf("A page searches and filters at most %d columns.", maxPageNames))
+	}
+	names := append([]string{p.Sort, p.Values}, p.Columns...)
+	texts := []string{p.Search}
+	for k, v := range p.Filters {
+		names = append(names, k)
+		texts = append(texts, v)
+	}
+	for _, n := range names {
+		if len(n) > 128 || strings.ContainsRune(n, 0) {
+			return invalid("A page names columns of the query's result.")
+		}
+	}
+	for _, t := range texts {
+		if len(t) > maxPageText || strings.ContainsRune(t, 0) {
+			return invalid(fmt.Sprintf("Search and filter text is at most %d characters.", maxPageText))
+		}
+	}
+	return nil
+}
+
+// wrap is the query around sql that answers the page.
+func (p *sqlPage) wrap(sql string) string {
+	from := "(\n" + sql + "\n) AS " + sqlResultAlias
+	text := func(col string) string { return "CAST(" + sqlIdent(col) + " AS VARCHAR)" }
+	if p.Values != "" {
+		return "SELECT DISTINCT " + text(p.Values) + " AS " + sqlIdent("value") + " FROM " + from +
+			" WHERE " + sqlIdent(p.Values) + " IS NOT NULL ORDER BY 1 LIMIT " + fmt.Sprint(maxSQLValues+1)
+	}
+	var where []string
+	if s := strings.TrimSpace(p.Search); s != "" && len(p.Columns) > 0 {
+		var ors []string
+		for _, c := range p.Columns {
+			ors = append(ors, "contains(lower("+text(c)+"), lower("+sqlQuote(s)+"))")
+		}
+		where = append(where, "("+strings.Join(ors, " OR ")+")")
+	}
+	keys := make([]string, 0, len(p.Filters))
+	for k := range p.Filters {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		where = append(where, text(k)+" = "+sqlQuote(p.Filters[k]))
+	}
+	q := "SELECT *, count(*) OVER () AS " + sqlIdent(sqlTotalName) + " FROM " + from
+	if len(where) > 0 {
+		q += " WHERE " + strings.Join(where, " AND ")
+	}
+	if p.Sort != "" {
+		dir := " ASC"
+		if p.Desc {
+			dir = " DESC"
+		}
+		q += " ORDER BY " + sqlIdent(p.Sort) + dir + " NULLS LAST"
+	}
+	return q + " LIMIT " + fmt.Sprint(p.Size) + " OFFSET " + fmt.Sprint(p.Offset)
 }
 
 var sqlWordPattern = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_]*`)
@@ -187,7 +289,26 @@ func (s *Service) executeSQL(ctx context.Context, r *repository, space, scope, d
 		}
 		return s.writeSQL(ctx, r, space, database, st)
 	}
-	return s.readSQL(ctx, r, space, scope, sql)
+	return s.readSQL(ctx, r, space, scope, sql, nil)
+}
+
+// executeSQLPage is a read of one page (sqlPage) for a grid card; a change
+// is refused.
+func (s *Service) executeSQLPage(ctx context.Context, r *repository, space, sql string, page *sqlPage) (SQLResult, error) {
+	sql = strings.TrimSpace(sql)
+	for strings.HasSuffix(sql, ";") {
+		sql = strings.TrimSpace(strings.TrimSuffix(sql, ";"))
+	}
+	if sql == "" || len(sql) > maxSQLText || strings.ContainsRune(sql, 0) {
+		return SQLResult{}, invalid(fmt.Sprintf("sql is one SELECT of at most %d characters.", maxSQLText))
+	}
+	if sortSQL(sql).write {
+		return SQLResult{}, problem(400, "sql_error", "SQL: a dashboard card only reads; send one SELECT.")
+	}
+	if err := page.check(); err != nil {
+		return SQLResult{}, err
+	}
+	return s.readSQL(ctx, r, space, "", sql, page)
 }
 
 // sqlNeedsWrite reports whether execute_sql's text changes data, so the
@@ -195,7 +316,7 @@ func (s *Service) executeSQL(ctx context.Context, r *repository, space, scope, d
 func sqlNeedsWrite(sql string) bool { return sortSQL(strings.TrimSpace(sql)).write }
 
 // readSQL runs one read-only SELECT through DuckDB.
-func (s *Service) readSQL(ctx context.Context, r *repository, space, scope, sql string) (SQLResult, error) {
+func (s *Service) readSQL(ctx context.Context, r *repository, space, scope, sql string, page *sqlPage) (SQLResult, error) {
 	if s.sql == nil {
 		return SQLResult{}, sqlUnavailable()
 	}
@@ -228,6 +349,9 @@ func (s *Service) readSQL(ctx context.Context, r *repository, space, scope, sql 
 	}
 	// A trailing comment can't swallow the end of the wrapper.
 	wrapped := "SELECT * FROM (\n" + sql + "\n) AS " + sqlResultAlias + " LIMIT " + fmt.Sprint(maxSQLRows+1)
+	if page != nil {
+		wrapped = page.wrap(sql)
+	}
 
 	select {
 	case s.sql.running <- struct{}{}:
@@ -347,7 +471,14 @@ func (s *Service) readSQL(ctx context.Context, r *repository, space, scope, sql 
 		return SQLResult{}, problem(500, "internal_error", "SQL result could not be read.")
 	}
 	for _, c := range described {
+		if page != nil && page.Values == "" && c.Name == sqlTotalName {
+			continue
+		}
 		result.Columns = append(result.Columns, SQLColumn{Name: c.Name, Type: c.Type})
+	}
+	if page != nil && page.Values == "" {
+		total := 0
+		result.Total, result.Offset = &total, page.Offset
 	}
 	// DuckDB prints nothing for no rows.
 	var rows []map[string]any
@@ -355,6 +486,15 @@ func (s *Service) readSQL(ctx context.Context, r *repository, space, scope, sql 
 		return SQLResult{}, problem(500, "internal_error", "SQL result could not be read.")
 	}
 	for _, row := range rows {
+		if page != nil && page.Values == "" && result.Total != nil && *result.Total == 0 {
+			if n, err := strconv.Atoi(fmt.Sprint(row[sqlTotalName])); err == nil {
+				*result.Total = n
+			}
+		}
+		if page != nil && page.Values != "" && len(result.Rows) == maxSQLValues {
+			result.Truncated = true
+			break
+		}
 		if len(result.Rows) == maxSQLRows {
 			result.Truncated = true
 			break

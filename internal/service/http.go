@@ -493,6 +493,7 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 	// execute_sql needs write access only for a change, so its body is
 	// read first.
 	var sqlText, sqlDatabase string
+	var page *sqlPage
 	if op == "execute_sql" {
 		if r.URL.RawQuery != "" {
 			sendError(w, invalid("Unknown query parameter."))
@@ -503,6 +504,8 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 			Database string `json:"database"`
 			// Read refuses a change: a dashboard card's SQL only reads.
 			Read bool `json:"read"`
+			// Page asks for one page of a read, for a grid card (0.114.0).
+			Page *sqlPage `json:"page"`
 		}
 		if err := readJSONBody(w, r, maxSQLText+1024, &in); err != nil {
 			if err == errBadBody {
@@ -511,7 +514,11 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 			sendError(w, err)
 			return
 		}
-		sqlText, sqlDatabase = in.SQL, in.Database
+		sqlText, sqlDatabase, page = in.SQL, in.Database, in.Page
+		if page != nil && !in.Read {
+			sendError(w, invalid(`A page is for a read: send "read": true with it.`))
+			return
+		}
 		if in.Read && sqlNeedsWrite(sqlText) {
 			sendError(w, problem(400, "sql_error", "SQL: a dashboard card only reads; send one SELECT."))
 			return
@@ -533,6 +540,10 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 		h.serveQuery(w, r, repo, space)
 		return
 	case "execute_sql":
+		if page != nil {
+			h.serveSQLPage(w, r, repo, space, sqlText, page)
+			return
+		}
 		h.serveSQL(w, r, repo, space, sqlDatabase, sqlText)
 		return
 	case "table_lock":
