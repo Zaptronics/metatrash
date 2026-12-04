@@ -82,9 +82,20 @@ jobs:
           sql metatrash < deploy/account-schema.sql
           sed "s/'metatrash_accounts'@'localhost'/'metatrash_accounts'@'%'/g" deploy/account-grants.sql | sql > /dev/null
 
+      # The DuckDB program (1.4 LTS) for the execute_sql tests (data_sql_test.go,
+      # data_db_test.go); they skip without METATRASH_TEST_DUCKDB. PyPI's
+      # duckdb-cli wheel holds the plain program.
+      - name: DuckDB for the SQL tests
+        run: |
+          python3 -m pip download --no-deps --only-binary=:all: --platform manylinux2014_x86_64 duckdb-cli==1.4.4 -d "$RUNNER_TEMP/duckdb"
+          python3 -m zipfile -e "$RUNNER_TEMP"/duckdb/duckdb_cli-1.4.4-*.whl "$RUNNER_TEMP/duckdb/x"
+          install -m 0755 "$RUNNER_TEMP/duckdb/x/duckdb_cli-1.4.4.data/scripts/duckdb" "$RUNNER_TEMP/duckdb/duckdb"
+          "$RUNNER_TEMP/duckdb/duckdb" --version
+
       - name: go test
         env:
           METATRASH_TEST_DB_CONFIG: ${{ runner.temp }}/account-database.json
+          METATRASH_TEST_DUCKDB: ${{ runner.temp }}/duckdb/duckdb
         run: go test -count=1 ./...
 
       - name: Cross-compile
