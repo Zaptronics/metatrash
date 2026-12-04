@@ -186,3 +186,31 @@ func TestConverterFigureRules(t *testing.T) {
 		}
 	}
 }
+
+// TestConverterSpaces: a converter that takes only some spaces leaves the
+// others' files unconverted (plain text, as before a converter is known).
+func TestConverterSpaces(t *testing.T) {
+	w, _, _, _ := webWorld(t)
+	allowed := ""
+	hook := &extension.Converter{Version: "test-compactor 1", Formats: []string{"pdf"},
+		Spaces: func(id string) bool { return id == allowed },
+		Convert: func(context.Context, extension.ConvertDocument) (extension.Converted, error) {
+			return extension.Converted{}, nil
+		}}
+	if err := w.s.validConverter(hook); err != nil {
+		t.Fatal(err)
+	}
+	q := newDoclingQueue(w.s, converterSettings(hook))
+	v := VirtualInfo{SHA256: strings.Repeat("a", 64), Size: 10, Type: "application/pdf"}
+	if q.wants(w.repo, v) {
+		t.Fatal("a space the converter doesn't take is converted")
+	}
+	allowed = w.repo.id
+	if !q.wants(w.repo, v) {
+		t.Fatal("a space the converter takes is not converted")
+	}
+	hook.Spaces = nil
+	if !q.wants(w.repo, v) {
+		t.Fatal("a converter without Spaces should take every space")
+	}
+}

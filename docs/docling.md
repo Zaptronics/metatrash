@@ -147,6 +147,9 @@ it replaces `agents.docling` (which is then ignored, with a log line):
 - A failure the converter marks as its own (`extension.ErrConvertLater`) is
   tried again in 15 minutes; anything else is the document's, tried again a
   day later and given up after three tries, as for Docling.
+- It may take only some spaces (`Converter.Spaces`), for a trial or a staged
+  switch. Files in other spaces aren't converted at all: reads and search use
+  their plain text, as before a converter is known.
 
 ## Install (on the Metatrash server)
 

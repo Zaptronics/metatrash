@@ -32,6 +32,11 @@ type Converter struct {
 	// Timeout bounds one conversion, including any wait for a machine
 	// (default 40 minutes, 1 minute to 2 hours).
 	Timeout time.Duration
+	// Spaces, when set, limits conversion to the owned spaces it accepts (by
+	// space ID), for a trial or a staged switch. Files in other spaces are not
+	// converted at all: reads and search use their plain text, as before a
+	// converter is known.
+	Spaces func(spaceID string) bool
 	// Convert converts one document. An error wrapping ErrConvertLater (the
 	// service is down, busy or out of time) tries the file again in 15
 	// minutes; any other error is the document's, tried again a day later,

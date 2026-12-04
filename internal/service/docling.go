@@ -494,7 +494,11 @@ func (q *doclingQueue) wants(r *repository, v VirtualInfo) bool {
 		return false
 	}
 	format, ok := doclingFormats[v.Type]
-	return ok && doclingConverts(version, format.ext) && r.owned && idPattern.MatchString(r.id) && objectHashPattern.MatchString(v.SHA256) && v.Size <= q.settings.maxBytes
+	if !ok || !doclingConverts(version, format.ext) || !r.owned || !idPattern.MatchString(r.id) || !objectHashPattern.MatchString(v.SHA256) || v.Size > q.settings.maxBytes {
+		return false
+	}
+	// A converter extension may take only some spaces (Converter.Spaces).
+	return q.settings.hook == nil || q.settings.hook.Spaces == nil || q.settings.hook.Spaces(r.id)
 }
 
 // resting reports a key not to convert now: it failed in the last
