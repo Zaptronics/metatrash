@@ -706,6 +706,9 @@ func accountFeatures(a *accounts) string {
 				if d.url != "" {
 					where = "converter service " + d.url
 				}
+				if d.hook != nil {
+					where = "converter extension " + d.version
+				}
 				pairing := "pairs PDFs as name.md + assets/"
 				if !d.pair {
 					pairing = "no pairing"

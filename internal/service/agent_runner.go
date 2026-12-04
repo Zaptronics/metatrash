@@ -251,6 +251,13 @@ func newAgentRunner(s *Service, settings *agentSettings, store agentJobStore) (*
 		a.pdfText = pdfToText(settings.pdftotext)
 		a.pdfFile = pdfFileToText(settings.pdftotext)
 	}
+	if hook := s.converterHook(); hook != nil && settings.downloads != nil {
+		// A converter extension replaces agents.docling.
+		if settings.docling != nil {
+			log.Printf("docling: a converter extension converts documents; agents docling is not used")
+		}
+		settings.docling = converterSettings(hook)
+	}
 	if settings.docling != nil {
 		a.docling = newDoclingQueue(s, settings.docling)
 	}

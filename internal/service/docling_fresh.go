@@ -112,6 +112,9 @@ func (q *doclingQueue) enqueueFresh(r *repository, v VirtualInfo) bool {
 // convertible says why v can't be converted, nil when it can.
 func (q *doclingQueue) convertible(r *repository, path string, v VirtualInfo) *Error {
 	format, ok := doclingFormats[v.Type]
+	if version, _ := q.identity(); ok && format.picture && !doclingConverts(version, format.ext) {
+		ok = false // pictures only with a converter that reads them
+	}
 	if !ok {
 		return problem(415, "not_convertible", fmt.Sprintf("%s can't be converted to Markdown: Docling reads PDF, Word, PowerPoint and Excel files, and this is %s.", pathBase(path), typeWords(v.Type)))
 	}

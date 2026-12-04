@@ -273,6 +273,12 @@ func (s *Service) startExtensions() (err error) {
 				return fmt.Errorf("extension %s: record hooks need RecordView, and only one extension may set them", hooks.Name)
 			}
 		}
+		if hooks.Converter != nil {
+			if err := s.validConverter(hooks.Converter); err != nil {
+				cleanup()
+				return fmt.Errorf("extension %s converter: %w", hooks.Name, err)
+			}
+		}
 		valid = true
 		s.extensions = append(s.extensions, hooks)
 	}

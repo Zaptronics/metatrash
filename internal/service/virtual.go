@@ -265,7 +265,11 @@ func (s *Service) readVirtual(ctx context.Context, r *repository, path string, v
 	text, ok, converting := s.docling().text(ctx, r, v)
 	if ok {
 		result.File.Text = text
-		result.Note = fmt.Sprintf("%s is a virtual %s file (%s); this is its text as Markdown, converted with Docling.", path, v.Type, humanBytes(v.Size))
+		by := "with Docling"
+		if q := s.docling(); q.settings.hook != nil {
+			by = "by the document converter"
+		}
+		result.Note = fmt.Sprintf("%s is a virtual %s file (%s); this is its text as Markdown, converted %s.", path, v.Type, humanBytes(v.Size), by)
 		return nil
 	}
 	const better = " A better conversion (Docling: headings and tables) is being made; read again in a few minutes."
@@ -305,6 +309,11 @@ func (s *Service) readPicture(ctx context.Context, r *repository, path string, v
 	}
 	result.image = &imageResult{media: v.Type, data: b}
 	note := fmt.Sprintf("%s is a virtual picture (%s, %s), shown with this result.", path, v.Type, humanBytes(v.Size))
+	// A converter extension may have read its text (docling_converter.go).
+	if text, ok, _ := s.docling().text(ctx, r, v); ok {
+		result.File.Text = text
+		note += " Its text, as read by the document converter, is the result's text."
+	}
 	if result.Stale != nil {
 		since, _ := time.Parse(time.RFC3339, result.Stale.Since)
 		note += " " + staleNote(since, result.Stale.Reason)

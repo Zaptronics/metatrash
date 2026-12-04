@@ -18,6 +18,8 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"metatrash.com/metatrash/extension"
 )
 
 // Docling conversion (0.95.5): a better Markdown for PDF virtual files, with
@@ -108,6 +110,9 @@ type doclingSettings struct {
 	maxPages, workers, threads int
 	maxBytes                   int64
 	pair                       bool
+	// hook is a converter extension doing the conversions instead
+	// (docling_converter.go); command and url are then empty.
+	hook *extension.Converter
 }
 
 func (c *doclingConfig) settings() (*doclingSettings, error) {
@@ -274,7 +279,9 @@ func newDoclingQueue(s *Service, d *doclingSettings) *doclingQueue {
 		freshWant: map[string]bool{}, freshDone: map[string]freshResult{}, freshUse: map[string][]time.Time{}}
 	q.version, q.ident = d.version, d.ident
 	q.run = q.convertFile
-	if d.url != "" {
+	if d.hook != nil {
+		q.run = nil
+	} else if d.url != "" {
 		q.run = q.convertRemote
 		q.http = &http.Client{Timeout: d.timeout + time.Minute}
 	}
@@ -435,15 +442,23 @@ func (q *doclingQueue) remoteVersion(ctx context.Context) (string, error) {
 
 // doclingFormat is a file type Docling converts: its extension, as the
 // converter's version line names it (formats …), and what a page calls it.
-type doclingFormat struct{ ext, label string }
+// A picture is converted for reads and search only, never paired.
+type doclingFormat struct {
+	ext, label string
+	picture    bool
+}
 
 // doclingFormats are the types Metatrash sends to Docling (0.95.8). Pictures
-// are left out on purpose: a photo should stay a picture.
+// go only to a converter that lists them (a converter extension): a photo
+// stays a picture, and its text is for reads and search.
 var doclingFormats = map[string]doclingFormat{
-	"application/pdf": {"pdf", "PDF"},
-	"application/vnd.openxmlformats-officedocument.wordprocessingml.document":   {"docx", "Word file"},
-	"application/vnd.openxmlformats-officedocument.presentationml.presentation": {"pptx", "PowerPoint file"},
-	"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":         {"xlsx", "Excel file"},
+	"application/pdf": {"pdf", "PDF", false},
+	"application/vnd.openxmlformats-officedocument.wordprocessingml.document":   {"docx", "Word file", false},
+	"application/vnd.openxmlformats-officedocument.presentationml.presentation": {"pptx", "PowerPoint file", false},
+	"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":         {"xlsx", "Excel file", false},
+	"image/jpeg": {"jpg", "picture", true},
+	"image/png":  {"png", "picture", true},
+	"image/tiff": {"tiff", "picture", true},
 }
 
 // doclingConverts reports a format the converter's version line accepts:
@@ -565,13 +580,19 @@ func (q *doclingQueue) convert(ctx context.Context, j doclingJob) error {
 		return err
 	}
 	defer os.RemoveAll(dir)
-	name := filepath.Join(dir, "document."+doclingFormats[j.info.Type].ext)
-	if err := q.fetch(ctx, j, name); err != nil {
-		return err
-	}
-	text, err := q.run(ctx, name)
-	if err != nil {
-		return err
+	var text string
+	if q.settings.hook != nil {
+		if text, err = q.convertHook(ctx, j); err != nil {
+			return err
+		}
+	} else {
+		name := filepath.Join(dir, "document."+doclingFormats[j.info.Type].ext)
+		if err := q.fetch(ctx, j, name); err != nil {
+			return err
+		}
+		if text, err = q.run(ctx, name); err != nil {
+			return err
+		}
 	}
 	text = strings.ToValidUTF8(strings.ReplaceAll(text, "\r\n", "\n"), "")
 	if strings.TrimSpace(text) == "" {
@@ -698,8 +719,12 @@ func (s *Service) docling() *doclingQueue {
 // giving the content hash it belongs to.
 func isDoclingKey(name string) (sha string, ok bool) {
 	sha, rest, found := strings.Cut(name, ".docling-")
-	if !found || !objectHashPattern.MatchString(sha) || !strings.HasSuffix(rest, ".md") {
+	if !found || !objectHashPattern.MatchString(sha) {
 		return "", false
 	}
-	return sha, true
+	// A converter extension's figures (docling_converter.go) go with it.
+	if ident, figure, isFigure := strings.Cut(rest, "/"); isFigure {
+		return sha, len(ident) == 12 && figureNamePattern.MatchString(figure)
+	}
+	return sha, strings.HasSuffix(rest, ".md")
 }

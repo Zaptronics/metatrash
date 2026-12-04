@@ -193,6 +193,9 @@ type Hooks struct {
 	// 0.105.0), after checking the reader may have it. Set it with
 	// RecordView.
 	RecordFile func(ctx context.Context, req RecordFileRequest) (RecordFile, error)
+	// Converter converts uploaded documents to Markdown in place of
+	// agents.docling (see Converter). At most one module may set it.
+	Converter *Converter
 }
 
 // SpaceLevels is an extension's answer for one account (Hooks.SpaceLevels).

@@ -126,6 +126,28 @@ answers (reads keep pdftotext's text). A PDF the converter can't reach or is
 busy for is tried again in 15 minutes; one it can't convert, in a day. Several
 Metatrash servers (staging and production) can share one converter.
 
+## A converter extension instead
+
+A build can link a module that converts documents somewhere else, for
+example on a GPU service (`extension.Converter`, see
+`extension/converter.go`). When one is linked and `agents.downloads` is set,
+it replaces `agents.docling` (which is then ignored, with a log line):
+
+- Core still decides what to convert, keeps the Markdown beside the content,
+  serves it to reads and search, shows conversions in the space's activity
+  and pairs uploads exactly as above.
+- The converter names the formats it reads. It may also read pictures (JPG,
+  PNG, TIFF): their text is kept for reads and search, but a picture is never
+  paired; it stays a picture.
+- It may return figures (PNG). They are kept beside the Markdown in the
+  bucket, `files/<space ID>/<sha256>.docling-<converter>/figure-0001.png`,
+  swept with the content, and when an upload is paired they become virtual
+  files beside its page: `assets/report/figure-0001.png` for `report.md`,
+  committed in one change before the page is written.
+- A failure the converter marks as its own (`extension.ErrConvertLater`) is
+  tried again in 15 minutes; anything else is the document's, tried again a
+  day later and given up after three tries, as for Docling.
+
 ## Install (on the Metatrash server)
 
 On the server, as root (Python 3.10 or later; on Amazon Linux 2023

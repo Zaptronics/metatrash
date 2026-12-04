@@ -49,7 +49,7 @@ func (q *doclingQueue) enqueueUpload(r *repository, path string, v VirtualInfo) 
 	if !q.wants(r, v) {
 		return
 	}
-	if q.settings.pair && v.Refresh == "" {
+	if q.settings.pair && v.Refresh == "" && !doclingFormats[v.Type].picture {
 		key := q.key(r, v)
 		q.mu.Lock()
 		if len(q.pairWant[key]) < 16 {
@@ -129,8 +129,25 @@ func (q *doclingQueue) pair(ctx context.Context, r *repository, v VirtualInfo, p
 			continue
 		}
 		dir, name := path.Split(p)
-		page := dir + strings.TrimSuffix(name, path.Ext(name)) + ".md"
+		stem := strings.TrimSuffix(name, path.Ext(name))
+		page := dir + stem + ".md"
 		original := dir + "assets/" + name
+		// A converter extension's figures go beside the page (docling_converter.go).
+		var figures []string
+		if q.settings.hook != nil {
+			figures = textFigures(text)
+		}
+		folder := figureFolder(dir, stem)
+		if len(figures) > 0 {
+			taken := false
+			for f := range files {
+				taken = taken || strings.HasPrefix(f, folder)
+			}
+			if taken {
+				outcomes = append(outcomes, pairOutcome{path: p, why: "assets/" + stem + "/ already exists"})
+				continue
+			}
+		}
 		if _, exists := files[page]; exists {
 			outcomes = append(outcomes, pairOutcome{path: p, why: path.Base(page) + " already exists"})
 			continue
@@ -139,7 +156,11 @@ func (q *doclingQueue) pair(ctx context.Context, r *repository, v VirtualInfo, p
 			outcomes = append(outcomes, pairOutcome{path: p, why: "assets/" + name + " already exists"})
 			continue
 		}
-		body := doclingPairLink(name, doclingFormats[f.Virtual.Type].label) + text
+		pageText := text
+		if len(figures) > 0 {
+			pageText = pageFigures(text, stem)
+		}
+		body := doclingPairLink(name, doclingFormats[f.Virtual.Type].label) + pageText
 		if int64(len(body)) > r.limits.MaxFileBytes {
 			outcomes = append(outcomes, pairOutcome{path: p, why: "its Markdown is larger than a file in this space may be"})
 			continue
@@ -150,6 +171,12 @@ func (q *doclingQueue) pair(ctx context.Context, r *repository, v VirtualInfo, p
 			return outcomes, err
 		}
 		head = moved.(Mutation).NewState
+		if len(figures) > 0 {
+			if head, err = q.pairFigures(ctx, r, v, head, folder, page, figures, github); err != nil {
+				outcomes = append(outcomes, pairOutcome{path: original, why: "keeping its figures was refused (" + err.Error() + ")"})
+				return outcomes, err
+			}
+		}
 		written, err := q.s.dispatchRepository(ctx, r, r.id, "write", Input{Path: page, Text: &body, IfInState: head, CreateOnly: true})
 		if err != nil {
 			// The original is in assets/ now; its note goes there.
@@ -174,6 +201,8 @@ func pairWhy(p string, v VirtualInfo, github map[string]bool) string {
 	switch {
 	case !ok:
 		return "Metatrash doesn't pair this type"
+	case format.picture:
+		return "a picture stays a picture; its text is kept for reads and search"
 	case v.Refresh != "":
 		return "it is fetched from the web again on a schedule"
 	case !strings.EqualFold(path.Ext(p), "."+format.ext):
