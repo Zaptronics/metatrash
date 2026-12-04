@@ -73,7 +73,7 @@ func TestSiteAPIAgainstDatabase(t *testing.T) {
 		t.Fatalf("signed-in home without a docs space: %q", home)
 	}
 	w.s.accounts.config.DocsSpace = w.ownedName
-	if got := siteJSON(t, siteCall(w, "GET", "/api/v1/site/session", "", nil, "")); got["docs"] != "/docs/" {
+	if got := siteJSON(t, siteCall(w, "GET", "/api/v1/site/session", "", nil, "")); got["docs"] != "/docs/" || got["docsSpace"] != w.ownedName {
 		t.Fatalf("docs: %v", got)
 	}
 	if home := w.h.signedInHome(); home != "/" {
