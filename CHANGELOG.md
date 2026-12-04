@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.112.1 - Go formatting fix for 0.112.0 (2026-12-05)
+
+- `internal/service/types.go`: two struct fields lined up the way `gofmt` wants. Core 0.112.0's CI stopped on its `gofmt` check (the tag was already pushed, so this is a new version). No behaviour change; everything in 0.112.0 below ships as 0.112.1.
+
 ## 0.112.0 - Data sources: find structured data, query it with SQL, and keep tables in a space database (2026-12-04)
 
 Slices 1 to 3 of the Collumii data sources architecture (Dave, 2026-12-04; Company docs/collumii_data_sources_architecture.md). Tier: Core: one person running their own Metatrash needs their agents to find the data in a space, and it builds on the dashboard query (0.99.0), which is Core.
