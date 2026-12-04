@@ -81,8 +81,8 @@ or queries fail with "permission denied", check `sudo ausearch -m avc -ts recent
 ## Checks
 
 - Claude ran `go vet ./...` and `go test ./...` on Linux with MariaDB and DuckDB 1.4.4
-  (`METATRASH_TEST_DUCKDB`); the SQL tests also pass with DuckDB 2.0.1. CI has no DuckDB, so
-  the SQL tests skip there.
+  (`METATRASH_TEST_DUCKDB`); the SQL tests also pass with DuckDB 2.0.1. CI installs DuckDB 1.4.4,
+  so they run there too.
 - On the test server, with an agent connected (Claude or ChatGPT): ask it to list the data
   sources in a space with a dashboard (for example the docs space's examples/dashboards/): the CSVs
   and form folders appear with names. Ask for the schema of one: fields and types look right.
