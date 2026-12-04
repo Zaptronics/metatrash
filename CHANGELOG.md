@@ -1,14 +1,15 @@
 # Changelog
 
-## 0.114.0 - Grid cards, SQL cards for visitors, and clearer table locks (2026-12-05)
+## 0.114.0 - Grid cards, SQL cards for visitors, clearer table locks, and database rules (2026-12-05)
 
-Tier: Core, all of it (one person's own instance browses its tables the same way). With Slate 0.30.0 and Slate Viewer 0.64.0.
+Tier: Core, all of it (one person's own instance browses its tables the same way; the database rules hook is neutral, and Company organisations use it for Enterprise rules). With Slate 0.30.0 and Slate Viewer 0.64.0.
 
 - **Grid pages** (`data_sql.go` `sqlPage`, `executeSQLPage`; `http.go`; `dashboard_http.go` `serveSQLPage`): REST/site `POST .../sql` with `"read": true` takes `"page"`: `size` (1 to 200), `offset`, `sort` and `desc`, `search` in `columns` (ignoring case), and `filters` (column equals value, as text); the answer has that page's rows and `total`. `"page": {"values": "<column>"}` answers a column's different values (up to 200) for a filter. The page wraps the card's SELECT: names only ever as quoted identifiers, values as quoted literals, and the wrapped query goes through the same one-SELECT check and lockdown, so a page can't change what runs. A page without `"read": true` is refused.
 - **SQL cards for visitors** (`site_api.go`): signed out, the site API runs `POST .../sql` reads on a space shared on the web, as it already did for query cards (0.99.2); a change still answers 401, and a private space stays private.
 - **`locked` on every table** (`data_sources.go`): list_data_sources and get_schema give `"locked": false` too, so an agent never has to read a missing field.
 - **Lock wording** (`data_db.go`): `table_locked` says the table "is locked by a person" (it said "was made by a person", wrong when a person locked an agent's table).
-- Tests: `TestSpaceDatabaseReads` (pages, sorting, search, filters, values, quoting attempts, a change and an oversized page refused), `TestSpaceDatabaseAgainstDatabase` (`locked: false` listed; signed out: private space 401, web space read and page allowed, change and lock 401, page without read 400). Guide: docs/data-sources.md. No schema, grant or configuration change. See docs/release-0.114.0.md.
+- **Database rules hook** (`extension.Hooks.DatabaseRules`, `extension.DatabaseRules`; `data_rules.go`, new; `data_db.go`): an extension may narrow the space databases of an owner's spaces: `Off` (tables not listed or readable, no writes or new databases, files kept; files stay readable as sources; `databases_off` 403), `MaxDatabases` (fewer than 10, main included; spaces over it keep theirs), `MaxBytes` (a smaller cap per database, checked on the change's pages before it commits; `storage_limit` 507, undone), `AgentNoSchema` (agents' CREATE/ALTER/DROP refused, `agent_no_schema` 403) and `AgentReadOnly` (agents' changes refused, `agent_read_only` 403). Asked on each database request for owned spaces; several modules combine to the strictest; an error refuses as unavailable. `GET .../databases` answers `max`, `maxBytes` (new), `off`, `agentNoSchema` and `agentReadOnly`.
+- Tests: `TestSpaceDatabaseReads` (pages, sorting, search, filters, values, quoting attempts, a change and an oversized page refused), `TestSpaceDatabaseAgainstDatabase` (`locked: false` listed; signed out: private space 401, web space read and page allowed, change and lock 401, page without read 400; database rules: owner asked, agent schema and read-only rules, a person unaffected, fewer databases, a smaller cap, off, an error). Guide: docs/data-sources.md. No schema, grant or configuration change. See docs/release-0.114.0.md.
 
 ## 0.113.0 - A converter extension, figures beside paired pages, photos read for text, and the Elastic License 2.0 (2026-12-05)
 

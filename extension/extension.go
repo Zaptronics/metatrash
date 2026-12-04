@@ -174,6 +174,14 @@ type Hooks struct {
 	// SpaceCreateGate is asked before userID creates a space of its own.
 	// An error refuses, shown as SpaceGate's are.
 	SpaceCreateGate func(ctx context.Context, userID string) error
+	// DatabaseRules answers the rules for the space databases of the
+	// spaces ownerID owns (Core 0.114.0; see DatabaseRules). It is asked on
+	// every database request, so answer quickly (cache). nil, or a zero
+	// DatabaseRules, keeps Core's own rules. An error refuses the request,
+	// shown as SpaceGate's are. With several modules the strictest rule of
+	// each wins. Company organisations use it for Enterprise database
+	// rules.
+	DatabaseRules func(ctx context.Context, ownerID string) (DatabaseRules, error)
 	// AdmitAccount is asked before a new account is made for email (the
 	// first sign-in with an emailed code), with the ID it will have. An
 	// error refuses the sign-in, shown as SpaceGate's are. Existing accounts
@@ -212,6 +220,28 @@ type Hooks struct {
 type SpaceLevels struct {
 	Owners []string
 	Spaces map[string]string
+}
+
+// DatabaseRules narrow what Core allows in an owner's space databases
+// (Hooks.DatabaseRules). The zero value changes nothing; no rule can
+// loosen Core's own limits.
+type DatabaseRules struct {
+	// Off turns the space databases off: their tables are not listed or
+	// readable, and nothing can write to them or add one. Their files are
+	// kept. Files in the space stay readable as data sources.
+	Off bool
+	// MaxDatabases is how many databases a space may have, main included
+	// (1 or more); 0 keeps Core's limit. Spaces over it keep theirs but
+	// can't add more.
+	MaxDatabases int
+	// MaxBytes is how large one database may grow; 0 keeps Core's limit.
+	// A change that would take a database past it is undone.
+	MaxBytes int64
+	// AgentNoSchema stops agents creating, altering or dropping tables and
+	// indexes; they can still change rows.
+	AgentNoSchema bool
+	// AgentReadOnly stops agents changing the databases at all.
+	AgentReadOnly bool
 }
 
 // Write describes a change about to be committed to an owned space.

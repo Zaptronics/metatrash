@@ -141,6 +141,20 @@ need SQL turned on; changes don't. Agents running folder actions can read
 tables only when their folder is the whole space, and can't change the
 database from inside a folder.
 
+### Rules from an extension
+
+A module may narrow these rules for the spaces of some owners
+(`extension.Hooks.DatabaseRules`, 0.114.0); Collumii organisations on
+Enterprise set them on their settings page. The rules can turn the
+databases off (`databases_off`: tables aren't listed or readable, nothing
+writes to them, their files are kept, and the space's files stay readable as
+sources), allow fewer databases than 10, cap each database below 1 GB
+(`storage_limit`, the change is undone), stop agents creating, altering or
+dropping tables (`agent_no_schema`), or stop agents changing the databases
+at all (`agent_read_only`). People keep Core's rules. `GET .../databases`
+answers the space's current `max`, `maxBytes`, `off`, `agentNoSchema` and
+`agentReadOnly`.
+
 ## Turning on SQL
 
 execute_sql runs the [DuckDB](https://duckdb.org) command-line program, 1.4

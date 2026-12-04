@@ -234,6 +234,9 @@ func hiddenTable(name string) bool {
 // databaseTables lists the space's tables: main's, then each other
 // database's, A to Z; none before the first write.
 func (s *Service) databaseTables(ctx context.Context, r *repository) ([]DatabaseTable, error) {
+	if rules, err := s.databaseRules(ctx, r); err != nil || rules.Off {
+		return nil, err
+	}
 	var out []DatabaseTable
 	key := databaseKey(r)
 	for _, name := range s.databases.names(key) {
@@ -521,6 +524,19 @@ func (s *Service) writeSQL(ctx context.Context, r *repository, space, database s
 	if database == "" {
 		database = spaceDatabaseName
 	}
+	rules, err := s.databaseRules(ctx, r)
+	if err != nil {
+		return SQLWriteResult{}, err
+	}
+	if rules.Off {
+		return SQLWriteResult{}, databasesOff()
+	}
+	kind, by := callerKind(ctx)
+	if kind == "agent" {
+		if err := rules.checkAgentWrite(stmt); err != nil {
+			return SQLWriteResult{}, err
+		}
+	}
 	// main is made on its first write; the others only by the owner.
 	db, err := s.databases.get(key, database, database == spaceDatabaseName)
 	if err != nil {
@@ -551,7 +567,6 @@ func (s *Service) writeSQL(ctx context.Context, r *repository, space, database s
 	}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	kind, by := callerKind(ctx)
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return SQLWriteResult{}, err
@@ -564,6 +579,17 @@ func (s *Service) writeSQL(ctx context.Context, r *repository, space, database s
 	res, err := tx.ExecContext(ctx, stmt.text)
 	if err != nil {
 		return SQLWriteResult{}, sqliteProblem(err)
+	}
+	// A cap below Core's own (database rules) is checked on the change's
+	// pages before it commits; Core's own is SQLite's max_page_count.
+	if rules.maxBytes < maxDatabaseBytes && stmt.verb != "DELETE" && stmt.verb != "DROP" {
+		var pages int64
+		if err := tx.QueryRowContext(ctx, `PRAGMA page_count`).Scan(&pages); err != nil {
+			return SQLWriteResult{}, err
+		}
+		if pages*4096 > rules.maxBytes {
+			return SQLWriteResult{}, databaseFull(rules.maxBytes)
+		}
 	}
 	after, err := schemaObjects(ctx, tx)
 	if err != nil {
@@ -737,12 +763,24 @@ type spaceDatabasesResult struct {
 	Databases []SpaceDatabase `json:"databases"`
 	// Max is how many databases a space may have.
 	Max int `json:"max"`
+	// MaxBytes is how large one database may grow.
+	MaxBytes int64 `json:"maxBytes"`
+	// Off: the owner's rules turn the databases off (data_rules.go).
+	Off bool `json:"off,omitempty"`
+	// AgentNoSchema and AgentReadOnly are the owner's rules for agents.
+	AgentNoSchema bool `json:"agentNoSchema,omitempty"`
+	AgentReadOnly bool `json:"agentReadOnly,omitempty"`
 }
 
 // listSpaceDatabases lists a space's databases with their tables; main is
 // always listed, even before its first write.
 func (s *Service) listSpaceDatabases(ctx context.Context, r *repository, space string) (spaceDatabasesResult, error) {
-	out := spaceDatabasesResult{Space: space, Databases: []SpaceDatabase{}, Max: maxSpaceDatabases}
+	rules, err := s.databaseRules(ctx, r)
+	if err != nil {
+		return spaceDatabasesResult{}, err
+	}
+	out := spaceDatabasesResult{Space: space, Databases: []SpaceDatabase{}, Max: rules.maxDatabases, MaxBytes: rules.maxBytes,
+		Off: rules.Off, AgentNoSchema: rules.AgentNoSchema, AgentReadOnly: rules.AgentReadOnly}
 	key := databaseKey(r)
 	names := s.databases.names(key)
 	if len(names) == 0 || names[0] != spaceDatabaseName {
@@ -790,6 +828,13 @@ func (s *Service) manageDatabase(ctx context.Context, r *repository, space, name
 	if name == spaceDatabaseName {
 		return spaceDatabasesResult{}, invalid("main is the space's own database: it is always there and can't be added or removed.")
 	}
+	rules, err := s.databaseRules(ctx, r)
+	if err != nil {
+		return spaceDatabasesResult{}, err
+	}
+	if rules.Off && !remove {
+		return spaceDatabasesResult{}, databasesOff()
+	}
 	key := databaseKey(r)
 	m := s.databases.writeLock(key + "/" + name)
 	m.Lock()
@@ -798,7 +843,6 @@ func (s *Service) manageDatabase(ctx context.Context, r *repository, space, name
 	for _, n := range existing {
 		exists = exists || n == name
 	}
-	var err error
 	switch {
 	case remove && !exists:
 		err = missing()
@@ -806,8 +850,8 @@ func (s *Service) manageDatabase(ctx context.Context, r *repository, space, name
 		err = s.databases.drop(key, name)
 	case exists:
 		err = problem(409, "conflict", "This space already has a database named "+name+".")
-	case len(existing) >= maxSpaceDatabases || !slices.Contains(existing, spaceDatabaseName) && len(existing) >= maxSpaceDatabases-1:
-		err = problem(409, "database_limit", fmt.Sprintf("A space has at most %d databases, main included.", maxSpaceDatabases))
+	case len(existing) >= rules.maxDatabases || !slices.Contains(existing, spaceDatabaseName) && len(existing) >= rules.maxDatabases-1:
+		err = problem(409, "database_limit", fmt.Sprintf("A space has at most %d databases, main included.", rules.maxDatabases))
 	default:
 		_, err = s.databases.get(key, name, true)
 	}

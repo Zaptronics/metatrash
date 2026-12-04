@@ -7,6 +7,8 @@ import (
 	"os"
 	"testing"
 	"time"
+
+	"metatrash.com/metatrash/extension"
 )
 
 func TestSortSQL(t *testing.T) {
@@ -367,4 +369,55 @@ func TestSpaceDatabaseAgainstDatabase(t *testing.T) {
 	wantCode(t, siteCall(w, "POST", site+"/sql", `{"sql": "DELETE FROM prices"}`, nil, ""), 401, "unauthorized")
 	wantCode(t, siteCall(w, "POST", site+"/sql", `{"sql": "SELECT 1", "page": {"size": 10}}`, nil, ""), 400, "invalid_request")
 	wantCode(t, siteCall(w, "POST", site+"/table-lock", `{"table": "prices", "locked": false}`, nil, ""), 401, "unauthorized")
+
+	// Database rules (0.114.0): an extension narrows what the owner's
+	// spaces allow.
+	var rules extension.DatabaseRules
+	var rulesErr error
+	asked := ""
+	w.s.gates.databases = []func(context.Context, string) (extension.DatabaseRules, error){
+		func(_ context.Context, owner string) (extension.DatabaseRules, error) {
+			asked = owner
+			return rules, rulesErr
+		},
+	}
+	t.Cleanup(func() { w.s.gates.databases = nil })
+	app = w.connect(w.owner, map[string]string{w.ownedID: "read_write"}, "")
+	sql(app, "INSERT INTO prices VALUES ('cake', 6, 'big')", "")
+	if asked != w.owner.ID {
+		t.Fatalf("rules asked for %q, not the owner", asked)
+	}
+	rules = extension.DatabaseRules{AgentNoSchema: true}
+	sql(app, "CREATE TABLE notes (a TEXT)", "agent_no_schema")
+	sql(app, "DROP TABLE prices", "agent_no_schema")
+	sql(app, "INSERT INTO prices VALUES ('pie', 5, 'small')", "")
+	if res := siteCall(w, "POST", site+"/sql", `{"sql": "CREATE TABLE notes (a TEXT)"}`, session, csrf); res.Code != 200 {
+		t.Fatalf("a person creates a table under agent rules: %d %s", res.Code, res.Body)
+	}
+	rules = extension.DatabaseRules{AgentReadOnly: true}
+	sql(app, "INSERT INTO prices VALUES ('pie', 5, 'small')", "agent_read_only")
+	rules = extension.DatabaseRules{MaxDatabases: 1, MaxBytes: 64 << 10}
+	wantCode(t, siteCall(w, "POST", site+"/databases", `{"name": "sales"}`, session, csrf), 409, "database_limit")
+	got := siteJSON(t, siteCall(w, "GET", site+"/databases", "", session, ""))
+	if got["max"] != float64(1) || got["maxBytes"] != float64(64<<10) || got["off"] != nil {
+		t.Fatalf("databases under rules: %v", got)
+	}
+	wantCode(t, siteCall(w, "POST", site+"/sql", `{"sql": "INSERT INTO notes VALUES (hex(randomblob(100000)))"}`, session, csrf), 507, "storage_limit")
+	if res := siteCall(w, "POST", site+"/sql", `{"sql": "INSERT INTO notes VALUES ('short')"}`, session, csrf); res.Code != 200 {
+		t.Fatalf("small insert under the cap: %d %s", res.Code, res.Body)
+	}
+	rules = extension.DatabaseRules{Off: true}
+	sql(app, "INSERT INTO prices VALUES ('pie', 5, 'small')", "databases_off")
+	wantCode(t, siteCall(w, "POST", site+"/sql", `{"sql": "DELETE FROM notes"}`, session, csrf), 403, "databases_off")
+	wantCode(t, siteCall(w, "POST", site+"/databases", `{"name": "sales"}`, session, csrf), 403, "databases_off")
+	if got := siteJSON(t, siteCall(w, "GET", site+"/databases", "", session, "")); got["off"] != true {
+		t.Fatalf("databases off: %v", got)
+	}
+	for _, src := range w.tool(app, "list_data_sources", map[string]any{"space": w.ownedName}, "")["sources"].([]any) {
+		if src.(map[string]any)["table"] != nil {
+			t.Fatalf("a table listed while databases are off: %v", src)
+		}
+	}
+	rules, rulesErr = extension.DatabaseRules{}, errors.New("down")
+	sql(app, "INSERT INTO prices VALUES ('pie', 5, 'small')", "unavailable")
 }

@@ -63,6 +63,8 @@ type billingGates struct {
 	write  []func(context.Context, extension.Write) error
 	create []func(context.Context, string) error
 	admit  []func(context.Context, string, string) error
+	// databases are the extensions' database rules (data_rules.go).
+	databases []func(context.Context, string) (extension.DatabaseRules, error)
 }
 
 func (s *Service) collectBillingGates() billingGates {
@@ -76,6 +78,9 @@ func (s *Service) collectBillingGates() billingGates {
 		}
 		if h.AdmitAccount != nil {
 			g.admit = append(g.admit, h.AdmitAccount)
+		}
+		if h.DatabaseRules != nil {
+			g.databases = append(g.databases, h.DatabaseRules)
 		}
 	}
 	return g
