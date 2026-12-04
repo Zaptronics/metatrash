@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.111.1 - The docs stay out of Visited (2026-12-04)
+
+- **The site session names the docs space** (small bugs item 21; Dave, 2026-12-04: the Collumii docs showed under Visited in the space picker as dave-zap's). `GET /api/v1/site/session` now also answers `docsSpace` (accounts.json `docsSpace`, owner/slug) beside `docs`, so the site app can list the docs only under Help. The docs space is already public, so this reveals nothing new. `site_api.go`; `site_api_test.go` checks it.
+- Site app: Slate Viewer 0.62.1. No schema, grant, configuration or dependency change.
+
 ## 0.111.0 - Security fixes from the source audit (2026-12-03)
 
 From the source security audit of 2026-12-03 (Company docs/security-audit-2026-12-03.md). Tier: Core, all of it: each closes a hole in what a self-hosted Metatrash does.

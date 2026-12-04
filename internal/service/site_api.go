@@ -89,6 +89,9 @@ type siteSession struct {
 	// Docs is the address of the site's documentation (docsSpace in
 	// accounts.json), for the space picker, whoever asks (0.95.22).
 	Docs string `json:"docs,omitempty"`
+	// DocsSpace is that space's owner/slug (0.111.1), so the space picker
+	// can keep the docs under Help and out of the spaces people visited.
+	DocsSpace string `json:"docsSpace,omitempty"`
 }
 
 func (h *httpAdapter) siteCSRF(token string) string {
@@ -249,8 +252,9 @@ func (h *httpAdapter) serveSiteAPI(w http.ResponseWriter, r *http.Request, clien
 // siteSession answers GET /api/v1/site/session.
 func (h *httpAdapter) siteSession(ctx context.Context, user userAccount, signedIn bool, token string) (siteSession, error) {
 	out := siteSession{Spaces: []siteSpace{}}
-	if h.docsSpace() != "" {
+	if docs := h.docsSpace(); docs != "" {
 		out.Docs = "/docs/"
+		out.DocsSpace = docs
 	}
 	// Anyone may change the public space, but the site asks them to sign in first.
 	public := "read_only"
