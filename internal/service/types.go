@@ -177,9 +177,11 @@ type Input struct {
 	IfBlob string `json:"-"`
 	// Line is where append puts its text: before that line (1 = top);
 	// 0 adds it at the end.
-	Line       int    `json:"-"`
-	Edits      []Edit `json:"-"`
-	Query      string `json:"-"`
+	Line  int    `json:"-"`
+	Edits []Edit `json:"-"`
+	Query string `json:"-"`
+	// SQL is execute_sql's statement (0.112.0).
+	SQL        string `json:"-"`
 	Regex      bool   `json:"-"`
 	IgnoreCase bool   `json:"-"`
 	Context    int    `json:"-"`

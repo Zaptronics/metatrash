@@ -1281,6 +1281,9 @@ func (a *agentRunner) callTool(ctx context.Context, r *repository, space string,
 	if name == "list" || name == "search" || name == "list_data_sources" {
 		in.Prefix = p + args.Prefix
 	}
+	if name == "execute_sql" {
+		in.Prefix, in.SQL = p, args.SQL
+	}
 	if name == "get_schema" {
 		// The source is a name or a path from the pinned folder, which
 		// bounds what it may describe.

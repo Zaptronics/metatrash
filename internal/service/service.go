@@ -37,6 +37,8 @@ type Service struct {
 	// (0.112.0, data_sources.go) cheap between changes.
 	dataCatalogCache dataCatalogCache
 	frontMatterKeys  frontMatterKeysCache
+	// sql runs execute_sql, nil when global.sql is off (data_sql.go).
+	sql *sqlEngine
 	// presence is who has each space open on the site (activity.go).
 	presence            presenceBoard
 	configurationFrozen bool
@@ -176,6 +178,15 @@ func OpenWithWriteScheduler(ctx context.Context, configPath, keysPath, dataDir s
 			return nil, err
 		}
 	}
+	if sq := c.Global.SQL; sq != nil && sq.Enabled {
+		cfg := *sq
+		if err = cfg.check(); err != nil {
+			return nil, err
+		}
+		if s.sql, err = newSQLEngine(ctx, cfg); err != nil {
+			return nil, err
+		}
+	}
 	success = true
 	return s, nil
 }
@@ -280,6 +291,8 @@ func (s *Service) dispatchRepository(ctx context.Context, r *repository, space, 
 	switch op {
 	case "list_data_sources":
 		return s.listDataSources(ctx, r, space, in.Prefix)
+	case "execute_sql":
+		return s.executeSQL(ctx, r, space, in.Prefix, in.SQL)
 	case "get_schema":
 		source := ""
 		if in.Source != nil {

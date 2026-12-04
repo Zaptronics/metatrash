@@ -26,6 +26,7 @@ var runnerToolText = map[string]string{
 	"web_search":        "Search the web: titles, URLs and snippets.",
 	"submit":            "Fill in and send a form in this folder: path and answers by field name. The form decides where its copy goes; the reply is the receipt.",
 	"list_data_sources": "List the structured data in the folder: CSV files, folders of filed form copies, and folders of notes sharing front matter fields; name, kind and path of each.",
+	"execute_sql":       "Run one read-only SELECT over the folder's data sources; tables are the names from list_data_sources. Returns columns and rows (up to 500).",
 	"get_schema":        "Describe one data source: its rows and each field's type, how many rows fill it, and example values. A name from list_data_sources or a path.",
 	"web_fetch":         "Download a URL already in this conversation into a web/… reference: path (the text, Markdown for a page) and original. Read and search it like a file; move it into the folder to keep it.",
 }
@@ -44,18 +45,19 @@ var runnerArgText = map[string]map[string]string{
 	"history":           {"id": "File ID from read or list.", "limit": "", "cursor": "nextCursor from the previous page."},
 	"web_search":        {"query": "", "count": "Results, 1 to 20 (default 5)."},
 	"list_data_sources": {"prefix": "Subfolder ending in /; empty for the whole folder."},
+	"execute_sql":       {"sql": "One SELECT, such as SELECT type, count(*) FROM service_jobs GROUP BY type."},
 	"get_schema":        {"source": "A name from list_data_sources, or a .csv file or folder/ path."},
 	"web_fetch":         {"url": "A full http or https address."},
 	"submit":            {"path": "The form, a .md file in this folder.", "answers": "Answers by field name; a photo field takes a list of paths of .jpg or .png pictures in this space.", "resends": "A copy of yours sent back for more information.", "today": "Today's date, YYYY-MM-DD."},
 }
 
 // runnerToolNames are the tools an action may list in "tools".
-var runnerToolNames = []string{"read", "search", "write", "edit", "append", "list", "move", "delete", "history", "list_data_sources", "get_schema", "web_search", "web_fetch", "submit"}
+var runnerToolNames = []string{"read", "search", "write", "edit", "append", "list", "move", "delete", "history", "list_data_sources", "get_schema", "execute_sql", "web_search", "web_fetch", "submit"}
 
 // runnerOptInTools are offered only to actions whose tools list them.
 // The data source tools (0.112.0) are opt-in too, so jobs that don't use
 // them don't pay for their definitions on every step.
-var runnerOptInTools = map[string]bool{"submit": true, "list_data_sources": true, "get_schema": true}
+var runnerOptInTools = map[string]bool{"submit": true, "list_data_sources": true, "get_schema": true, "execute_sql": true}
 
 // slimSchemaKeys are left out of what the model sees; the full schema still
 // enforces them.

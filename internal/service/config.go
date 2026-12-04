@@ -47,6 +47,9 @@ type Global struct {
 	MaxListWaiters int `json:"maxListWaiters,omitempty"`
 	// SearchIndex turns on the search index (0.96.0, search_index.go).
 	SearchIndex *searchIndexConfig `json:"searchIndex,omitempty"`
+	// SQL turns on execute_sql with the DuckDB program (0.112.0,
+	// data_sql.go).
+	SQL *sqlConfig `json:"sql,omitempty"`
 }
 
 type SpaceConfig struct {
@@ -112,6 +115,12 @@ func loadConfig(path, keyPath string) (Config, map[string]Keys, error) {
 	if si := c.Global.SearchIndex; si != nil {
 		probe := *si
 		if err = probe.check(string(filepath.Separator)); err != nil {
+			return c, nil, err
+		}
+	}
+	if sq := c.Global.SQL; sq != nil {
+		probe := *sq
+		if err = probe.check(); err != nil {
 			return c, nil, err
 		}
 	}

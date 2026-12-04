@@ -319,6 +319,12 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 		if r.Method == "GET" {
 			op = "get_schema"
 		}
+	case "sql":
+		// execute_sql (0.112.0): a read, sent as JSON.
+		allow = "POST"
+		if r.Method == "POST" {
+			op = "execute_sql"
+		}
 	case "edit":
 		allow = "POST"
 		if r.Method == "POST" {
@@ -482,6 +488,9 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 	switch op {
 	case "query":
 		h.serveQuery(w, r, repo, space)
+		return
+	case "execute_sql":
+		h.serveSQL(w, r, repo, space)
 		return
 	case "notices":
 		h.serveNotices(w, r, repo, space)

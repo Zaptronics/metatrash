@@ -50,7 +50,8 @@ type DataSource struct {
 	// Forms are the forms whose filed copies a forms folder holds.
 	Forms []string `json:"forms,omitempty"`
 	// Capabilities are what may be done with the source: query (dashboard
-	// cards and the query tool) for now.
+	// cards and the query tool), and sql (execute_sql) when the server has
+	// it turned on.
 	Capabilities []string `json:"capabilities"`
 }
 
@@ -334,6 +335,9 @@ func (s *Service) dataCatalog(ctx context.Context, r *repository, files map[stri
 		}
 		sources[i].Name = name
 		sources[i].Capabilities = []string{"query"}
+		if s.sql != nil {
+			sources[i].Capabilities = append(sources[i].Capabilities, "sql")
+		}
 		if sources[i].Kind == dataSourceCSV && sources[i].Description == "" {
 			sources[i].Description = "A CSV file; its first line names the fields."
 		}
@@ -443,6 +447,7 @@ func (s *Service) dataSchema(ctx context.Context, r *repository, space, scope, s
 			if !folder {
 				kind = dataSourceCSV
 			}
+			// Not listed, so execute_sql can't name it.
 			found = &DataSource{Name: dataSourceName(p), Kind: kind, Path: p, Capabilities: []string{"query"}}
 		}
 	}

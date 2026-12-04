@@ -84,6 +84,30 @@ func (h *httpAdapter) serveQuery(w http.ResponseWriter, r *http.Request, repo *r
 	sendJSON(w, 200, value)
 }
 
+// serveSQL answers POST .../sql {"sql": "SELECT ..."} (0.112.0).
+func (h *httpAdapter) serveSQL(w http.ResponseWriter, r *http.Request, repo *repository, space string) {
+	if r.URL.RawQuery != "" {
+		sendError(w, invalid("Unknown query parameter."))
+		return
+	}
+	var in struct {
+		SQL string `json:"sql"`
+	}
+	if err := readJSONBody(w, r, maxSQLText+1024, &in); err != nil {
+		if err == errBadBody {
+			err = invalid(`Send {"sql": "SELECT ..."}: one SELECT over the space's data sources (docs/data-sources.md).`)
+		}
+		sendError(w, err)
+		return
+	}
+	value, err := h.service.executeSQL(r.Context(), repo, space, "", in.SQL)
+	if err != nil {
+		sendError(w, err)
+		return
+	}
+	sendJSON(w, 200, value)
+}
+
 // NoticeStatus says whether the caller has done one file a dashboard shows.
 type NoticeStatus struct {
 	Path string `json:"path"`
