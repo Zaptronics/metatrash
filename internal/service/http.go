@@ -326,6 +326,14 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 		if r.Method == "POST" {
 			op = "execute_sql"
 		}
+	case "databases":
+		// A space's databases; its owner adds and removes them (0.112.0).
+		allow = "GET, POST"
+		if r.Method == "GET" {
+			op = "list_databases"
+		} else if r.Method == "POST" {
+			op = "manage_database"
+		}
 	case "table-lock":
 		// A person locks or releases a database table against agents
 		// (0.112.0).
@@ -484,14 +492,15 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 	}
 	// execute_sql needs write access only for a change, so its body is
 	// read first.
-	var sqlText string
+	var sqlText, sqlDatabase string
 	if op == "execute_sql" {
 		if r.URL.RawQuery != "" {
 			sendError(w, invalid("Unknown query parameter."))
 			return
 		}
 		var in struct {
-			SQL string `json:"sql"`
+			SQL      string `json:"sql"`
+			Database string `json:"database"`
 		}
 		if err := readJSONBody(w, r, maxSQLText+1024, &in); err != nil {
 			if err == errBadBody {
@@ -500,9 +509,9 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 			sendError(w, err)
 			return
 		}
-		sqlText = in.SQL
+		sqlText, sqlDatabase = in.SQL, in.Database
 	}
-	write := op == "write" || op == "edit" || op == "append" || op == "move" || op == "delete" || op == "deleteFolder" || op == "pull" || op == "push" || op == "reviews" || op == "upload" || op == "configure" || op == "rerun" || op == "fromTemplate" || op == "convert" || op == "table_lock" || op == "execute_sql" && sqlNeedsWrite(sqlText)
+	write := op == "write" || op == "edit" || op == "append" || op == "move" || op == "delete" || op == "deleteFolder" || op == "pull" || op == "push" || op == "reviews" || op == "upload" || op == "configure" || op == "rerun" || op == "fromTemplate" || op == "convert" || op == "table_lock" || op == "manage_database" || op == "execute_sql" && sqlNeedsWrite(sqlText)
 	repo, space, err := access(write)
 	if err != nil {
 		var p *Error
@@ -518,10 +527,13 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 		h.serveQuery(w, r, repo, space)
 		return
 	case "execute_sql":
-		h.serveSQL(w, r, repo, space, sqlText)
+		h.serveSQL(w, r, repo, space, sqlDatabase, sqlText)
 		return
 	case "table_lock":
 		h.serveTableLock(w, r, repo, space)
+		return
+	case "list_databases", "manage_database":
+		h.serveDatabases(w, r, repo, space, op == "manage_database")
 		return
 	case "notices":
 		h.serveNotices(w, r, repo, space)

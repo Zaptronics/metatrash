@@ -182,6 +182,8 @@ type Input struct {
 	Query string `json:"-"`
 	// SQL is execute_sql's statement (0.112.0).
 	SQL        string `json:"-"`
+	// Database is the space database an execute_sql change goes to (0.112.0).
+	Database string `json:"-"`
 	Regex      bool   `json:"-"`
 	IgnoreCase bool   `json:"-"`
 	Context    int    `json:"-"`

@@ -50,6 +50,9 @@ type DataSource struct {
 	Path string `json:"path"`
 	// Database is a table's database (main).
 	Database string `json:"database,omitempty"`
+	// Table is a table's own name in its database; Name is the same for
+	// main's tables and <database>.<table> for the others'.
+	Table string `json:"table,omitempty"`
 	// CreatedBy (person or agent) and Locked describe a table: a locked
 	// table's columns can't be changed, nor the table dropped, by agents.
 	CreatedBy   string `json:"createdBy,omitempty"`
@@ -460,7 +463,7 @@ func (s *Service) dataSchema(ctx context.Context, r *repository, space, scope, s
 		}
 	}
 	if found.Kind == dataSourceTable {
-		fields, rows, err := s.tableSchema(ctx, r, DatabaseTable{Name: found.Name})
+		fields, rows, err := s.tableSchema(ctx, r, DatabaseTable{Name: found.Table, Database: found.Database})
 		if err != nil {
 			return DataSchemaResult{}, err
 		}
@@ -570,13 +573,18 @@ func (s *Service) spaceCatalog(ctx context.Context, r *repository, files map[str
 	taken := map[string]bool{}
 	out := make([]DataSource, 0, len(all)+len(tables))
 	for _, t := range tables {
-		taken[strings.ToLower(t.Name)] = true
 		caps := []string{"write"}
 		if s.sql != nil {
 			caps = []string{"sql", "write"}
 		}
-		out = append(out, DataSource{Name: t.Name, Kind: dataSourceTable, Database: spaceDatabaseName, CreatedBy: t.CreatedBy, Locked: t.Locked,
-			Description: "A table of the space's database.", Capabilities: caps})
+		name, desc := t.Name, "A table of the space's database."
+		if t.Database != spaceDatabaseName {
+			name, desc = t.Database+"."+t.Name, "A table of the space's "+t.Database+" database."
+		} else {
+			taken[strings.ToLower(t.Name)] = true
+		}
+		out = append(out, DataSource{Name: name, Kind: dataSourceTable, Database: t.Database, Table: t.Name, CreatedBy: t.CreatedBy, Locked: t.Locked,
+			Description: desc, Capabilities: caps})
 	}
 	for _, src := range all {
 		if taken[strings.ToLower(src.Name)] {

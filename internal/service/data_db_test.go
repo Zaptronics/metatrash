@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"testing"
+	"time"
 )
 
 func TestSortSQL(t *testing.T) {
@@ -41,7 +42,7 @@ func TestSpaceDatabase(t *testing.T) {
 	agent := withAuthor(context.Background(), func() changeAuthor { return changeAuthor{Name: "dave", App: "Claude", Kind: "agent"} })
 	run := func(ctx context.Context, text string) (SQLWriteResult, error) {
 		t.Helper()
-		v, err := s.executeSQL(ctx, r, "public", "", text)
+		v, err := s.executeSQL(ctx, r, "public", "", "", text)
 		if err != nil {
 			return SQLWriteResult{}, err
 		}
@@ -61,7 +62,7 @@ func TestSpaceDatabase(t *testing.T) {
 	}
 	refused := func(ctx context.Context, text, code string) {
 		t.Helper()
-		_, err := s.executeSQL(ctx, r, "public", "", text)
+		_, err := s.executeSQL(ctx, r, "public", "", "", text)
 		var p *Error
 		if !errors.As(err, &p) || p.Code != code {
 			t.Fatalf("%q: want %s, got %v", text, code, err)
@@ -69,7 +70,7 @@ func TestSpaceDatabase(t *testing.T) {
 	}
 
 	// No database until the first write.
-	if _, err := os.Stat(s.databases.file(databaseKey(r))); !os.IsNotExist(err) {
+	if _, err := os.Stat(s.databases.file(databaseKey(r), spaceDatabaseName)); !os.IsNotExist(err) {
 		t.Fatalf("database before a write: %v", err)
 	}
 	w := must(person, "CREATE TABLE visits (day TEXT, people INTEGER, note TEXT)")
@@ -106,14 +107,14 @@ func TestSpaceDatabase(t *testing.T) {
 	refused(agent, "DROP TABLE footfall", "table_locked")
 
 	// Releasing the lock is for people.
-	if _, err := s.setTableLock(agent, r, "footfall", false); err == nil {
+	if _, err := s.setTableLock(agent, r, "", "footfall", false); err == nil {
 		t.Fatal("agent released a lock")
 	}
-	if tb, err := s.setTableLock(person, r, "FOOTFALL", false); err != nil || tb.Locked || tb.Name != "footfall" {
+	if tb, err := s.setTableLock(person, r, "", "FOOTFALL", false); err != nil || tb.Locked || tb.Name != "footfall" {
 		t.Fatalf("release: %+v %v", tb, err)
 	}
 	must(agent, "ALTER TABLE footfall ADD COLUMN weather TEXT")
-	if _, err := s.setTableLock(person, r, "nothing", false); err == nil {
+	if _, err := s.setTableLock(person, r, "", "nothing", false); err == nil {
 		t.Fatal("lock on a missing table")
 	}
 
@@ -129,7 +130,7 @@ func TestSpaceDatabase(t *testing.T) {
 	// Not a write, so it is a read, and reads need DuckDB (off here).
 	refused(person, "ATTACH '/tmp/x.db' AS x", "sql_unavailable")
 	refused(person, "PRAGMA writable_schema = 1", "sql_unavailable")
-	if _, err := s.executeSQL(person, r, "public", "service/", "INSERT INTO footfall (day) VALUES ('x')"); err == nil {
+	if _, err := s.executeSQL(person, r, "public", "service/", "", "INSERT INTO footfall (day) VALUES ('x')"); err == nil {
 		t.Fatal("write inside a folder scope")
 	}
 
@@ -162,7 +163,7 @@ func TestSpaceDatabase(t *testing.T) {
 	// A deleted space's database goes with it.
 	key := databaseKey(r)
 	s.databases.remove(key)
-	if _, err := os.Stat(s.databases.file(key)); !os.IsNotExist(err) {
+	if _, err := os.Stat(s.databases.file(key, spaceDatabaseName)); !os.IsNotExist(err) {
 		t.Fatalf("database kept: %v", err)
 	}
 }
@@ -176,11 +177,11 @@ func TestSpaceDatabaseReads(t *testing.T) {
 		"CREATE TABLE visits (day TEXT, people INTEGER, rate REAL, note TEXT)",
 		"INSERT INTO visits VALUES ('2026-12-01', 4, 1.5, 'quiet, \"calm\"'), ('2026-12-02', 9, NULL, NULL), ('2026-12-03', 2, 3, '\\N')",
 	} {
-		if _, err := s.executeSQL(ctx, r, "public", "", q); err != nil {
+		if _, err := s.executeSQL(ctx, r, "public", "", "", q); err != nil {
 			t.Fatalf("%q: %v", q, err)
 		}
 	}
-	v, err := s.executeSQL(ctx, r, "public", "", "SELECT day, people, rate, note FROM visits ORDER BY day")
+	v, err := s.executeSQL(ctx, r, "public", "", "", "SELECT day, people, rate, note FROM visits ORDER BY day")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,11 +195,117 @@ func TestSpaceDatabaseReads(t *testing.T) {
 	if res.Columns[1].Type != "BIGINT" || res.Columns[2].Type != "DOUBLE" {
 		t.Fatalf("types: %+v", res.Columns)
 	}
-	v, err = s.executeSQL(ctx, r, "public", "", "SELECT sum(people) AS total FROM visits")
+	// A second database's tables are <database>.<table>.
+	if _, err := s.databases.get(databaseKey(r), "sales", true); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{"CREATE TABLE visits (day TEXT, buyers INTEGER)", "INSERT INTO visits VALUES ('2026-12-01', 2)"} {
+		if _, err := s.executeSQL(ctx, r, "public", "", "sales", q); err != nil {
+			t.Fatalf("sales %q: %v", q, err)
+		}
+	}
+	v, err = s.executeSQL(ctx, r, "public", "", "", "SELECT v.day, v.people, s.buyers FROM visits v JOIN sales.visits s ON s.day = v.day")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res := v.(SQLResult); len(res.Rows) != 1 || fmt.Sprint(res.Rows[0][2]) != "2" || len(res.Sources) != 2 {
+		t.Fatalf("join across databases: %+v", res)
+	}
+	v, err = s.executeSQL(ctx, r, "public", "", "", "SELECT sum(people) AS total FROM visits")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := v.(SQLResult).Rows[0][0]; fmt.Sprint(got) != "15" {
 		t.Fatalf("sum: %#v", got)
 	}
+}
+
+// Through the site and an app connection: a person's table is locked
+// against the app until the person releases it, a read-only connection
+// can't write, and the database counts toward the space's storage.
+func TestSpaceDatabaseAgainstDatabase(t *testing.T) {
+	w := newOAuthWorld(t)
+	site := "/api/v1/site/spaces/" + w.ownedName
+	session := w.session(w.owner)
+	csrf := siteToken(t, w, session)
+	res := siteCall(w, "POST", site+"/sql", `{"sql": "CREATE TABLE prices (item TEXT, price REAL)"}`, session, csrf)
+	if res.Code != 200 {
+		t.Fatalf("site create: %d %s", res.Code, res.Body)
+	}
+	if out := siteJSON(t, res); out["created"].([]any)[0].(map[string]any)["locked"] != true {
+		t.Fatalf("site create: %v", out)
+	}
+	app := w.connect(w.owner, map[string]string{w.ownedID: "read_write"}, "")
+	sql := func(token, text, code string) map[string]any {
+		t.Helper()
+		return w.tool(token, "execute_sql", map[string]any{"space": w.ownedName, "sql": text}, code)
+	}
+	if out := sql(app, "INSERT INTO prices VALUES ('tea', 4.5)", ""); out["changed"] != float64(1) {
+		t.Fatalf("app insert: %v", out)
+	}
+	sql(app, "ALTER TABLE prices ADD COLUMN size TEXT", "table_locked")
+
+	wantCode(t, siteCall(w, "POST", site+"/table-lock", `{"table": "prices"}`, session, csrf), 400, "invalid_request")
+	res = siteCall(w, "POST", site+"/table-lock", `{"table": "prices", "locked": false}`, session, csrf)
+	if res.Code != 200 {
+		t.Fatalf("release: %d %s", res.Code, res.Body)
+	}
+	sql(app, "ALTER TABLE prices ADD COLUMN size TEXT", "")
+
+	r := w.s.ownedRepository(w.ownedID)
+	if got := r.usage.snapshot().DatabaseBytes; got <= 0 {
+		t.Fatalf("database bytes: %d", got)
+	}
+	// Over the owner's limit for the space, adding is refused and
+	// removing is not.
+	r.storageLimit.Store(20 << 20)
+	r.usage.setGit(20<<20, time.Now())
+	sql(app, "INSERT INTO prices VALUES ('cake', 6, 'big')", "space_limit")
+	if out := sql(app, "DELETE FROM prices", ""); out["changed"] != float64(1) {
+		t.Fatalf("delete over the limit: %v", out)
+	}
+	r.storageLimit.Store(0)
+	// The owner adds a database; the app writes to it by name; only the
+	// owner removes it.
+	if res := siteCall(w, "POST", site+"/databases", `{"name": "Sales"}`, session, csrf); res.Code != 400 {
+		t.Fatalf("bad name: %d", res.Code)
+	}
+	res = siteCall(w, "POST", site+"/databases", `{"name": "sales"}`, session, csrf)
+	if res.Code != 200 {
+		t.Fatalf("add database: %d %s", res.Code, res.Body)
+	}
+	wantCode(t, siteCall(w, "POST", site+"/databases", `{"name": "sales"}`, session, csrf), 409, "conflict")
+	sql(app, "SELECT 1", "sql_unavailable")
+	if out := w.tool(app, "execute_sql", map[string]any{"space": w.ownedName, "database": "sales", "sql": "CREATE TABLE orders (id INTEGER)"}, ""); out["database"] != "sales" {
+		t.Fatalf("write to sales: %v", out)
+	}
+	w.tool(app, "execute_sql", map[string]any{"space": w.ownedName, "database": "nope", "sql": "CREATE TABLE x (id INTEGER)"}, "not_found")
+	list := w.tool(app, "list_data_sources", map[string]any{"space": w.ownedName}, "")
+	found := false
+	for _, src := range list["sources"].([]any) {
+		m := src.(map[string]any)
+		found = found || m["name"] == "sales.orders" && m["database"] == "sales" && m["table"] == "orders"
+	}
+	if !found {
+		t.Fatalf("sales.orders not listed: %v", list)
+	}
+	dbs := siteJSON(t, siteCall(w, "GET", site+"/databases", "", session, ""))["databases"].([]any)
+	if len(dbs) != 2 || dbs[0].(map[string]any)["name"] != "main" || dbs[1].(map[string]any)["name"] != "sales" {
+		t.Fatalf("databases: %v", dbs)
+	}
+	stranger := w.session(w.user("db-stranger"))
+	if res := siteCall(w, "POST", site+"/databases", `{"name": "sales", "remove": true}`, stranger, siteToken(t, w, stranger)); res.Code < 400 {
+		t.Fatalf("stranger removed a database: %d", res.Code)
+	}
+	res = siteCall(w, "POST", site+"/databases", `{"name": "sales", "remove": true}`, session, csrf)
+	if res.Code != 200 || len(siteJSON(t, res)["databases"].([]any)) != 1 {
+		t.Fatalf("remove: %d %s", res.Code, res.Body)
+	}
+	wantCode(t, siteCall(w, "POST", site+"/databases", `{"name": "main", "remove": true}`, session, csrf), 400, "invalid_request")
+
+	// A read-only connection (the same app, now granted less) can't write;
+	// a read is still a read (SQL is off here, so DuckDB isn't asked).
+	reader := w.connect(w.owner, map[string]string{w.ownedID: "read_only"}, "")
+	sql(reader, "INSERT INTO prices VALUES ('cake', 6)", "insufficient_scope")
+	sql(reader, "SELECT * FROM prices", "sql_unavailable")
 }

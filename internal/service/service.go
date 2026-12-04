@@ -296,7 +296,7 @@ func (s *Service) dispatchRepository(ctx context.Context, r *repository, space, 
 	case "list_data_sources":
 		return s.listDataSources(ctx, r, space, in.Prefix)
 	case "execute_sql":
-		return s.executeSQL(ctx, r, space, in.Prefix, in.SQL)
+		return s.executeSQL(ctx, r, space, in.Prefix, in.Database, in.SQL)
 	case "get_schema":
 		source := ""
 		if in.Source != nil {

@@ -156,7 +156,7 @@ func sqlUnavailable() *Error {
 // their names from list_data_sources, through DuckDB (SQLResult). A write
 // changes the space's database (SQLWriteResult); the caller has checked
 // write access (sqlNeedsWrite).
-func (s *Service) executeSQL(ctx context.Context, r *repository, space, scope, sql string) (any, error) {
+func (s *Service) executeSQL(ctx context.Context, r *repository, space, scope, database, sql string) (any, error) {
 	scope, err := cleanScope(scope)
 	if err != nil {
 		return nil, err
@@ -182,7 +182,10 @@ func (s *Service) executeSQL(ctx context.Context, r *repository, space, scope, s
 		if err := checkSQLWrite(st); err != nil {
 			return nil, err
 		}
-		return s.writeSQL(ctx, r, space, st)
+		if database != "" && !databaseNamePattern.MatchString(database) {
+			return nil, invalid("database is a database's name from list_data_sources, such as main.")
+		}
+		return s.writeSQL(ctx, r, space, database, st)
 	}
 	return s.readSQL(ctx, r, space, scope, sql)
 }
@@ -211,7 +214,12 @@ func (s *Service) readSQL(ctx context.Context, r *repository, space, scope, sql 
 	}
 	var used []DataSource
 	for _, src := range all {
-		if words[strings.ToLower(src.Name)] && strings.HasPrefix(src.Path, scope) && (src.Kind != dataSourceTable || scope == "") {
+		named := words[strings.ToLower(src.Name)]
+		if src.Kind == dataSourceTable && src.Database != spaceDatabaseName {
+			// <database>.<table>: both words.
+			named = words[src.Database] && words[strings.ToLower(src.Table)]
+		}
+		if named && strings.HasPrefix(src.Path, scope) && (src.Kind != dataSourceTable || scope == "") {
 			used = append(used, src)
 		}
 	}
@@ -277,12 +285,12 @@ func (s *Service) readSQL(ctx context.Context, r *repository, space, scope, sql 
 	result := SQLResult{Space: space, State: state, Sources: []string{}, Columns: []SQLColumn{}, Rows: [][]any{}}
 	for i, src := range used {
 		if src.Kind == dataSourceTable {
-			db, err := s.databases.get(databaseKey(r), false)
+			db, err := s.databases.get(databaseKey(r), src.Database, false)
 			if err != nil || db == nil {
 				return SQLResult{}, problem(500, "internal_error", "The space's database could not be opened.")
 			}
 			file := filepath.Join(sources, fmt.Sprintf("t%d.csv", i))
-			names, types, err := exportTable(ctx, db, src.Name, file)
+			names, types, err := exportTable(ctx, db, src.Table, file)
 			if err != nil {
 				var p *Error
 				if errors.As(err, &p) {
@@ -294,7 +302,12 @@ func (s *Service) readSQL(ctx context.Context, r *repository, space, scope, sql 
 			for j := range names {
 				cols[j] = sqlQuote(names[j]) + ": " + sqlQuote(types[j])
 			}
-			fmt.Fprintf(&script, "CREATE VIEW %s AS SELECT * FROM read_csv(%s, header = true, auto_detect = false, delim = ',', quote = '\"', escape = '\"', new_line = '\\n', nullstr = '\\N', allow_quoted_nulls = false, columns = {%s});\n", sqlIdent(src.Name), sqlQuote(file), strings.Join(cols, ", "))
+			view := sqlIdent(src.Table)
+			if src.Database != spaceDatabaseName {
+				fmt.Fprintf(&script, "CREATE SCHEMA IF NOT EXISTS %s;\n", sqlIdent(src.Database))
+				view = sqlIdent(src.Database) + "." + view
+			}
+			fmt.Fprintf(&script, "CREATE VIEW %s AS SELECT * FROM read_csv(%s, header = true, auto_detect = false, delim = ',', quote = '\"', escape = '\"', new_line = '\\n', nullstr = '\\N', allow_quoted_nulls = false, columns = {%s});\n", view, sqlQuote(file), strings.Join(cols, ", "))
 			result.Sources = append(result.Sources, src.Name)
 			continue
 		}

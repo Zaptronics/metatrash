@@ -86,8 +86,8 @@ func (h *httpAdapter) serveQuery(w http.ResponseWriter, r *http.Request, repo *r
 
 // serveSQL answers POST .../sql {"sql": "..."} (0.112.0); the adapter
 // has read the body to choose read or write access.
-func (h *httpAdapter) serveSQL(w http.ResponseWriter, r *http.Request, repo *repository, space, text string) {
-	value, err := h.service.executeSQL(r.Context(), repo, space, "", text)
+func (h *httpAdapter) serveSQL(w http.ResponseWriter, r *http.Request, repo *repository, space, database, text string) {
+	value, err := h.service.executeSQL(r.Context(), repo, space, "", database, text)
 	if err != nil {
 		sendError(w, err)
 		return
@@ -104,22 +104,59 @@ func (h *httpAdapter) serveTableLock(w http.ResponseWriter, r *http.Request, rep
 		return
 	}
 	var in struct {
-		Table  string `json:"table"`
-		Locked *bool  `json:"locked"`
+		Database string `json:"database"`
+		Table    string `json:"table"`
+		Locked   *bool  `json:"locked"`
 	}
 	if err := readJSONBody(w, r, 4096, &in); err != nil || in.Table == "" || in.Locked == nil {
 		if err == nil || err == errBadBody {
-			err = invalid(`Send {"table": "<name>", "locked": false} to let agents change or drop a table, or true to lock it again.`)
+			err = invalid(`Send {"table": "<name>", "locked": false} to let agents change or drop a table, or true to lock it again; "database" names a database other than main.`)
 		}
 		sendError(w, err)
 		return
 	}
-	t, err := h.service.setTableLock(r.Context(), repo, in.Table, *in.Locked)
+	t, err := h.service.setTableLock(r.Context(), repo, in.Database, in.Table, *in.Locked)
 	if err != nil {
 		sendError(w, err)
 		return
 	}
-	sendJSON(w, 200, map[string]any{"space": space, "database": spaceDatabaseName, "table": t})
+	sendJSON(w, 200, map[string]any{"space": space, "table": t})
+}
+
+// serveDatabases answers GET .../databases (the space's databases and
+// their tables) and POST .../databases {"name": "sales"} or {"name":
+// "sales", "remove": true}, for the owner (0.112.0).
+func (h *httpAdapter) serveDatabases(w http.ResponseWriter, r *http.Request, repo *repository, space string, manage bool) {
+	if r.URL.RawQuery != "" {
+		sendError(w, invalid("Unknown query parameter."))
+		return
+	}
+	if !manage {
+		value, err := h.service.listSpaceDatabases(r.Context(), repo, space)
+		if err != nil {
+			sendError(w, err)
+			return
+		}
+		sendJSON(w, 200, value)
+		return
+	}
+	var in struct {
+		Name   string `json:"name"`
+		Remove bool   `json:"remove"`
+	}
+	if err := readJSONBody(w, r, 4096, &in); err != nil {
+		if err == errBadBody {
+			err = invalid(`Send {"name": "sales"} to add a database, or {"name": "sales", "remove": true} to remove one with its tables.`)
+		}
+		sendError(w, err)
+		return
+	}
+	value, err := h.service.manageDatabase(r.Context(), repo, space, in.Name, in.Remove)
+	if err != nil {
+		sendError(w, err)
+		return
+	}
+	sendJSON(w, 200, value)
 }
 
 // NoticeStatus says whether the caller has done one file a dashboard shows.

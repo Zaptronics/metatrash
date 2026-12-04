@@ -1873,6 +1873,11 @@
             "minLength": 1,
             "maxLength": 8000,
             "description": "One statement: SELECT type, count(*) AS jobs FROM service_jobs GROUP BY type, or INSERT INTO visits (day, people) VALUES ('2026-12-04', 12)."
+          },
+          "database": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,31}$",
+            "description": "For a change: the database it goes to, main unless named (list_data_sources gives each table's database). Reads name other databases' tables as database.table."
           }
         },
         "required": [

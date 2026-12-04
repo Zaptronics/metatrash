@@ -45,6 +45,7 @@ type mcpInput struct {
 	Edits      []Edit  `json:"edits"`
 	Query      string  `json:"query"`
 	SQL        string  `json:"sql"`
+	Database   string  `json:"database"`
 	Regex      bool    `json:"regex"`
 	IgnoreCase bool    `json:"ignoreCase"`
 	Context    int     `json:"context"`
@@ -226,7 +227,7 @@ func (h *httpAdapter) mcpHandler(schema []byte, account bool) (http.Handler, err
 			in := Input{Path: args.Path, Revision: args.Revision, Prefix: args.Prefix, ID: args.ID, Cursor: args.Cursor, Limit: args.Limit,
 				Text: args.Text, IfInState: args.IfInState, CreateOnly: args.CreateOnly, Strict: args.Strict, From: args.From, To: args.To,
 				StartLine: args.StartLine, LineCount: args.LineCount, Edits: args.Edits, Query: args.Query, Regex: args.Regex, IgnoreCase: args.IgnoreCase, Context: args.Context, Rank: args.Rank,
-				IfBlob: args.IfBlob, Line: args.Line, Since: args.Since, Images: true, Source: args.Source, SQL: args.SQL, Refresh: args.Refresh, FromTemplate: args.FromTemplate}
+				IfBlob: args.IfBlob, Line: args.Line, Since: args.Since, Images: true, Source: args.Source, SQL: args.SQL, Database: args.Database, Refresh: args.Refresh, FromTemplate: args.FromTemplate}
 			var value any
 			if op == "query" {
 				q := QueryInput{Base: args.Base, Where: args.Where, Group: args.Group, Measure: args.Measure, Sort: args.Sort, Limit: args.Limit, Columns: args.Columns, Today: args.Today}

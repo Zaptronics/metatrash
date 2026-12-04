@@ -20,7 +20,8 @@ type AdminSpaceUsage struct {
 	Slug    string `json:"slug"`
 	Name    string `json:"name"`
 	State   string `json:"state"`
-	// Bytes is GitBytes + FileBytes. Measured is false until the service
+	// Bytes is GitBytes + FileBytes; GitBytes includes the space's
+	// databases (0.112.0). Measured is false until the service
 	// measured the space; FilesMeasuredAt is nil until the bucket was listed.
 	Bytes           int64      `json:"bytes"`
 	GitBytes        int64      `json:"gitBytes"`

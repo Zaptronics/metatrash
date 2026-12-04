@@ -49,6 +49,8 @@ type spaceUsage struct {
 	fileBytes   int64
 	fileObjects int
 	filesAt     time.Time
+	// dbBytes is the space's databases on disk (0.112.0, data_db.go).
+	dbBytes int64
 	// known holds the hashes of the space's objects in the bucket, from the
 	// last listing plus what was stored since; nil until the first listing,
 	// so an object stored before then is left to that listing.
@@ -66,15 +68,19 @@ type usageSnapshot struct {
 	FileBytes   int64
 	FileObjects int
 	FilesAt     time.Time
+	// DatabaseBytes is the space's databases (0.112.0). The stored row has
+	// no column of its own: git_bytes holds Git and databases together, so
+	// a snapshot read from the table has them in GitBytes.
+	DatabaseBytes int64
 }
 
 // Total is everything the space takes up.
-func (u usageSnapshot) Total() int64 { return u.GitBytes + u.FileBytes }
+func (u usageSnapshot) Total() int64 { return u.GitBytes + u.FileBytes + u.DatabaseBytes }
 
 func (u *spaceUsage) snapshot() usageSnapshot {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	return usageSnapshot{GitBytes: u.gitBytes, GitAt: u.gitAt, FileBytes: u.fileBytes, FileObjects: u.fileObjects, FilesAt: u.filesAt}
+	return usageSnapshot{GitBytes: u.gitBytes, GitAt: u.gitAt, FileBytes: u.fileBytes, FileObjects: u.fileObjects, FilesAt: u.filesAt, DatabaseBytes: u.dbBytes}
 }
 
 // seed fills an unmeasured space from its stored row, so Settings shows the
@@ -88,6 +94,16 @@ func (u *spaceUsage) seed(row usageSnapshot) {
 	if u.filesAt.IsZero() && u.known == nil {
 		u.fileBytes, u.fileObjects, u.filesAt = row.FileBytes, row.FileObjects, row.FilesAt
 	}
+}
+
+// setDatabases sets what the space's databases take up; it reports
+// whether that changed.
+func (u *spaceUsage) setDatabases(bytes int64) bool {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	changed := u.dbBytes != bytes
+	u.dbBytes = bytes
+	return changed
 }
 
 func (u *spaceUsage) setGit(bytes int64, at time.Time) {
@@ -332,6 +348,9 @@ func (s *Service) measureSpace(ctx context.Context, r *repository, sweeper objec
 		r.usage.setGit(size, s.now())
 		return nil, nil
 	})
+	if err == nil {
+		r.usage.setDatabases(s.databases.bytes(databaseKey(r)))
+	}
 	if err != nil {
 		return err
 	}
@@ -376,11 +395,11 @@ func (db *accountDatabase) saveSpaceUsage(ctx context.Context, spaceID string, u
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	if _, err := db.db.ExecContext(ctx, "INSERT IGNORE INTO metatrash_space_usage (space_id, git_bytes, file_bytes, file_objects, git_measured_at, files_measured_at) VALUES (?, ?, ?, ?, ?, ?)",
-		spaceID, u.GitBytes, u.FileBytes, u.FileObjects, u.GitAt.Unix(), filesAt); err != nil {
+		spaceID, u.GitBytes+u.DatabaseBytes, u.FileBytes, u.FileObjects, u.GitAt.Unix(), filesAt); err != nil {
 		return fmt.Errorf("cannot save storage usage")
 	}
 	if _, err := db.db.ExecContext(ctx, "UPDATE metatrash_space_usage SET git_bytes = ?, file_bytes = ?, file_objects = ?, git_measured_at = ?, files_measured_at = ? WHERE space_id = ?",
-		u.GitBytes, u.FileBytes, u.FileObjects, u.GitAt.Unix(), filesAt, spaceID); err != nil {
+		u.GitBytes+u.DatabaseBytes, u.FileBytes, u.FileObjects, u.GitAt.Unix(), filesAt, spaceID); err != nil {
 		return fmt.Errorf("cannot save storage usage")
 	}
 	return nil
@@ -433,7 +452,7 @@ type accountStorage struct {
 	Spaces map[string]usageSnapshot
 	// Total is the spaces' sum; Deleted what deleted spaces still take up
 	// until they are purged (not in Total).
-	Total, Git, Files, Deleted int64
+	Total, Git, Files, Databases, Deleted int64
 	// Oldest is the earliest measurement in the total.
 	Oldest time.Time
 }
@@ -469,6 +488,7 @@ func (s *Service) accountStorage(ctx context.Context, ownerID string) (accountSt
 	for _, u := range out.Spaces {
 		out.Total += u.Total()
 		out.Git += u.GitBytes
+		out.Databases += u.DatabaseBytes
 		out.Files += u.FileBytes
 		if at := u.oldest(); out.Oldest.IsZero() || at.Before(out.Oldest) {
 			out.Oldest = at

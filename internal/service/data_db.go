@@ -10,6 +10,8 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -21,7 +23,9 @@ import (
 
 // Space databases (Core 0.112.0, docs/data-sources.md). Every space has a
 // SQLite database called main, created the first time something writes to
-// it, kept under the data directory outside Git. Its tables are data
+// it, kept under the data directory outside Git. The space's owner may add
+// more (up to maxSpaceDatabases), whose tables are named <database>.<table>
+// in reads. Its tables are data
 // sources by their own names. execute_sql changes it directly (never
 // through DuckDB): rows by anyone who may write to the space; tables too,
 // except that a table a person created is locked against agents changing
@@ -33,6 +37,14 @@ const (
 	maxTableExportRows    = 200000
 	maxDatabaseBytes      = 1 << 30
 	databaseRegistryTable = "_metatrash_tables"
+	maxSpaceDatabases     = 10
+)
+
+// databaseNamePattern is a database's name: lower case, as DuckDB schema
+// names in reads. reservedDatabaseNames are DuckDB's own schemas.
+var (
+	databaseNamePattern   = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
+	reservedDatabaseNames = map[string]bool{"temp": true, "system": true, "information_schema": true, "pg_catalog": true, "memory": true}
 )
 
 // spaceDatabases opens and keeps each space's main database.
@@ -53,22 +65,48 @@ func newSpaceDatabases(root string) *spaceDatabases {
 // one.
 func databaseKey(r *repository) string { return searchIndexName(r) }
 
-func (d *spaceDatabases) file(key string) string {
-	return filepath.Join(d.root, key, spaceDatabaseName+".sqlite")
+func (d *spaceDatabases) file(key, name string) string {
+	return filepath.Join(d.root, key, name+".sqlite")
 }
 
-// get opens key's database; create makes it when it is missing, otherwise
-// a missing database is (nil, nil).
-func (d *spaceDatabases) get(key string, create bool) (*sql.DB, error) {
+// names lists key's databases, main first, then A to Z.
+func (d *spaceDatabases) names(key string) []string {
 	if d == nil || key == "" {
+		return nil
+	}
+	entries, _ := os.ReadDir(filepath.Join(d.root, key))
+	var out []string
+	main := false
+	for _, e := range entries {
+		n, ok := strings.CutSuffix(e.Name(), ".sqlite")
+		if !ok || !e.Type().IsRegular() || !databaseNamePattern.MatchString(n) {
+			continue
+		}
+		if n == spaceDatabaseName {
+			main = true
+			continue
+		}
+		out = append(out, n)
+	}
+	sort.Strings(out)
+	if main {
+		out = append([]string{spaceDatabaseName}, out...)
+	}
+	return out
+}
+
+// get opens key's database name; create makes it when it is missing,
+// otherwise a missing database is (nil, nil).
+func (d *spaceDatabases) get(key, name string, create bool) (*sql.DB, error) {
+	if d == nil || key == "" || !databaseNamePattern.MatchString(name) {
 		return nil, problem(500, "internal_error", "Databases are not available.")
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if db := d.open[key]; db != nil {
+	if db := d.open[key+"/"+name]; db != nil {
 		return db, nil
 	}
-	file := d.file(key)
+	file := d.file(key, name)
 	if _, err := os.Stat(file); err != nil {
 		if !os.IsNotExist(err) || !create {
 			if os.IsNotExist(err) {
@@ -97,11 +135,23 @@ func (d *spaceDatabases) get(key string, create bool) (*sql.DB, error) {
 		db.Close()
 		return nil, err
 	}
-	d.open[key] = db
+	d.open[key+"/"+name] = db
 	return db, nil
 }
 
-// writeLock is key's one-writer lock.
+// bytes is what key's databases take up on disk, with their WAL files.
+func (d *spaceDatabases) bytes(key string) int64 {
+	if d == nil || key == "" {
+		return 0
+	}
+	n, err := dirBytes(filepath.Join(d.root, key))
+	if err != nil {
+		return 0
+	}
+	return n
+}
+
+// writeLock is one database's one-writer lock (key/name).
 func (d *spaceDatabases) writeLock(key string) *sync.Mutex {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -119,12 +169,31 @@ func (d *spaceDatabases) remove(key string) {
 		return
 	}
 	d.mu.Lock()
-	if db := d.open[key]; db != nil {
-		db.Close()
-		delete(d.open, key)
+	for k, db := range d.open {
+		if strings.HasPrefix(k, key+"/") {
+			db.Close()
+			delete(d.open, k)
+		}
 	}
 	d.mu.Unlock()
 	_ = os.RemoveAll(filepath.Join(d.root, key))
+}
+
+// drop closes and deletes one database of key's, with its WAL files.
+func (d *spaceDatabases) drop(key, name string) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if db := d.open[key+"/"+name]; db != nil {
+		db.Close()
+		delete(d.open, key+"/"+name)
+	}
+	file := d.file(key, name)
+	for _, f := range []string{file + "-wal", file + "-shm", file} {
+		if err := os.Remove(f); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+	}
+	return nil
 }
 
 func (d *spaceDatabases) close() {
@@ -143,6 +212,8 @@ func (d *spaceDatabases) close() {
 // write results describe it.
 type DatabaseTable struct {
 	Name string `json:"name"`
+	// Database is the database it is in (main or one the owner added).
+	Database string `json:"database"`
 	// CreatedBy is person or agent.
 	CreatedBy string `json:"createdBy,omitempty"`
 	// Locked: agents may not change the table's columns or drop it.
@@ -160,13 +231,29 @@ func hiddenTable(name string) bool {
 	return strings.HasPrefix(n, "_metatrash") || strings.HasPrefix(n, "sqlite_")
 }
 
-// databaseTables lists the space's tables, A to Z; none when it has no
-// database yet.
+// databaseTables lists the space's tables: main's, then each other
+// database's, A to Z; none before the first write.
 func (s *Service) databaseTables(ctx context.Context, r *repository) ([]DatabaseTable, error) {
-	db, err := s.databases.get(databaseKey(r), false)
-	if err != nil || db == nil {
-		return nil, err
+	var out []DatabaseTable
+	key := databaseKey(r)
+	for _, name := range s.databases.names(key) {
+		db, err := s.databases.get(key, name, false)
+		if err != nil {
+			return nil, err
+		}
+		if db == nil {
+			continue
+		}
+		tables, err := listTables(ctx, db, name)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, tables...)
 	}
+	return out, nil
+}
+
+func listTables(ctx context.Context, db *sql.DB, database string) ([]DatabaseTable, error) {
 	rows, err := db.QueryContext(ctx, `SELECT m.name, COALESCE(t.created_kind, ''), COALESCE(t.locked, 0) FROM sqlite_master m LEFT JOIN `+databaseRegistryTable+` t ON t.name = m.name WHERE m.type = 'table' ORDER BY m.name`)
 	if err != nil {
 		return nil, err
@@ -174,7 +261,7 @@ func (s *Service) databaseTables(ctx context.Context, r *repository) ([]Database
 	defer rows.Close()
 	var out []DatabaseTable
 	for rows.Next() {
-		var t DatabaseTable
+		t := DatabaseTable{Database: database}
 		var locked int
 		if err := rows.Scan(&t.Name, &t.CreatedBy, &locked); err != nil {
 			return nil, err
@@ -223,7 +310,7 @@ func columnAffinity(declared string) string {
 
 // tableSchema describes one table for get_schema.
 func (s *Service) tableSchema(ctx context.Context, r *repository, t DatabaseTable) ([]DataField, int, error) {
-	db, err := s.databases.get(databaseKey(r), false)
+	db, err := s.databases.get(databaseKey(r), t.Database, false)
 	if err != nil || db == nil {
 		return nil, 0, missing()
 	}
@@ -429,15 +516,39 @@ func callerKind(ctx context.Context) (string, string) {
 
 // writeSQL runs one write statement on the space's database, inside a
 // transaction that is rolled back when the change breaks a lock.
-func (s *Service) writeSQL(ctx context.Context, r *repository, space string, stmt sqlStatement) (SQLWriteResult, error) {
+func (s *Service) writeSQL(ctx context.Context, r *repository, space, database string, stmt sqlStatement) (SQLWriteResult, error) {
 	key := databaseKey(r)
-	db, err := s.databases.get(key, true)
+	if database == "" {
+		database = spaceDatabaseName
+	}
+	// main is made on its first write; the others only by the owner.
+	db, err := s.databases.get(key, database, database == spaceDatabaseName)
 	if err != nil {
 		return SQLWriteResult{}, err
 	}
-	m := s.databases.writeLock(key)
+	if db == nil {
+		return SQLWriteResult{}, problem(404, "not_found", "This space has no database named "+database+"; its owner adds databases in the space's settings.")
+	}
+	m := s.databases.writeLock(key + "/" + database)
 	m.Lock()
 	defer m.Unlock()
+	// The database counts toward the space's storage (storage.go), so a
+	// change that may add to it asks the same gates a file change does:
+	// the owner's limit for the space and the owner's allowance.
+	if r.owned {
+		onlyRemoves := stmt.verb == "DELETE" || stmt.verb == "DROP"
+		r.quota.mu.Lock()
+		err := s.checkWrite(ctx, r, int64(len(stmt.text)), onlyRemoves)
+		r.quota.mu.Unlock()
+		if err != nil {
+			return SQLWriteResult{}, err
+		}
+		defer func() {
+			if r.usage.setDatabases(s.databases.bytes(key)) {
+				s.storageChanged(r)
+			}
+		}()
+	}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	kind, by := callerKind(ctx)
@@ -466,7 +577,7 @@ func (s *Service) writeSQL(ctx context.Context, r *repository, space string, stm
 		}
 		return l != 0, err
 	}
-	out := SQLWriteResult{Space: space, Database: spaceDatabaseName}
+	out := SQLWriteResult{Space: space, Database: database}
 	if stmt.verb == "INSERT" || stmt.verb == "UPDATE" || stmt.verb == "DELETE" || stmt.verb == "REPLACE" {
 		out.Changed, _ = res.RowsAffected()
 	}
@@ -533,7 +644,7 @@ func (s *Service) writeSQL(ctx context.Context, r *repository, space string, stm
 		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO `+databaseRegistryTable+` (name, created_kind, created_by, created_at, locked) VALUES (?, ?, ?, ?, ?)`, o.name, kind, by, now, lock); err != nil {
 			return SQLWriteResult{}, err
 		}
-		out.Created = append(out.Created, DatabaseTable{Name: o.name, CreatedBy: kind, Locked: lock == 1})
+		out.Created = append(out.Created, DatabaseTable{Name: o.name, Database: database, CreatedBy: kind, Locked: lock == 1})
 	}
 	if err := tx.Commit(); err != nil {
 		return SQLWriteResult{}, sqliteProblem(err)
@@ -563,7 +674,10 @@ func sqliteProblem(err error) error {
 }
 
 // setTableLock locks or releases a table, for a person.
-func (s *Service) setTableLock(ctx context.Context, r *repository, table string, lock bool) (DatabaseTable, error) {
+func (s *Service) setTableLock(ctx context.Context, r *repository, database, table string, lock bool) (DatabaseTable, error) {
+	if database == "" {
+		database = spaceDatabaseName
+	}
 	if kind, _ := callerKind(ctx); kind != "person" {
 		return DatabaseTable{}, problem(403, "forbidden", "Only a person can lock or release a table.")
 	}
@@ -571,14 +685,17 @@ func (s *Service) setTableLock(ctx context.Context, r *repository, table string,
 		return DatabaseTable{}, missing()
 	}
 	key := databaseKey(r)
-	db, err := s.databases.get(key, false)
+	if !databaseNamePattern.MatchString(database) {
+		return DatabaseTable{}, missing()
+	}
+	db, err := s.databases.get(key, database, false)
 	if err != nil {
 		return DatabaseTable{}, err
 	}
 	if db == nil {
 		return DatabaseTable{}, missing()
 	}
-	m := s.databases.writeLock(key)
+	m := s.databases.writeLock(key + "/" + database)
 	m.Lock()
 	defer m.Unlock()
 	var name string
@@ -596,7 +713,7 @@ func (s *Service) setTableLock(ctx context.Context, r *repository, table string,
 	if _, err := db.ExecContext(ctx, `INSERT INTO `+databaseRegistryTable+` (name, created_kind, created_by, created_at, locked) VALUES (?, 'person', ?, ?, ?) ON CONFLICT(name) DO UPDATE SET locked = excluded.locked`, name, by, time.Now().UTC().Format(time.RFC3339), l); err != nil {
 		return DatabaseTable{}, err
 	}
-	tables, err := s.databaseTables(ctx, r)
+	tables, err := listTables(ctx, db, database)
 	if err != nil {
 		return DatabaseTable{}, err
 	}
@@ -606,4 +723,100 @@ func (s *Service) setTableLock(ctx context.Context, r *repository, table string,
 		}
 	}
 	return DatabaseTable{}, missing()
+}
+
+// SpaceDatabase is one of a space's databases, for its settings.
+type SpaceDatabase struct {
+	Name   string          `json:"name"`
+	Bytes  int64           `json:"bytes"`
+	Tables []DatabaseTable `json:"tables"`
+}
+
+type spaceDatabasesResult struct {
+	Space     string          `json:"space"`
+	Databases []SpaceDatabase `json:"databases"`
+	// Max is how many databases a space may have.
+	Max int `json:"max"`
+}
+
+// listSpaceDatabases lists a space's databases with their tables; main is
+// always listed, even before its first write.
+func (s *Service) listSpaceDatabases(ctx context.Context, r *repository, space string) (spaceDatabasesResult, error) {
+	out := spaceDatabasesResult{Space: space, Databases: []SpaceDatabase{}, Max: maxSpaceDatabases}
+	key := databaseKey(r)
+	names := s.databases.names(key)
+	if len(names) == 0 || names[0] != spaceDatabaseName {
+		names = append([]string{spaceDatabaseName}, names...)
+	}
+	for _, name := range names {
+		d := SpaceDatabase{Name: name, Tables: []DatabaseTable{}}
+		db, err := s.databases.get(key, name, false)
+		if err != nil {
+			return out, err
+		}
+		if db != nil {
+			if d.Tables, err = listTables(ctx, db, name); err != nil {
+				return out, err
+			}
+			if d.Tables == nil {
+				d.Tables = []DatabaseTable{}
+			}
+			file := s.databases.file(key, name)
+			for _, f := range []string{file, file + "-wal"} {
+				if info, err := os.Stat(f); err == nil {
+					d.Bytes += info.Size()
+				}
+			}
+		}
+		out.Databases = append(out.Databases, d)
+	}
+	return out, nil
+}
+
+// manageDatabase adds a database to an owned space, or removes one with
+// all its tables, for the space's owner (or someone who acts for them).
+// main is always there.
+func (s *Service) manageDatabase(ctx context.Context, r *repository, space, name string, remove bool) (spaceDatabasesResult, error) {
+	if kind, _ := callerKind(ctx); kind != "person" {
+		return spaceDatabasesResult{}, problem(403, "forbidden", "Only the space's owner adds or removes databases, in the space's settings.")
+	}
+	actor, owner := actorOf(ctx), s.repositoryOwner(r)
+	if !r.owned || actor == "" || owner == "" || actor != owner && (s.ownedDB == nil || !s.ownedDB.actsFor(ctx, actor, owner)) {
+		return spaceDatabasesResult{}, problem(403, "forbidden", "Only the space's owner adds or removes databases.")
+	}
+	if !databaseNamePattern.MatchString(name) || reservedDatabaseNames[name] {
+		return spaceDatabasesResult{}, invalid("A database's name is 1 to 32 lower-case letters, digits and _, starting with a letter (not temp, system, memory, information_schema or pg_catalog).")
+	}
+	if name == spaceDatabaseName {
+		return spaceDatabasesResult{}, invalid("main is the space's own database: it is always there and can't be added or removed.")
+	}
+	key := databaseKey(r)
+	m := s.databases.writeLock(key + "/" + name)
+	m.Lock()
+	existing := s.databases.names(key)
+	exists := false
+	for _, n := range existing {
+		exists = exists || n == name
+	}
+	var err error
+	switch {
+	case remove && !exists:
+		err = missing()
+	case remove:
+		err = s.databases.drop(key, name)
+	case exists:
+		err = problem(409, "conflict", "This space already has a database named "+name+".")
+	case len(existing) >= maxSpaceDatabases || !slices.Contains(existing, spaceDatabaseName) && len(existing) >= maxSpaceDatabases-1:
+		err = problem(409, "database_limit", fmt.Sprintf("A space has at most %d databases, main included.", maxSpaceDatabases))
+	default:
+		_, err = s.databases.get(key, name, true)
+	}
+	m.Unlock()
+	if err != nil {
+		return spaceDatabasesResult{}, err
+	}
+	if r.usage.setDatabases(s.databases.bytes(key)) {
+		s.storageChanged(r)
+	}
+	return s.listSpaceDatabases(ctx, r, space)
 }

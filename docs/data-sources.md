@@ -68,7 +68,10 @@ REST, on a space's API (key, OAuth or site session):
 - `GET .../schema?source=<name or path>`
 - `POST .../sql` with `{"sql": "SELECT ..."}` (or a change)
 - `POST .../table-lock` with `{"table": "visits", "locked": false}` (people
-  only)
+  only; `"database"` for a database other than main)
+- `GET .../databases`: the space's databases and their tables; `POST
+  .../databases` with `{"name": "sales"}` or `{"name": "sales", "remove":
+  true}` (the space's owner, signed in)
 
 ## The space's database
 
@@ -93,8 +96,24 @@ INSERT INTO visits VALUES ('2026-12-04', 12, 'market day')
 
 It answers with `changed` (rows inserted, updated or deleted) and the
 tables `created`, `altered` or `dropped`. Names starting with `_metatrash` or
-`sqlite_` are reserved. A database holds up to 1 GB (`storage_limit`, 507,
-beyond that). A change runs alone, in a transaction, with a time limit.
+`sqlite_` are reserved. A change runs alone, in a transaction, with a time
+limit.
+
+**Storage.** A space's databases count toward its storage, with its Git
+history and files: the owner's limit for the space and the account's
+allowance apply to them as to files (`space_limit`, or the plan's own
+refusal), and Settings shows them. A change that only removes (`DELETE`,
+`DROP`) is always let through. Each database also stops at 1 GB
+(`storage_limit`, 507).
+
+**More databases.** The space's owner can add up to nine more next to main
+(Settings → Spaces → the space → Data sources, or `POST .../databases`), and
+remove them with all their tables. A name is 1 to 32 lower-case letters,
+digits and `_`, starting with a letter. A change goes to one by naming it in
+execute_sql's `database` (`{"database": "sales", "sql": "INSERT ..."}`;
+`not_found` when there is none); reads name its tables `sales.orders` and may
+join them with main's tables and the space's files. Its tables are listed as
+`sales.orders` with `database` and `table`.
 
 **Who may change tables.** Anyone who may write to the space, person or
 agent, may create tables and change their rows. A table a **person** creates

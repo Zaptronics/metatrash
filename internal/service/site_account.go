@@ -69,10 +69,13 @@ type siteAccountSpace struct {
 // the bucket (every version kept), Bytes both. Measured is when the oldest
 // number in it was measured (RFC 3339).
 type siteUsage struct {
-	Bytes    int64  `json:"bytes"`
-	Git      int64  `json:"git"`
-	Files    int64  `json:"files"`
-	Measured string `json:"measured,omitempty"`
+	Bytes int64 `json:"bytes"`
+	Git   int64 `json:"git"`
+	Files int64 `json:"files"`
+	// Databases is the space's databases (0.112.0); a space not loaded
+	// since the service started has them in Git.
+	Databases int64  `json:"databases,omitempty"`
+	Measured  string `json:"measured,omitempty"`
 }
 
 // siteStorage is the account's storage: the sum over the spaces it owns.
@@ -441,7 +444,7 @@ func (h *httpAdapter) siteAccountOverview(ctx context.Context, user userAccount,
 	if storageErr != nil {
 		out.Unavailable = append(out.Unavailable, "storage")
 	} else {
-		out.Storage = &siteStorage{siteUsage: siteUsage{Bytes: storage.Total, Git: storage.Git, Files: storage.Files, Measured: siteTime(storage.Oldest)}, Deleted: storage.Deleted}
+		out.Storage = &siteStorage{siteUsage: siteUsage{Bytes: storage.Total, Git: storage.Git, Files: storage.Files, Databases: storage.Databases, Measured: siteTime(storage.Oldest)}, Deleted: storage.Deleted}
 	}
 	solo, soloErr := h.service.ownedDB.soloSpaceIDs(ctx, user.ID)
 	if spaces, err := h.accountSpaces(ctx, user); err != nil || soloErr != nil {
@@ -459,7 +462,7 @@ func (h *httpAdapter) siteAccountOverview(ctx context.Context, user userAccount,
 				item.Space = user.Username + "/" + s.Slug
 			}
 			if u, ok := storage.Spaces[s.ID]; ok && storageErr == nil {
-				item.Usage = &siteUsage{Bytes: u.Total(), Git: u.GitBytes, Files: u.FileBytes, Measured: siteTime(u.oldest())}
+				item.Usage = &siteUsage{Bytes: u.Total(), Git: u.GitBytes, Files: u.FileBytes, Databases: u.DatabaseBytes, Measured: siteTime(u.oldest())}
 			}
 			out.Spaces = append(out.Spaces, item)
 		}
@@ -497,7 +500,7 @@ func (h *httpAdapter) siteAccountOverview(ctx context.Context, user userAccount,
 			}
 			item.Timezone = zones[owner][s.ID]
 			if u, ok := usages[owner].Spaces[s.ID]; ok {
-				item.Usage = &siteUsage{Bytes: u.Total(), Git: u.GitBytes, Files: u.FileBytes, Measured: siteTime(u.oldest())}
+				item.Usage = &siteUsage{Bytes: u.Total(), Git: u.GitBytes, Files: u.FileBytes, Databases: u.DatabaseBytes, Measured: siteTime(u.oldest())}
 			}
 			out.Spaces = append(out.Spaces, item)
 		}

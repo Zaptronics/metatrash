@@ -48,7 +48,7 @@ func TestExecuteSQL(t *testing.T) {
 	ctx := context.Background()
 	r := s.repos["public"]
 	sql := func(scope, text string) (SQLResult, error) {
-		v, err := s.executeSQL(ctx, r, "public", scope, text)
+		v, err := s.executeSQL(ctx, r, "public", scope, "", text)
 		res, _ := v.(SQLResult)
 		return res, err
 	}

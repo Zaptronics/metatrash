@@ -16,6 +16,10 @@ people and agents change through execute_sql.
   REST `POST .../sql`.
 - Folder actions can list the three tools in `tools`. They only see their own folder.
 - An action without a `tools` list that tries an opt-in tool is told it doesn't list it.
+- Databases count toward the space's storage and the account's allowance; Settings shows them.
+- The space's owner adds more databases (up to 10 with main) and removes them; agents write to one by
+  naming it in `database`, and read its tables as `<database>.<table>`.
+- Slate Viewer 0.63.0 has the Settings page for it: Settings → Spaces → a space → Data sources.
 - Every space has a database, `main`, made on its first write. `execute_sql` with one INSERT,
   UPDATE, DELETE or REPLACE, or CREATE/ALTER/DROP of a TABLE or INDEX, changes it (needs write
   access; works with SQL off). Its tables are data sources of kind `table`, readable with SELECT
@@ -31,6 +35,8 @@ people and agents change through execute_sql.
   `dashboard_http.go` (`serveSQL`), `types.go`.
 - `internal/service/service.go` (dispatch, caches), `mcp.go`, `http.go`, `site_api.go`.
 - `internal/service/runner_tools.go`, `agent_runner.go`, `actions.go`: runner tools, pinning, opt-in.
+- `internal/service/storage.go`, `site_account.go`, `admin_storage.go`: databases in storage.
+- `.github/workflows/ci.yml`: DuckDB for the SQL tests (see CI below).
 - `internal/service/data_db.go`, `data_sql_parse.go` (new): the space databases, statement
   sorting, writes and locks; `space_delete.go` removes a purged space's database.
 - `go.mod`, `go.sum`: modernc.org/sqlite v1.59.0 (pure Go; the binary grows about 6 MB).
@@ -92,3 +98,20 @@ or queries fail with "permission denied", check `sudo ausearch -m avc -ts recent
   locked, and can still add rows. `POST .../table-lock` `{"table": "prices", "locked": false}`,
   then the agent can add the column.
 - With a read-only connection, an INSERT is refused for access; a SELECT still works.
+- Settings → Spaces → a space → Data sources: the tables are listed with their locks; Release and
+  Lock work; add a database `sales`, ask the agent to create a table in it (`database: sales`) and
+  to join it with a main table; remove `sales`.
+- Settings → Spaces: Storage names the databases once a space has one.
+
+## CI
+
+`.github/workflows/ci.yml` gains a DuckDB step so the SQL tests run in CI. The device tools can't
+write under `.github/`, so the new file is at `C:\Claude\zt\wt\metatrash-data-sources-ci.yml`.
+Before committing, in PowerShell:
+
+```powershell
+Copy-Item 'C:\Claude\zt\wt\metatrash-data-sources-ci.yml' 'C:\Claude\zt\wt\metatrash-data-sources\.github\workflows\ci.yml'
+git -C 'C:\Claude\zt\wt\metatrash-data-sources' add .github/workflows/ci.yml
+git -C 'C:\Claude\zt\wt\metatrash-data-sources' commit -m 'CI: DuckDB for the SQL tests'
+
+```
