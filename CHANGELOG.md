@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.113.0 - A converter extension, figures beside paired pages, photos read for text, and the Elastic License 2.0 (2026-12-05)
+
+Collumii moves all document conversion to its GPU compactor on Runpod (Dave, 2026-12-04). Tier: Core for the hook (any module can plug a converter in; one person's own instance keeps using `agents.docling`), Company for the Runpod client.
+
+- **Converter extension** (`extension/converter.go`, `internal/service/docling_converter.go`, new): a module's `Hooks.Converter` (at most one) converts documents in place of the `agents.docling` HTTP service, through the same queue, Markdown store and pairing. It names its version (the converted-text ident follows it, so a new version converts files again when they're next read), its formats, a size cap, workers and a timeout. A timeout or `extension.ErrConvertLater` retries after 15 minutes; other failures keep the daily retry and give up after 3. The admin page shows "converter extension <version>".
+- **Figures kept**: a converter may return PNG figures (up to 200, 20 MB each, 100 MB together). They're stored beside the converted text, and pairing writes them as virtual files in `assets/<stem>/figure-0001.png`, with the page's figure links pointing there. Pairing stops if that folder is already taken.
+- **Photos read for text**: JPEG, PNG and TIFF pictures are converted when the converter lists them, so `read` and search see the text in a photo. A picture is never paired: it stays a picture.
+- **Licence**: Metatrash is under the Elastic License 2.0 (`LICENSE`, new). Anyone can run, change and fork it, including businesses on their own servers, but not offer it to others as a hosted or managed service without written permission from Zaptronics Limited. The README says so instead of "open-source".
+- Tests: `TestConverterExtension`, `TestConverterFigureRules`. Release notes: docs/release-0.113.0.md.
+
 ## 0.112.1 - Go formatting fix for 0.112.0 (2026-12-05)
 
 - `internal/service/types.go`: two struct fields lined up the way `gofmt` wants. Core 0.112.0's CI stopped on its `gofmt` check (the tag was already pushed, so this is a new version). No behaviour change; everything in 0.112.0 below ships as 0.112.1.
