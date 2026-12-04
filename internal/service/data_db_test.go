@@ -244,6 +244,8 @@ func TestSpaceDatabaseAgainstDatabase(t *testing.T) {
 		t.Fatalf("app insert: %v", out)
 	}
 	sql(app, "ALTER TABLE prices ADD COLUMN size TEXT", "table_locked")
+	// A card's SQL only reads.
+	wantCode(t, siteCall(w, "POST", site+"/sql", `{"sql": "DELETE FROM prices", "read": true}`, session, csrf), 400, "sql_error")
 
 	wantCode(t, siteCall(w, "POST", site+"/table-lock", `{"table": "prices"}`, session, csrf), 400, "invalid_request")
 	res = siteCall(w, "POST", site+"/table-lock", `{"table": "prices", "locked": false}`, session, csrf)

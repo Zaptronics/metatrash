@@ -66,7 +66,8 @@ REST, on a space's API (key, OAuth or site session):
 
 - `GET .../data-sources?prefix=<folder/>`
 - `GET .../schema?source=<name or path>`
-- `POST .../sql` with `{"sql": "SELECT ..."}` (or a change)
+- `POST .../sql` with `{"sql": "SELECT ..."}` (or a change; `"read": true`
+  refuses a change, as dashboard cards send)
 - `POST .../table-lock` with `{"table": "visits", "locked": false}` (people
   only; `"database"` for a database other than main)
 - `GET .../databases`: the space's databases and their tables; `POST
@@ -162,6 +163,21 @@ empty environment and a time limit, its output is capped, and the folder is
 removed afterwards. Nothing a SELECT does changes the space. DuckDB never
 opens the space's database: Go copies the tables a query names into the
 folder.
+
+## Dashboard cards
+
+A card can read with SQL (Slate 0.29.0, Slate Viewer 0.63.0): `sql:` in place of `source:`, one
+SELECT on one line. A chart takes the first column as its label and the second as its number; a count
+shows the first value of a one-row answer; a table or list shows the rows. The website sends it with
+`"read": true`, so a card can never change anything. The desktop app doesn't run SQL cards yet.
+
+````markdown
+```card
+title: Hours by type
+show: bar
+sql: SELECT type, sum(hours) AS hours FROM service_jobs GROUP BY type ORDER BY hours DESC
+```
+````
 
 ## Folder actions
 

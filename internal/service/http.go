@@ -501,6 +501,8 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 		var in struct {
 			SQL      string `json:"sql"`
 			Database string `json:"database"`
+			// Read refuses a change: a dashboard card's SQL only reads.
+			Read bool `json:"read"`
 		}
 		if err := readJSONBody(w, r, maxSQLText+1024, &in); err != nil {
 			if err == errBadBody {
@@ -510,6 +512,10 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 			return
 		}
 		sqlText, sqlDatabase = in.SQL, in.Database
+		if in.Read && sqlNeedsWrite(sqlText) {
+			sendError(w, problem(400, "sql_error", "SQL: a dashboard card only reads; send one SELECT."))
+			return
+		}
 	}
 	write := op == "write" || op == "edit" || op == "append" || op == "move" || op == "delete" || op == "deleteFolder" || op == "pull" || op == "push" || op == "reviews" || op == "upload" || op == "configure" || op == "rerun" || op == "fromTemplate" || op == "convert" || op == "table_lock" || op == "manage_database" || op == "execute_sql" && sqlNeedsWrite(sqlText)
 	repo, space, err := access(write)
