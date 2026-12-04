@@ -105,13 +105,5 @@ or queries fail with "permission denied", check `sudo ausearch -m avc -ts recent
 
 ## CI
 
-`.github/workflows/ci.yml` gains a DuckDB step so the SQL tests run in CI. The device tools can't
-write under `.github/`, so the new file is at `C:\Claude\zt\wt\metatrash-data-sources-ci.yml`.
-Before committing, in PowerShell:
-
-```powershell
-Copy-Item 'C:\Claude\zt\wt\metatrash-data-sources-ci.yml' 'C:\Claude\zt\wt\metatrash-data-sources\.github\workflows\ci.yml'
-git -C 'C:\Claude\zt\wt\metatrash-data-sources' add .github/workflows/ci.yml
-git -C 'C:\Claude\zt\wt\metatrash-data-sources' commit -m 'CI: DuckDB for the SQL tests'
-
-```
+`.github/workflows/ci.yml` installs DuckDB 1.4.4 (pip `duckdb-cli`) and sets `METATRASH_TEST_DUCKDB`,
+so the SQL tests run in CI. Already committed; nothing to do.
