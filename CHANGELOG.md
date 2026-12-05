@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.115.0 - Pictures converted when asked (2026-12-05)
+
+Dave, 2026-12-05: a photo should convert like any other document, but only when someone asks. Tier: Core (with Slate Viewer 0.65.0).
+
+- **Pictures on request** (`internal/service/docling.go`, `docling_fresh.go`, `docling_pair.go`): JPEG, PNG and TIFF uploads are no longer converted by themselves, nor when read or indexed. Convert again (Convert to Markdown in the Viewer) converts one with the converter extension when it lists the format; the Viewer then writes `<name>.md` with the text and moves the picture into `assets/`, as for a PDF. Text from an earlier conversion is still read. `doclingQueue.handles` (what the converter can do when asked) is split from `wants` (what it converts by itself).
+- **Convert again respects `Converter.Spaces`**: a space the converter extension doesn't take answers `not_convertible` ("Documents in this space aren't converted yet.") instead of converting there.
+- Tests: `TestConverterExtension` (a picture isn't sent unasked; asked, it converts and isn't paired by the server). Release notes: docs/release-0.115.0.md.
+
 ## 0.114.0 - Grid cards, SQL cards for visitors, clearer table locks, and database rules (2026-12-05)
 
 Tier: Core, all of it (one person's own instance browses its tables the same way; the database rules hook is neutral, and Company organisations use it for Enterprise rules). With Slate 0.30.0 and Slate Viewer 0.64.0.
