@@ -137,8 +137,10 @@ it replaces `agents.docling` (which is then ignored, with a log line):
   serves it to reads and search, shows conversions in the space's activity
   and pairs uploads exactly as above.
 - The converter names the formats it reads. It may also read pictures (JPG,
-  PNG, TIFF): their text is kept for reads and search, but a picture is never
-  paired; it stays a picture.
+  PNG, TIFF), but only when someone asks (Convert again, which is Convert to
+  Markdown in the Viewer, 0.115.0): an uploaded picture isn't converted by
+  itself. Asked, its text is kept for reads and search, and the Viewer writes
+  `<name>.md` and moves the picture into `assets/`, like a PDF.
 - It may return figures (PNG). They are kept beside the Markdown in the
   bucket, `files/<space ID>/<sha256>.docling-<converter>/figure-0001.png`,
   swept with the content, and when an upload is paired they become virtual
