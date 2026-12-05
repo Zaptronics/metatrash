@@ -42,6 +42,9 @@ func (d *AdminDB) RenameSpace(ctx context.Context, space AdminSpace, name, slug 
 	if err != nil {
 		return RenamedSpace{}, err
 	}
+	if slug != space.Slug && soloAddress(slug) {
+		return RenamedSpace{}, fmt.Errorf("%w: %s is kept for each person's own Private space", ErrSpaceAddressTaken, slug)
+	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	result := RenamedSpace{Owner: space.Owner, OldName: space.Name, Name: name, OldSlug: space.Slug, Slug: slug, AddressChanged: slug != space.Slug}

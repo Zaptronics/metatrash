@@ -181,6 +181,19 @@ func (s *Service) moveFolder(ctx context.Context, r *repository, space string, i
 		return nil, err
 	}
 	added = append(added, followed...)
+	var linkChange *LinkChange
+	if in.UpdateLinks {
+		// Markdown links it would break follow it too (0.116.0, links.go).
+		was := make(map[string]string, len(paths))
+		for _, p := range paths {
+			was[to+p[len(from):]] = p
+		}
+		written, links, err := r.moveLinks(ctx, moved, pathMoves{from: from, to: to, folder: true}, was, texts, github)
+		if err != nil {
+			return nil, err
+		}
+		added, linkChange = append(added, written...), links
+	}
 	state, err := r.commitFiles(ctx, head, moved, texts, nil, append(changes, added...), "")
 	if err != nil {
 		return nil, err
@@ -189,7 +202,7 @@ func (s *Service) moveFolder(ctx context.Context, r *repository, space string, i
 	if !ok {
 		file = moved[dests[0]]
 	}
-	return Mutation{Space: space, OldState: head, NewState: state, File: withBlob(file), Rebased: rebased,
+	return Mutation{Space: space, OldState: head, NewState: state, File: withBlob(file), Rebased: rebased, Links: linkChange,
 		Folder: &FolderChange{Path: to, From: from, Files: len(paths)}}, nil
 }
 

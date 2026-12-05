@@ -371,6 +371,8 @@ func (s *Service) dispatchRepository(ctx context.Context, r *repository, space, 
 		return result, nil
 	case "list", "history":
 		return s.page(ctx, r, space, op, in)
+	case "links":
+		return s.linksTo(ctx, r, space, in)
 	case "search":
 		if in.Rank {
 			return s.rankedSearch(ctx, r, space, in)
@@ -545,6 +547,7 @@ func (s *Service) mutate(ctx context.Context, r *repository, space, op string, i
 		}
 	}
 	dest := in.Path
+	var linkChange *LinkChange
 	var f record
 	created := false
 	if op == "move" {
@@ -638,6 +641,14 @@ func (s *Service) mutate(ctx context.Context, r *repository, space, op string, i
 			return nil, err
 		}
 		added = append(added, followed...)
+		if in.UpdateLinks {
+			// Markdown links it would break follow it too (0.116.0, links.go).
+			written, links, err := r.moveLinks(ctx, files, pathMoves{from: in.From, to: dest}, map[string]string{dest: in.From}, texts, github)
+			if err != nil {
+				return nil, err
+			}
+			added, linkChange = append(added, written...), links
+		}
 	}
 	state, err := r.commitFiles(ctx, head, files, texts, nil, append(changes, added...), "")
 	if err != nil {
@@ -646,7 +657,7 @@ func (s *Service) mutate(ctx context.Context, r *repository, space, op string, i
 	if op == "write" {
 		f.Blob = blobHash([]byte(*in.Text))
 	}
-	m := Mutation{Space: space, OldState: head, NewState: state, File: withBlob(f), Rebased: rebased}
+	m := Mutation{Space: space, OldState: head, NewState: state, File: withBlob(f), Rebased: rebased, Links: linkChange}
 	if op == "move" {
 		return m, nil
 	}

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"strconv"
+	"strings"
 	"time"
 
 	"metatrash.com/metatrash/extension"
@@ -31,6 +32,35 @@ const (
 	soloSlug     = "private"
 	maxSoloSlugs = 20
 )
+
+// soloAddress reports whether slug is one of the addresses solo spaces use:
+// private, or private-N. Only reserveSoloSpace gives them out (0.116.0), so
+// an ordinary space can never take the address someone's Private space
+// would need; spaces made there before keep it.
+func soloAddress(slug string) bool {
+	if slug == soloSlug {
+		return true
+	}
+	n, ok := strings.CutPrefix(slug, soloSlug+"-")
+	if !ok || n == "" {
+		return false
+	}
+	for _, c := range n {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// refuseSoloAddress is the answer when an ordinary create, rename or move
+// would put a space at a solo address.
+func refuseSoloAddress(slug string) error {
+	if !soloAddress(slug) {
+		return nil
+	}
+	return problem(409, "reserved", "The address “"+slug+"” is kept for each person's own Private space. Choose a different name.")
+}
 
 // soloSpacesReady reports whether the account database has the solo column.
 // Asked once; a failed look counts as no.

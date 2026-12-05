@@ -57,6 +57,11 @@ func (db *accountDatabase) moveSpace(ctx context.Context, actorID, spaceID, toUs
 		if to.ID == space.OwnerID {
 			return invalid("The space is already there.")
 		}
+		// Its address would take the one the new owner's Private space
+		// needs (0.116.0).
+		if soloAddress(space.Slug) {
+			return problem(409, "reserved", "This space is at "+space.Slug+", an address kept for each person's own Private space, so it can't move to "+to.Username+". Ask an administrator to give it a different address first.")
+		}
 		from, err := scanAccount(tx.QueryRowContext(ctx, "SELECT user_id, email, created_at, max_private_spaces, username FROM metatrash_users WHERE user_id = ?", space.OwnerID), true)
 		if err != nil {
 			return fmt.Errorf("cannot read the space owner")

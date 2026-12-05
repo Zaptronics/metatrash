@@ -310,6 +310,11 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 		if r.Method == "GET" {
 			op = "search"
 		}
+	case "links":
+		// The files linking to a file or folder (0.116.0, links.go).
+		if r.Method == "GET" {
+			op = "links"
+		}
 	case "data-sources":
 		// Data sources (0.112.0, data_sources.go).
 		if r.Method == "GET" {
@@ -820,6 +825,8 @@ func parseQuery(raw, op string) (Input, error) {
 		}
 	case "write", "delete", "deleteFolder":
 		allowed["path"] = true
+	case "links":
+		allowed["path"], allowed["revision"] = true, true
 	case "list_data_sources":
 		allowed["prefix"] = true
 	case "get_schema":
@@ -920,7 +927,7 @@ func parseBody(b []byte, op string, in *Input) error {
 	} else if op == "write" {
 		allowed["text"], allowed["createOnly"] = true, true
 	} else if op == "move" {
-		allowed["from"], allowed["to"] = true, true
+		allowed["from"], allowed["to"], allowed["updateLinks"] = true, true, true
 	}
 	d := json.NewDecoder(bytes.NewReader(b))
 	token, err := d.Token()

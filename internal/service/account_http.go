@@ -654,6 +654,9 @@ func (h *httpAdapter) deriveNewSpaceSlug(ctx context.Context, user userAccount, 
 	if err != nil {
 		return "", err
 	}
+	if err := refuseSoloAddress(slug); err != nil {
+		return slug, err
+	}
 	spaces, err := h.accountSpaces(ctx, user)
 	if err != nil {
 		return "", err

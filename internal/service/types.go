@@ -119,6 +119,8 @@ type Mutation struct {
 	// Folder is set when the move or delete was of a whole folder (0.108.0,
 	// folder_move.go); File is then the folder's .metatrash.json.
 	Folder *FolderChange `json:"folder,omitempty"`
+	// Links is set by a move with updateLinks (0.116.0, links.go).
+	Links *LinkChange `json:"links,omitempty"`
 }
 
 type WriteResult struct {
@@ -167,11 +169,14 @@ type Input struct {
 	CreateOnly bool    `json:"createOnly,omitempty"`
 	// Strict refuses a stale ifInState even when the touched files are
 	// unchanged. REST write, move and delete default to it (see parseBody).
-	Strict    bool   `json:"strict,omitempty"`
-	From      string `json:"from,omitempty"`
-	To        string `json:"to,omitempty"`
-	StartLine int    `json:"-"`
-	LineCount int    `json:"-"`
+	Strict bool   `json:"strict,omitempty"`
+	From   string `json:"from,omitempty"`
+	To     string `json:"to,omitempty"`
+	// UpdateLinks makes a move rewrite the Markdown links it would break
+	// (0.116.0, links.go).
+	UpdateLinks bool `json:"updateLinks,omitempty"`
+	StartLine   int  `json:"-"`
+	LineCount   int  `json:"-"`
 	// IfBlob makes a read answer unchanged without the text when the file
 	// still has this blob.
 	IfBlob string `json:"-"`
