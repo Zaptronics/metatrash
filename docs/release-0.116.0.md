@@ -8,6 +8,7 @@ Tier: Core. Built on Core 0.115.0 (the compactor release); with Slate Viewer 0.6
 - `GET .../links?path=` (REST and site API): the files whose Markdown links reach a file or folder.
 - `POST .../move` takes `"updateLinks": true`: links the move would break are rewritten in the same commit;
   the answer's `links` names the files updated and any skipped (read-only for the writer, GitHub folders).
+  The MCP `move` tool takes `updateLinks` too (`api/tool-schema.json`).
 
 **Database**: no change. **Config**: no change. **Grants**: no change.
 

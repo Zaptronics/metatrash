@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -120,6 +121,17 @@ func TestMCPSmoke(t *testing.T) {
 		t.Fatal(read)
 	}
 	call("history", "", map[string]any{"space": "public", "id": id}, "")
+	// updateLinks (0.116.0): a page linking to the moved file follows it.
+	page := call("write", "", map[string]any{"space": "public", "path": "links.md", "text": "[m](moved.txt)\n", "ifInState": moved["newState"], "createOnly": true}, "")
+	relinked := call("move", "", map[string]any{"space": "public", "from": "moved.txt", "to": "notes/moved.txt", "ifInState": page["newState"], "updateLinks": true}, "")
+	if l, _ := relinked["links"].(map[string]any); l == nil || fmt.Sprint(l["updated"]) != "[links.md]" {
+		t.Fatal(relinked)
+	}
+	if text := call("read", "", map[string]any{"space": "public", "path": "links.md"}, "")["file"].(map[string]any)["text"]; text != "[m](notes/moved.txt)\n" {
+		t.Fatal(text)
+	}
+	back := call("move", "", map[string]any{"space": "public", "from": "notes/moved.txt", "to": "moved.txt", "ifInState": relinked["newState"]}, "")
+	call("delete", "", map[string]any{"space": "public", "path": "links.md", "ifInState": back["newState"]}, "")
 	found := call("search", "", map[string]any{"space": "public", "query": "hello", "context": 1}, "")
 	if m := found["matches"].([]any); len(m) != 1 || m[0].(map[string]any)["path"] != "moved.txt" {
 		t.Fatal(found)

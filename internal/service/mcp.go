@@ -40,21 +40,23 @@ type mcpInput struct {
 	Strict     bool    `json:"strict"`
 	From       string  `json:"from"`
 	To         string  `json:"to"`
-	StartLine  int     `json:"startLine"`
-	LineCount  int     `json:"lineCount"`
-	Edits      []Edit  `json:"edits"`
-	Query      string  `json:"query"`
-	SQL        string  `json:"sql"`
-	Database   string  `json:"database"`
-	Regex      bool    `json:"regex"`
-	IgnoreCase bool    `json:"ignoreCase"`
-	Context    int     `json:"context"`
-	Rank       bool    `json:"rank"`
-	IfBlob     string  `json:"ifBlob"`
-	Line       int     `json:"line"`
-	Since      string  `json:"since"`
-	Source     *string `json:"source"`
-	Refresh    *string `json:"refresh"`
+	// move's (0.116.0, links.go).
+	UpdateLinks bool    `json:"updateLinks"`
+	StartLine   int     `json:"startLine"`
+	LineCount   int     `json:"lineCount"`
+	Edits       []Edit  `json:"edits"`
+	Query       string  `json:"query"`
+	SQL         string  `json:"sql"`
+	Database    string  `json:"database"`
+	Regex       bool    `json:"regex"`
+	IgnoreCase  bool    `json:"ignoreCase"`
+	Context     int     `json:"context"`
+	Rank        bool    `json:"rank"`
+	IfBlob      string  `json:"ifBlob"`
+	Line        int     `json:"line"`
+	Since       string  `json:"since"`
+	Source      *string `json:"source"`
+	Refresh     *string `json:"refresh"`
 	// write's (0.103.0): a template to start the new file from.
 	FromTemplate string `json:"fromTemplate"`
 	// The query tool's (0.99.0); source is shared with configure.
@@ -225,7 +227,7 @@ func (h *httpAdapter) mcpHandler(schema []byte, account bool) (http.Handler, err
 				return mcpFailure(invalid("Arguments do not match the tool input schema.")), nil
 			}
 			in := Input{Path: args.Path, Revision: args.Revision, Prefix: args.Prefix, ID: args.ID, Cursor: args.Cursor, Limit: args.Limit,
-				Text: args.Text, IfInState: args.IfInState, CreateOnly: args.CreateOnly, Strict: args.Strict, From: args.From, To: args.To,
+				Text: args.Text, IfInState: args.IfInState, CreateOnly: args.CreateOnly, Strict: args.Strict, From: args.From, To: args.To, UpdateLinks: args.UpdateLinks,
 				StartLine: args.StartLine, LineCount: args.LineCount, Edits: args.Edits, Query: args.Query, Regex: args.Regex, IgnoreCase: args.IgnoreCase, Context: args.Context, Rank: args.Rank,
 				IfBlob: args.IfBlob, Line: args.Line, Since: args.Since, Images: true, Source: args.Source, SQL: args.SQL, Database: args.Database, Refresh: args.Refresh, FromTemplate: args.FromTemplate}
 			var value any

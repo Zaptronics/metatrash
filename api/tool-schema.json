@@ -1069,6 +1069,11 @@
             "type": "boolean",
             "default": false,
             "description": "Refuse if anything in the space changed since ifInState, not only this change's files."
+          },
+          "updateLinks": {
+            "type": "boolean",
+            "default": false,
+            "description": "Also rewrite, in the same change, the Markdown links this move would break: links in other files to what moved, and the moved files' own relative links. The result's links lists the files updated and any skipped (readOnly for you, GitHub folders)."
           }
         },
         "required": [
