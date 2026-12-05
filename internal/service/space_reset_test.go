@@ -1,8 +1,10 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -120,6 +122,37 @@ func TestSpaceReset(t *testing.T) {
 	if got := pubDo("read", Input{Path: "Marketing/logo.png", Images: true}, "").(ReadResult); got.image == nil {
 		t.Errorf("picture read %+v", got)
 	}
+	// The public space's web addresses send the copies (0.118.1): ?raw for
+	// a page's pictures, ?download, and the Word file's text as Markdown.
+	h := &httpAdapter{service: s}
+	web := func(target string) *httptest.ResponseRecorder {
+		t.Helper()
+		r := httptest.NewRequest("GET", "https://metatrash.com"+target, nil)
+		res := httptest.NewRecorder()
+		if !h.serveBrowser(res, r, "192.0.2.13") {
+			t.Fatalf("%s not served", target)
+		}
+		return res
+	}
+	if res := web("/spaces/public/Marketing/logo.png?raw"); res.Code != 200 || res.Header().Get("Content-Type") != "image/png" || !bytes.Equal(res.Body.Bytes(), testPNG) || !strings.HasPrefix(res.Header().Get("Content-Disposition"), "inline") {
+		t.Errorf("raw picture %d %v", res.Code, res.Header())
+	}
+	if res := web("/spaces/public/Company/policy.docx?download"); res.Code != 200 || !strings.HasPrefix(res.Header().Get("Content-Disposition"), "attachment") || res.Body.Len() == 0 {
+		t.Errorf("download %d %v", res.Code, res.Header())
+	}
+	if res := web("/spaces/public/Company/policy.docx?format=md"); res.Code != 200 || !strings.Contains(res.Body.String(), "| Kind | Days |") {
+		t.Errorf("docx markdown %d %q", res.Code, res.Body.String())
+	}
+	if res := web("/spaces/public/about.md?raw"); res.Code != 404 {
+		t.Errorf("raw page %d", res.Code)
+	}
+	if res := web("/spaces/public/Marketing/?raw"); res.Code != 400 {
+		t.Errorf("raw folder %d", res.Code)
+	}
+	if res := web("/spaces/public/about.md?raw&x=1"); res.Code != 400 {
+		t.Errorf("unknown query %d", res.Code)
+	}
+
 	// One commit; the reset record says where from.
 	out, err := git(ctx, pub.path, "", nil, "rev-list", "--count", "--all")
 	if err != nil || strings.TrimSpace(string(out)) != "1" {

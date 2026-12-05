@@ -319,8 +319,13 @@ func (h *httpAdapter) serveBrowser(w http.ResponseWriter, r *http.Request, clien
 		return true
 	}
 	asked := r.URL.RawQuery == markdownQuery
+	// ?raw sends a file as itself (a document's pictures) and ?download as
+	// an attachment, as in an owned space (0.118.1: the reset copies virtual
+	// pictures here).
+	raw := r.URL.RawQuery == "raw"
+	download := r.URL.RawQuery == "download"
 	for key, values := range q {
-		if !asked && (path != "/spaces/public/" || key != "path" || len(values) != 1) {
+		if !asked && !raw && !download && (path != "/spaces/public/" || key != "path" || len(values) != 1) {
 			sendError(w, invalid("Unknown or duplicate query parameter."))
 			return true
 		}
@@ -357,6 +362,10 @@ func (h *httpAdapter) serveBrowser(w http.ResponseWriter, r *http.Request, clien
 		filePath = repo.homePage(ctx, files)
 	}
 	markdown := asked || r.URL.RawQuery == "" && prefersMarkdown(r.Header.Get("Accept"))
+	if (raw || download) && strings.HasSuffix(filePath, "/") {
+		sendError(w, invalid("?raw and ?download name a file, not a folder."))
+		return true
+	}
 	if folder, ok := strings.CutSuffix(filePath, "/"); ok {
 		serveFolder(w, r, repo, files, folder, brandText(h.service.brandName(), "Metatrash public space"), h.publicOrigin, h.basePath+"/spaces/public/", markdown)
 		return true
@@ -371,6 +380,23 @@ func (h *httpAdapter) serveBrowser(w http.ResponseWriter, r *http.Request, clien
 			return true
 		}
 		sendError(w, missing())
+		return true
+	}
+	if download {
+		if file.Virtual != nil {
+			h.streamVirtual(w, r, repo, filePath, *file.Virtual, file.Virtual.Type, false)
+			return true
+		}
+		h.serveDownload(w, r, repo, filePath, file.Blob)
+		return true
+	}
+	if file.Virtual != nil {
+		if raw || markdown {
+			h.serveVirtual(w, r, repo, filePath, *file.Virtual, raw)
+			return true
+		}
+	} else if raw {
+		h.serveRawImage(w, r, repo, filePath, file.Blob)
 		return true
 	}
 	content, err := repo.blob(ctx, file.Blob)
