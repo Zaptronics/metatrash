@@ -62,7 +62,7 @@ func TestMCPUpload(t *testing.T) {
 	target, _ := answer["uploadUrl"].(string)
 	headers, _ := answer["headers"].(map[string]any)
 	ticket := strings.TrimPrefix(headers["Authorization"].(string), "Bearer ")
-	if !strings.HasSuffix(target, "/api/v1/uploads") || answer["method"] != "PUT" || !strings.HasPrefix(ticket, uploadTicketPrefix) || !strings.Contains(answer["example"].(string), ticket) || strings.Contains(target, ticket) {
+	if !strings.HasSuffix(target, "/api/v1/uploads") || answer["method"] != "PUT" || !strings.HasPrefix(ticket, uploadTicketPrefix) || !strings.Contains(answer["example"].(string), ticket) || !strings.Contains(answer["examplePowerShell"].(string), ticket) || !strings.Contains(answer["note"].(string), "content as base64") || strings.Contains(target, ticket) {
 		t.Fatalf("ticket answer: %v", answer)
 	}
 	// Only the ticket's digest is kept.

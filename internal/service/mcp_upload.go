@@ -122,7 +122,11 @@ type uploadAnswer struct {
 	Headers   map[string]string `json:"headers"`
 	ExpiresAt string            `json:"expiresAt"`
 	MaxBytes  int64             `json:"maxBytes"`
-	Example   string            `json:"example"`
+	// Example is for curl (Linux, macOS, Git Bash; curl.exe on Windows);
+	// ExamplePowerShell for Windows PowerShell, where curl means something else.
+	Example           string `json:"example"`
+	ExamplePowerShell string `json:"examplePowerShell"`
+	Note              string `json:"note"`
 }
 
 // mcpUpload is the upload tool on /mcp/account:
@@ -180,12 +184,17 @@ func (h *httpAdapter) mcpUpload(ctx context.Context, req *mcp.CallToolRequest) (
 	}
 	target := h.publicOrigin + h.basePath + uploadPath
 	answer := uploadAnswer{
-		UploadURL: target,
-		Method:    http.MethodPut,
-		Headers:   map[string]string{"Authorization": "Bearer " + secret},
-		ExpiresAt: now.Add(uploadTicketLife).UTC().Format(time.RFC3339),
-		MaxBytes:  maxVirtualBytes,
-		Example:   fmt.Sprintf("curl -sS -X PUT -H 'Authorization: Bearer %s' --data-binary @FILE '%s'", secret, target),
+		UploadURL:         target,
+		Method:            http.MethodPut,
+		Headers:           map[string]string{"Authorization": "Bearer " + secret},
+		ExpiresAt:         now.Add(uploadTicketLife).UTC().Format(time.RFC3339),
+		MaxBytes:          maxVirtualBytes,
+		Example:           fmt.Sprintf("curl -sS -X PUT -H 'Authorization: Bearer %s' --data-binary @FILE '%s'", secret, target),
+		ExamplePowerShell: fmt.Sprintf("Invoke-RestMethod -Method Put -Uri '%s' -Headers @{Authorization = 'Bearer %s'} -InFile 'FILE'", target, secret),
+		Note: fmt.Sprintf("Run one example from a shell or code tool on the computer that has the file, with FILE replaced by its path; "+
+			"the answer is the same as write's. The ticket works once, for %s in %s, until %s. "+
+			"If your tools can't reach %s, call upload again with the file in content as base64 instead (up to about %d KB).",
+			args.Path, space, now.Add(uploadTicketLife).UTC().Format(time.RFC3339), h.publicOrigin, repo.limits.MaxRequestBytes*3/4>>10),
 	}
 	return mcpValue(answer, nil)
 }
