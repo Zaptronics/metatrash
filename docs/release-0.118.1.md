@@ -1,4 +1,4 @@
-# Core 0.118.1: `spaces reset` takes -accounts-config; pictures show in the public space
+# Core 0.118.1: `spaces reset` takes -accounts-config; pictures, forms and notices show in the public space
 
 Prepared 2026-12-06 by Claude (thread "Reset the public demo space nightly"). Tier: Core. Built on Core 0.118.0;
 the next Company release carries it.
@@ -11,6 +11,8 @@ the next Company release carries it.
   pages show; a virtual file's `?format=md` is its text. Check after install:
   `curl -sI 'https://collumii.com/spaces/public/Marketing/material/images/branding/grandiose-bridges-logo.png?raw'`
   answers 200 with `Content-Type: image/png`.
+- The public space's notices and forms show as not done yet (Viewer 0.67.1 asks for them there); acknowledging or
+  sending one there answers 403 "This is a demo space, ...". Nothing is recorded.
 
 **Database**, **grants**, **config**: no change.
 

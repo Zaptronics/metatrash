@@ -1,9 +1,10 @@
 # Changelog
 
-## 0.118.1 - `spaces reset` takes -accounts-config; pictures show in the public space (2026-12-06)
+## 0.118.1 - `spaces reset` takes -accounts-config; pictures, forms and notices show in the public space (2026-12-06)
 
 - **`metatrash spaces reset`** (`console/console.go`): it refused `-accounts-config`, which the server's `mt` passes to every `spaces` command, so on ip-172-31-16-53 it stopped with "flag provided but not defined: -accounts-config" (found turning on the reset after Company 0.96.107). It now takes the flag and ignores it. Until this is installed, `sudo -u metatrash touch /var/lib/metatrash/resets/public.now` asks for a reset the same way. Test: `TestSpacesResetTakesAccountsConfig`. See docs/release-0.118.1.md.
 - **Pictures and downloads in the public space** (`browser.go` `serveBrowser`): its addresses refused every query but `?format=md`, so after the first reset every picture on its pages failed with 400 "Unknown or duplicate query parameter." (Dave, 2026-12-06). They now take `?raw` (a picture as itself; a virtual file's content, inline for pictures) and `?download` (an attachment), as an owned space's do, and a virtual file's `?format=md` is its text instead of its pointer. Test: `TestSpaceReset` reads the copied picture, Word file and its text over the web.
+- **Forms and notices in the public space** (`dashboard_http.go` `serveNotices`, `submissions.go` `serveSubmissions`): a dashboard's `show: form` card there asked a signed-in person to sign in (Dave, 2026-12-06). A spaces.json space now answers its notices and forms as not done yet, for everyone, and records nothing; acknowledging a notice or sending a form there gets 403 `forbidden` saying it is a demo space. Dave chose this over keeping records for the public space; public forms for a business's own contact page are a separate, later feature. Needs Viewer 0.67.1. Test: `TestSpaceReset`.
 
 ## 0.118.0 - Reset the public space every night from one of your spaces (2026-12-05)
 

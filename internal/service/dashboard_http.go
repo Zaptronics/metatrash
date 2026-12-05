@@ -187,14 +187,21 @@ type noticesResult struct {
 
 func (h *httpAdapter) serveNotices(w http.ResponseWriter, r *http.Request, repo *repository, space string) {
 	identity, _ := r.Context().Value(mcpIdentityKey{}).(mcpIdentity)
-	if repo.id == "" || h.service.ownedDB == nil {
+	// A spaces.json space such as the public one (0.118.1) shows its notices
+	// and forms as not done yet, for everyone, and records nothing.
+	configured := repo.id == ""
+	if configured && r.Method != http.MethodGet {
+		sendError(w, problem(403, "forbidden", publicFormsRefusal))
+		return
+	}
+	if !configured && h.service.ownedDB == nil {
 		sendError(w, problem(404, "not_found", "Notices are kept only for your own and shared spaces."))
 		return
 	}
 	// A visitor to a space shared on the web (signed out) sees every notice
 	// and form as not done yet (0.99.2); acknowledging needs signing in.
 	userID := ""
-	if identity.oauth != nil {
+	if identity.oauth != nil && !configured {
 		userID = identity.oauth.UserID
 	} else if r.Method != http.MethodGet {
 		sendError(w, problem(401, "unauthorized", "Sign in to acknowledge this notice."))

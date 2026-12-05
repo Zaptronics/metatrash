@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -151,6 +152,27 @@ func TestSpaceReset(t *testing.T) {
 	}
 	if res := web("/spaces/public/about.md?raw&x=1"); res.Code != 400 {
 		t.Errorf("unknown query %d", res.Code)
+	}
+
+	// Notices and forms show there as not done yet; acknowledging and
+	// sending are refused with a reason (0.118.1).
+	call := func(method, target, body string, serve func(http.ResponseWriter, *http.Request)) *httptest.ResponseRecorder {
+		t.Helper()
+		r := httptest.NewRequest(method, target, strings.NewReader(body))
+		res := httptest.NewRecorder()
+		serve(res, r)
+		return res
+	}
+	notices := func(w http.ResponseWriter, r *http.Request) { h.serveNotices(w, r, pub, "public") }
+	if res := call("GET", "/api/v1/site/spaces/public/notices?paths=about.md", "", notices); res.Code != 200 || !strings.Contains(res.Body.String(), `"kind":"notice"`) || strings.Contains(res.Body.String(), `"done":true`) {
+		t.Errorf("public notices %d %s", res.Code, res.Body.String())
+	}
+	if res := call("POST", "/api/v1/site/spaces/public/notices", `{"path":"about.md","blob":"x"}`, notices); res.Code != 403 || !strings.Contains(res.Body.String(), "demo space") {
+		t.Errorf("public acknowledge %d %s", res.Code, res.Body.String())
+	}
+	submissions := func(w http.ResponseWriter, r *http.Request) { h.serveSubmissions(w, r, pub, "public") }
+	if res := call("POST", "/api/v1/site/spaces/public/submissions", `{"path":"about.md","answers":{}}`, submissions); res.Code != 403 || !strings.Contains(res.Body.String(), "demo space") {
+		t.Errorf("public form send %d %s", res.Code, res.Body.String())
 	}
 
 	// One commit; the reset record says where from.

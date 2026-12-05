@@ -911,10 +911,20 @@ func fileSubmission(ctx context.Context, r *repository, base, form, text string,
 	return filedFile{path, id}, nil
 }
 
+// publicFormsRefusal answers sending a form or acknowledging a notice in a
+// spaces.json space such as the public one, which keeps no records.
+const publicFormsRefusal = "This is a demo space, so forms are not sent and notices are not recorded here. In your own and shared spaces, Send files your answers and I Have Read This is recorded."
+
 // serveSubmissions handles the submissions resource after access was checked
 // for reading.
 func (h *httpAdapter) serveSubmissions(w http.ResponseWriter, r *http.Request, repo *repository, space string) {
 	identity, _ := r.Context().Value(mcpIdentityKey{}).(mcpIdentity)
+	if repo.id == "" && r.Method == http.MethodPost {
+		// The public space shows forms (0.118.1) but files nothing: it has
+		// no owner to send them to.
+		sendError(w, problem(403, "forbidden", publicFormsRefusal))
+		return
+	}
 	if identity.oauth == nil || repo.id == "" || h.service.ownedDB == nil {
 		sendError(w, problem(404, "not_found", "Forms work only in your own and shared spaces."))
 		return
