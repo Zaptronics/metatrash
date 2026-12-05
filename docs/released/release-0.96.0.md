@@ -9,7 +9,7 @@ An optional per-space Bleve index that makes `search` read only the files
 that can hold the query. Results are unchanged. Off by default: with no
 `global.searchIndex` in the spaces configuration nothing changes, so this
 release is safe to deploy everywhere without setting it up. Setup:
-[search-index.md](search-index.md).
+[search-index.md](../search-index.md).
 
 Files: `internal/service/search_index.go` (new), `search_index_test.go`
 (new), `edit.go` (search asks the index), `config.go` (`global.searchIndex`),
