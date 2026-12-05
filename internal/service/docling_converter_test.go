@@ -14,7 +14,7 @@ import (
 
 // A converter extension converts uploads in place of agents.docling: its
 // Markdown is read and paired as Docling's, its figures are kept beside the
-// page, and pictures are converted only when someone asks (0.114.0).
+// page, and pictures are converted only when someone asks (0.115.0).
 func TestConverterExtension(t *testing.T) {
 	w, _, objects, _ := webWorld(t)
 	ctx := context.Background()

@@ -475,7 +475,7 @@ func (q *doclingQueue) remoteVersion(ctx context.Context) (string, error) {
 // doclingFormat is a file type Docling converts: its extension, as the
 // converter's version line names it (formats …), and what a page calls it.
 // A picture is converted only when someone asks (Convert to Markdown), and
-// the page is then made by the app (0.114.0); uploads don't pair it.
+// the page is then made by the app (0.115.0); uploads don't pair it.
 type doclingFormat struct {
 	ext, label string
 	picture    bool
@@ -518,7 +518,7 @@ func (q *doclingQueue) key(r *repository, v VirtualInfo) string {
 
 // wants reports a virtual file Docling converts by itself (none until the
 // converter is known): on upload, when read and for search. A picture is
-// converted only when someone asks (Convert to Markdown, 0.114.0), so it
+// converted only when someone asks (Convert to Markdown, 0.115.0), so it
 // isn't here.
 func (q *doclingQueue) wants(r *repository, v VirtualInfo) bool {
 	return q.handles(r, v) && !doclingFormats[v.Type].picture
