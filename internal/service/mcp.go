@@ -102,6 +102,9 @@ func (h *httpAdapter) mcpHandler(schema []byte, account bool) (http.Handler, err
 			case "submit":
 				server.AddTool(tool, h.mcpSubmit)
 				continue
+			case "upload":
+				server.AddTool(tool, h.mcpUpload)
+				continue
 			}
 			if tool.Name != "spaces" {
 				return nil, fmt.Errorf("unknown MCP account tool %q", tool.Name)

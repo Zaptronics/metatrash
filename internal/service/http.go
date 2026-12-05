@@ -34,6 +34,8 @@ type httpAdapter struct {
 	oauth *oauthServer
 	// github is nil unless accounts are enabled with github.enabled.
 	github *githubServer
+	// uploads are the open upload tickets (0.117.0, mcp_upload.go).
+	uploads uploadTickets
 }
 
 func (s *Service) Handler(schema []byte, trustedProxies []string, publicURLs ...string) (http.Handler, error) {
@@ -252,6 +254,10 @@ func (h *httpAdapter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if strings.HasPrefix(r.URL.Path, "/api/v1/site/") {
 		h.serveSiteAPI(w, r, client)
+		return
+	}
+	if r.URL.Path == uploadPath {
+		h.serveUpload(w, r, client)
 		return
 	}
 	if strings.HasPrefix(r.URL.Path, "/api/v1/records/") {

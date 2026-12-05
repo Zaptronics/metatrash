@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.117.0 - Agents upload pictures, PDFs and other files (2026-12-05)
+
+Dave's small bugs list, item 26: the MCP had no way to put a file that isn't text into a space. Tier: Core (an agent on one person's own instance needs it the same way).
+
+- **`upload` tool** on `/mcp/account` (`mcp_upload.go`, new; `mcp.go`; `api/tool-schema.json`): `{space, path, ifInState, content?, type?}` stores a virtual file, as an upload on the website does (reads, search and conversion follow). With `content` (standard base64) the file comes in the call, up to the space's request limit, and the answer is write's. Without it the answer is a one-time upload ticket: `uploadUrl` (`/api/v1/uploads`), `method` PUT, `headers` (`Authorization: Bearer mtu_...`), `expiresAt`, `maxBytes` (100 MB) and a curl `example`.
+- **`PUT /api/v1/uploads`** (`http.go`): the file's bytes, with the ticket as the bearer credential, never in the URL. A ticket works once, for 15 minutes, for the connection, space, path and ifInState it was asked for; only its SHA-256 is kept, in memory (a restart forgets open tickets). The PUT checks again that the connection exists (`grantLive`) and may still write the space (`agentSpaceAccess`), so a revoked or narrowed connection can't use it; a request with an Origin header (a web page) is refused. The change is the agent's, as for its other writes.
+- **Limits**: 20 open tickets per connection, 60 tickets per 10 minutes per connection, 10,000 open on the server; uploads also count against the space's write rates and storage like any write. The public space keeps no virtual files, so it refuses uploads (`forbidden`).
+- Tests: `TestMCPUpload` (inline, ticket, refusals before the ticket is spent, reuse, stale ifInState, expiry, revoked connection, read-only connection, the per-connection cap); `TestOAuthProtectedMCPAgainstDatabase` counts 20 tools. No database, grant or configuration change. See docs/release-0.117.0.md.
+
 ## 0.116.0 - The "private" address kept for Private spaces, a links index, and moves that keep links working (2026-12-05)
 
 Dave's small bugs list, items 24 and 17 b and c. Tier: Core, all of it (one person's own instance has the same addresses and the same links). With Slate Viewer 0.66.0. Built on 0.115.0 (the compactor release).
