@@ -192,6 +192,10 @@ func (db *accountDatabase) purgeAccount(ctx context.Context, userID string, befo
 		"DELETE FROM metatrash_sessions WHERE user_id = ?",
 		"DELETE FROM metatrash_web_refs WHERE user_id = ?",
 	}
+	if db.workingReady(ctx) {
+		// Unsaved changes (0.119.0), once the table exists.
+		steps = append(steps, "DELETE FROM metatrash_working_files WHERE user_id = ?")
+	}
 	for _, step := range steps {
 		args := []any{userID}
 		if n := countPlaceholders(step); n == 2 {

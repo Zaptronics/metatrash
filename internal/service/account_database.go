@@ -58,6 +58,10 @@ type accountDatabase struct {
 	// solo: the database keeps solo spaces (solo_spaces.go), looked up once.
 	soloOnce sync.Once
 	solo     bool
+	// working: the database keeps working files (working_files.go, 0.119.0),
+	// looked up once.
+	workingOnce sync.Once
+	working     bool
 }
 
 func readLimitedFile(path string, limit int64) ([]byte, error) {

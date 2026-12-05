@@ -207,6 +207,11 @@ func (h *httpAdapter) serveSiteAPI(w http.ResponseWriter, r *http.Request, clien
 		h.serveSiteAccount(w, r, user, signedIn, token, client, strings.TrimPrefix(rest, "account"))
 		return
 	}
+	if rest == "working" {
+		// The person's unsaved files (0.119.0, working_files.go).
+		h.serveWorkingList(w, r, user, signedIn)
+		return
+	}
 	if rest == "submissions" || rest == "todo" {
 		h.serveSiteForms(w, r, user, signedIn, client, rest)
 		return
@@ -219,6 +224,11 @@ func (h *httpAdapter) serveSiteAPI(w http.ResponseWriter, r *http.Request, clien
 	space, resource := parts[1], parts[2]
 	if len(parts) == 4 {
 		space, resource = parts[1]+"/"+parts[2], parts[3]
+	}
+	if resource == "working" && spaceRefPattern.MatchString(space) {
+		// Unsaved changes (0.119.0, working_files.go): checks its own access.
+		h.serveSpaceWorking(w, r, user, signedIn, space)
+		return
 	}
 	allow, ok := siteResources[resource]
 	if !ok || !spaceRefPattern.MatchString(space) {
@@ -233,18 +243,7 @@ func (h *httpAdapter) serveSiteAPI(w http.ResponseWriter, r *http.Request, clien
 
 	ctx := context.WithValue(r.Context(), siteRequestKey{}, true)
 	if signedIn {
-		// The handlers that keep records per person (acknowledgements,
-		// submissions, reviews) read the user from the identity. There is
-		// no grant: nothing on these routes looks one up.
-		id := oauthIdentity{UserID: user.ID, ClientID: siteAppName, Scope: scopeReadWrite}
-		ctx = context.WithValue(ctx, mcpIdentityKey{}, mcpIdentity{client: client, oauth: &id})
-		// In a spaces.json space (the public space) anyone may sign in, so
-		// only the usernames its people lists count as a person for locks.
-		if sc, configured := h.service.config.Spaces[space]; !configured || sc.listsPerson(user.Username) {
-			ctx = context.WithValue(ctx, personWriteKey{}, true)
-		}
-		author := changeAuthor{Name: accountName(user), App: siteAppName, Kind: "person"}
-		ctx = withAuthor(ctx, func() changeAuthor { return author })
+		ctx = h.service.siteUserContext(ctx, user, space, client)
 	}
 	r = r.WithContext(ctx)
 	h.serveRESTOperation(w, r, resource, "", func(write bool) (*repository, string, error) {

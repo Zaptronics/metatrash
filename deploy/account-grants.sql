@@ -65,4 +65,8 @@ GRANT UPDATE (deletion_requested_at, deleted_at) ON metatrash.metatrash_users TO
 GRANT SELECT, INSERT, DELETE ON metatrash.metatrash_space_usage TO 'metatrash_accounts'@'localhost';
 GRANT UPDATE (git_bytes, file_bytes, file_objects, git_measured_at, files_measured_at)
     ON metatrash.metatrash_space_usage TO 'metatrash_accounts'@'localhost';
+-- 0.119.0: working files (after deploy/account-working-files.sql adds the table).
+GRANT SELECT, INSERT, DELETE ON metatrash.metatrash_working_files TO 'metatrash_accounts'@'localhost';
+GRANT UPDATE (mode, base_state, base_text, text, pending, conflict, note, dirty_since, updated_at)
+    ON metatrash.metatrash_working_files TO 'metatrash_accounts'@'localhost';
 GRANT SELECT ON metatrash.metatrash_schema_components TO 'metatrash_accounts'@'localhost';

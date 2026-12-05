@@ -109,6 +109,8 @@ type Service struct {
 	storage storageMeter
 	// resets runs spaces.json spaces' scheduled resets (space_reset.go).
 	resets spaceResets
+	// working commits people's autosaved files (working_files.go).
+	working workingTimers
 }
 
 // Open provisions missing configured spaces and locks the data directory to one process.
@@ -209,6 +211,9 @@ func (s *Service) Close() {
 	// Reject pending work and join every executing write before closing the
 	// database or releasing the data-directory lock.
 	s.writes.Close()
+	// Autosave commits under way finish (or fail); waiting rows stay in the
+	// database for the next start.
+	s.stopWorking()
 	// The search index worker stops between batches.
 	s.searchIdx.close()
 	// Automatic pulls see the stop and give up.
