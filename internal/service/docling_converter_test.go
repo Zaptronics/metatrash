@@ -14,7 +14,7 @@ import (
 
 // A converter extension converts uploads in place of agents.docling: its
 // Markdown is read and paired as Docling's, its figures are kept beside the
-// page, and pictures get text but stay pictures.
+// page, and pictures are converted only when someone asks (0.114.0).
 func TestConverterExtension(t *testing.T) {
 	w, _, objects, _ := webWorld(t)
 	ctx := context.Background()
@@ -114,14 +114,30 @@ func TestConverterExtension(t *testing.T) {
 		t.Fatalf("figure objects: %d", figureObjects)
 	}
 
-	// A picture gets text for reads and search but stays where it is.
+	// A picture isn't converted by itself; asked (Convert to Markdown), it is,
+	// and the Viewer pairs it: the server doesn't.
+	before := len(seen)
 	put("photos/greek.png", testPNG, "image/png")
+	select {
+	case err := <-converted:
+		t.Fatalf("a picture was converted unasked: %v", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+	if len(seen) != before {
+		t.Fatal("a picture went to the converter unasked")
+	}
+	if pic := w.do(ctx, "read", Input{Path: "photos/greek.png"}, "").(ReadResult); strings.Contains(pic.File.Text, "Καλημέρα") {
+		t.Fatalf("picture read before asking: %q", pic.File.Text)
+	}
+	if _, err := w.s.convertAgain(ctx, w.repo, "photos/greek.png", "u1", true); err != nil {
+		t.Fatal(err)
+	}
 	if err := wait("png"); err != nil {
 		t.Fatal(err)
 	}
 	select {
 	case n := <-paired:
-		t.Fatalf("a picture was paired (%d)", n)
+		t.Fatalf("the server paired a picture (%d)", n)
 	case <-time.After(300 * time.Millisecond):
 	}
 	pic := w.do(ctx, "read", Input{Path: "photos/greek.png"}, "").(ReadResult)
@@ -137,7 +153,7 @@ func TestConverterExtension(t *testing.T) {
 	}
 
 	// A format the converter doesn't list is left alone.
-	before := len(seen)
+	before = len(seen)
 	put("sheets/a.xlsx", []byte("PK\x03\x04 sheet"), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 	select {
 	case err := <-converted:

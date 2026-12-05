@@ -140,6 +140,10 @@ func (q *doclingQueue) convertible(r *repository, path string, v VirtualInfo) *E
 	if !r.owned || !idPattern.MatchString(r.id) || !objectHashPattern.MatchString(v.SHA256) {
 		return problem(415, "not_convertible", "This file can't be converted here.")
 	}
+	if !q.handles(r, v) {
+		// A converter extension taking only some spaces (Converter.Spaces).
+		return problem(415, "not_convertible", "Documents in this space aren't converted yet.")
+	}
 	return nil
 }
 

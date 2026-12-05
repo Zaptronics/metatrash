@@ -474,15 +474,16 @@ func (q *doclingQueue) remoteVersion(ctx context.Context) (string, error) {
 
 // doclingFormat is a file type Docling converts: its extension, as the
 // converter's version line names it (formats …), and what a page calls it.
-// A picture is converted for reads and search only, never paired.
+// A picture is converted only when someone asks (Convert to Markdown), and
+// the page is then made by the app (0.114.0); uploads don't pair it.
 type doclingFormat struct {
 	ext, label string
 	picture    bool
 }
 
 // doclingFormats are the types Metatrash sends to Docling (0.95.8). Pictures
-// go only to a converter that lists them (a converter extension): a photo
-// stays a picture, and its text is for reads and search.
+// go only to a converter that lists them (a converter extension), and only
+// when someone asks (doclingQueue.wants).
 var doclingFormats = map[string]doclingFormat{
 	"application/pdf": {"pdf", "PDF", false},
 	"application/vnd.openxmlformats-officedocument.wordprocessingml.document":   {"docx", "Word file", false},
@@ -515,9 +516,17 @@ func (q *doclingQueue) key(r *repository, v VirtualInfo) string {
 	return "files/" + r.id + "/" + v.SHA256 + ".docling-" + ident + ".md"
 }
 
-// wants reports a virtual file Docling converts (none until the converter
-// is known).
+// wants reports a virtual file Docling converts by itself (none until the
+// converter is known): on upload, when read and for search. A picture is
+// converted only when someone asks (Convert to Markdown, 0.114.0), so it
+// isn't here.
 func (q *doclingQueue) wants(r *repository, v VirtualInfo) bool {
+	return q.handles(r, v) && !doclingFormats[v.Type].picture
+}
+
+// handles reports a virtual file the converter can convert when asked,
+// pictures included.
+func (q *doclingQueue) handles(r *repository, v VirtualInfo) bool {
 	if q == nil {
 		return false
 	}
@@ -581,7 +590,7 @@ func (q *doclingQueue) enqueueIn(r *repository, v VirtualInfo, urgent bool) {
 // text is v's Docling Markdown, if it has been made; otherwise it asks for
 // it and reports converting: whether a conversion is under way or due.
 func (q *doclingQueue) text(ctx context.Context, r *repository, v VirtualInfo) (text string, ok, converting bool) {
-	if !q.wants(r, v) {
+	if !q.handles(r, v) {
 		return "", false, false
 	}
 	key := q.key(r, v)
@@ -608,6 +617,13 @@ func (q *doclingQueue) text(ctx context.Context, r *repository, v VirtualInfo) (
 		q.mu.Lock()
 		q.missing[key] = time.Now()
 		q.mu.Unlock()
+	}
+	if !q.wants(r, v) {
+		// A picture nobody asked to convert: none is made by reading it.
+		q.mu.Lock()
+		converting = q.pending[key]
+		q.mu.Unlock()
+		return "", false, converting
 	}
 	q.enqueue(r, v)
 	q.mu.Lock()

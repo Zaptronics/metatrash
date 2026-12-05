@@ -204,7 +204,7 @@ func pairWhy(p string, v VirtualInfo, github map[string]bool) string {
 	case !ok:
 		return "Metatrash doesn't pair this type"
 	case format.picture:
-		return "a picture stays a picture; its text is kept for reads and search"
+		return "a picture is converted only when you ask: use Convert to Markdown"
 	case v.Refresh != "":
 		return "it is fetched from the web again on a schedule"
 	case !strings.EqualFold(path.Ext(p), "."+format.ext):
