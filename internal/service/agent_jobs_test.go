@@ -124,7 +124,10 @@ func TestDatabaseAgentJobs(t *testing.T) {
 	if by := v.(HistoryResult).Entries[0].By; by == nil || by.Name != w.owner.Username || by.App != "MiniMax" {
 		t.Errorf("by %+v", by)
 	}
-	// A job left running by a restart fails and says so.
+	// A job left running by a restart fails and says so. Stop the runner
+	// first, as a restart would: a running one can claim the stale job
+	// before the test does.
+	runner.stop()
 	id, _ := randomHex(16)
 	stale := agentJob{ID: id, SpaceID: w.ownedID, Folder: "inbox/", Action: "note", File: "inbox/a.txt", Commit: strings.Repeat("0", 40), Status: jobQueued, QueuedAt: time.Now()}
 	if err := store.add(ctx, stale); err != nil {
