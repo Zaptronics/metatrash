@@ -95,12 +95,21 @@ func (q *doclingQueue) enqueueFresh(r *repository, v VirtualInfo) bool {
 	defer q.mu.Unlock()
 	delete(q.freshDone, key)
 	if q.pending[key] {
-		// Queued or converting already: it runs fresh (or once more).
+		// Queued or converting already: it runs fresh (or once more). Queued
+		// in the background lane, a copy goes in the urgent one too.
 		q.freshWant[key] = true
+		if q.running[key].IsZero() && !q.urgentQueued[key] {
+			select {
+			case q.urgent <- doclingJob{r: r, info: v, key: key, urgent: true}:
+				q.urgentQueued[key] = true
+			default:
+			}
+		}
 		return true
 	}
 	select {
-	case q.jobs <- doclingJob{r: r, info: v, key: key, fresh: true}:
+	case q.urgent <- doclingJob{r: r, info: v, key: key, fresh: true, urgent: true}:
+		q.urgentQueued[key] = true
 		q.pending[key] = true
 		q.queuedAt[key] = time.Now()
 		return true

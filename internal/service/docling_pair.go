@@ -57,7 +57,9 @@ func (q *doclingQueue) enqueueUpload(r *repository, path string, v VirtualInfo) 
 		}
 		q.mu.Unlock()
 	}
-	q.enqueue(r, v)
+	// A person is waiting for an upload: it goes ahead of conversions reads
+	// and the search index asked for.
+	q.enqueueIn(r, v, true)
 }
 
 // pairOutcome is what pairing did with one uploaded path: page and

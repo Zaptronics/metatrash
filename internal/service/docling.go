@@ -221,6 +221,8 @@ type doclingJob struct {
 	// fresh converts again although Markdown is stored (0.109.0,
 	// docling_fresh.go).
 	fresh bool
+	// urgent: taken from the urgent lane (doclingQueue.urgent).
+	urgent bool
 }
 
 // doclingQueue converts PDFs in the background.
@@ -230,12 +232,20 @@ type doclingQueue struct {
 	run      doclingRun
 	jobs     chan doclingJob
 	wg       sync.WaitGroup
-	mu       sync.Mutex
-	pending  map[string]bool      // queued or converting, by key
-	missing  map[string]time.Time // no Markdown in the bucket when checked
-	failed   map[string]time.Time // conversion failed (or the PDF is too big)
-	tries    map[string]int       // failed tries in a row, by key
-	gaveUp   map[string]bool      // failed doclingGiveUpAfter times: not tried again
+	// urgent holds conversions a person is waiting for (uploads, Convert
+	// again); workers take them before jobs, so a backlog of conversions
+	// asked for by reads and the search index (a new converter converts
+	// every document again) never holds an upload back (0.114.0).
+	// urgentQueued marks keys with a copy in urgent.
+	urgent       chan doclingJob
+	urgentQueued map[string]bool
+
+	mu      sync.Mutex
+	pending map[string]bool      // queued or converting, by key
+	missing map[string]time.Time // no Markdown in the bucket when checked
+	failed  map[string]time.Time // conversion failed (or the PDF is too big)
+	tries   map[string]int       // failed tries in a row, by key
+	gaveUp  map[string]bool      // failed doclingGiveUpAfter times: not tried again
 	// done counts finished conversions, for tests.
 	done func(key string, err error)
 	// version and ident name the converter (doclingSettings); a service's
@@ -274,7 +284,7 @@ func (e doclingRetrySoon) Error() string { return e.err.Error() }
 const doclingRetrySoonAfter = 15 * time.Minute
 
 func newDoclingQueue(s *Service, d *doclingSettings) *doclingQueue {
-	q := &doclingQueue{s: s, settings: d, jobs: make(chan doclingJob, doclingQueueSize), pending: map[string]bool{}, missing: map[string]time.Time{}, failed: map[string]time.Time{}, tries: map[string]int{}, gaveUp: map[string]bool{}, pairWant: map[string][]string{},
+	q := &doclingQueue{s: s, settings: d, jobs: make(chan doclingJob, doclingQueueSize), urgent: make(chan doclingJob, doclingQueueSize), urgentQueued: map[string]bool{}, pending: map[string]bool{}, missing: map[string]time.Time{}, failed: map[string]time.Time{}, tries: map[string]int{}, gaveUp: map[string]bool{}, pairWant: map[string][]string{},
 		queuedAt: map[string]time.Time{}, running: map[string]time.Time{}, failures: map[string]doclingFailure{}, notes: map[string]map[string]pathNote{},
 		freshWant: map[string]bool{}, freshDone: map[string]freshResult{}, freshUse: map[string][]time.Time{}}
 	q.version, q.ident = d.version, d.ident
@@ -304,11 +314,33 @@ func (q *doclingQueue) start(ctx context.Context) {
 		go func() {
 			defer q.wg.Done()
 			for {
+				var j doclingJob
 				select {
-				case <-ctx.Done():
-					return
-				case j := <-q.jobs:
+				case j = <-q.urgent:
+				default:
+					select {
+					case <-ctx.Done():
+						return
+					case j = <-q.urgent:
+					case j = <-q.jobs:
+					}
+				}
+				{
 					q.mu.Lock()
+					if j.urgent {
+						delete(q.urgentQueued, j.key)
+					}
+					// A key can be queued in both lanes (an upload of a
+					// file a read had queued): the first copy converts it,
+					// and a copy taken after that, or while it runs, has
+					// nothing left to do.
+					if !q.pending[j.key] || !q.running[j.key].IsZero() || ctx.Err() != nil {
+						q.mu.Unlock()
+						if ctx.Err() != nil {
+							return
+						}
+						continue
+					}
 					q.running[j.key] = time.Now()
 					if q.freshWant[j.key] {
 						j.fresh = true
@@ -510,19 +542,38 @@ func (q *doclingQueue) resting(key string) bool {
 // enqueue asks for v's conversion, unless it is queued, failed recently or
 // the queue is full (a later read asks again).
 func (q *doclingQueue) enqueue(r *repository, v VirtualInfo) {
+	q.enqueueIn(r, v, false)
+}
+
+// enqueueIn is enqueue in the urgent lane or the background one. An urgent
+// request for a key queued in the background adds a copy to the urgent lane,
+// so the upload goes ahead; whichever copy is taken first converts it.
+func (q *doclingQueue) enqueueIn(r *repository, v VirtualInfo, urgent bool) {
 	if !q.wants(r, v) {
 		return
 	}
 	key := q.key(r, v)
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	if q.pending[key] || q.resting(key) {
+	if q.resting(key) {
 		return
 	}
+	if q.pending[key] && (!urgent || q.urgentQueued[key] || !q.running[key].IsZero()) {
+		return
+	}
+	lane := q.jobs
+	if urgent {
+		lane = q.urgent
+	}
 	select {
-	case q.jobs <- doclingJob{r: r, info: v, key: key}:
-		q.pending[key] = true
-		q.queuedAt[key] = time.Now()
+	case lane <- doclingJob{r: r, info: v, key: key, urgent: urgent}:
+		if urgent {
+			q.urgentQueued[key] = true
+		}
+		if !q.pending[key] {
+			q.pending[key] = true
+			q.queuedAt[key] = time.Now()
+		}
 	default:
 	}
 }
