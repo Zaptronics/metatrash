@@ -338,6 +338,9 @@ func spacesCommand(args []string) error {
 // has a reset in spaces.json (0.118.0) now, instead of at its next time.
 func spacesReset(args []string) error {
 	flags := flag.NewFlagSet("spaces reset", flag.ContinueOnError)
+	// Every spaces command takes -accounts-config (mt passes it); a reset
+	// reads only spaces.json's space names, so it isn't used.
+	_ = accountsConfigFlag(flags)
 	data := flags.String("data", "/var/lib/metatrash", "Persistent data directory")
 	rest, err := parseArgs(flags, args)
 	if err != nil {
