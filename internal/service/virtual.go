@@ -94,6 +94,16 @@ func looksVirtual(text string) bool {
 	return strings.HasPrefix(text, "metatrash-virtual ")
 }
 
+// filesID names where a space's virtual content is kept in the bucket: an
+// owned space's ID, or c-<name> for a spaces.json space (0.118.0), whose
+// virtual files only a reset copies in (space_reset.go); "" for neither.
+func (r *repository) filesID() string {
+	if r.owned {
+		return r.id
+	}
+	return searchIndexName(r)
+}
+
 func (v VirtualInfo) key(spaceID string) string     { return "files/" + spaceID + "/" + v.SHA256 }
 func (v VirtualInfo) textKey(spaceID string) string { return "files/" + spaceID + "/" + v.TextSHA256 }
 
@@ -337,7 +347,7 @@ func (s *Service) virtualTextOf(ctx context.Context, r *repository, path string,
 
 // pointerTextOf is the text a virtual file's pointer names.
 func (s *Service) pointerTextOf(ctx context.Context, r *repository, path string, v VirtualInfo) (string, error) {
-	key := v.textKey(r.id)
+	key := v.textKey(r.filesID())
 	if text, ok := s.virtualTexts.get(key); ok {
 		return text, nil
 	}
@@ -425,7 +435,7 @@ func (s *Service) virtualContent(ctx context.Context, r *repository, v VirtualIn
 	if store == nil {
 		return nil, virtualUnavailable()
 	}
-	b, err := store.get(ctx, v.key(r.id))
+	b, err := store.get(ctx, v.key(r.filesID()))
 	if err != nil {
 		log.Printf("virtual file: %v", err)
 		return nil, problem(503, "unavailable", "The file's content could not be fetched; try again later.")
@@ -440,7 +450,7 @@ func (s *Service) openVirtual(ctx context.Context, r *repository, v VirtualInfo)
 	if store == nil {
 		return nil, 0, virtualUnavailable()
 	}
-	body, size, err := store.open(ctx, v.key(r.id))
+	body, size, err := store.open(ctx, v.key(r.filesID()))
 	if err != nil {
 		log.Printf("virtual file: %v", err)
 		return nil, 0, problem(503, "unavailable", "The file's content could not be fetched; try again later.")

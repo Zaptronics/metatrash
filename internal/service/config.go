@@ -60,7 +60,10 @@ type SpaceConfig struct {
 	// configured space has no owner, and anyone may sign in to Sync on the
 	// public space, so nobody else does.
 	People []string `json:"people,omitempty"`
-	Limits Limits   `json:"-"`
+	// Reset puts the space back to a copy of an owned space on a schedule
+	// (0.118.0, space_reset.go): a demo anyone may play in.
+	Reset  *SpaceReset `json:"reset,omitempty"`
+	Limits Limits      `json:"-"`
 }
 
 type Config struct {
@@ -162,6 +165,11 @@ func loadConfig(path, keyPath string) (Config, map[string]Keys, error) {
 		}
 		if !validLimits(sc.Limits) {
 			return c, nil, fmt.Errorf("invalid limits: %s", name)
+		}
+		if sc.Reset != nil {
+			if err = sc.Reset.check(); err != nil {
+				return c, nil, fmt.Errorf("invalid reset: %s: %w", name, err)
+			}
 		}
 		c.Spaces[name] = sc
 		if sc.Visibility == "private" && len(keys[name].WriteHashes) == 0 {

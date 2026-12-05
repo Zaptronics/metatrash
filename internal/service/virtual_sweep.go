@@ -63,18 +63,22 @@ func (s *Service) sweepVirtual(ctx context.Context, now time.Time) {
 		repos = append(repos, r)
 	}
 	s.ownedMu.RUnlock()
+	// A spaces.json space holds virtual files only from a reset (0.118.0).
+	for _, r := range s.repos {
+		repos = append(repos, r)
+	}
 	for _, r := range repos {
 		if ctx.Err() != nil {
 			return
 		}
 		result, err := sweepSpace(ctx, r, sweeper, now)
 		if err != nil {
-			log.Printf("virtual files sweep: space %s: %v", r.id, err)
+			log.Printf("virtual files sweep: space %s: %v", r.filesID(), err)
 			continue
 		}
 		if result.Removed > 0 {
 			s.storageChanged(r)
-			log.Printf("virtual files sweep: space %s: removed %d of %d objects (%s)", r.id, result.Removed, result.Objects, humanBytes(result.RemovedBytes))
+			log.Printf("virtual files sweep: space %s: removed %d of %d objects (%s)", r.filesID(), result.Removed, result.Objects, humanBytes(result.RemovedBytes))
 		}
 	}
 }
@@ -84,10 +88,11 @@ func (s *Service) sweepVirtual(ctx context.Context, now time.Time) {
 // read is in neither and is kept by the grace period.
 func sweepSpace(ctx context.Context, r *repository, sweeper objectSweeper, now time.Time) (sweepResult, error) {
 	var result sweepResult
-	if !r.owned || !idPattern.MatchString(r.id) {
+	id := r.filesID()
+	if r.owned && !idPattern.MatchString(id) || !r.owned && !searchIndexNamePattern.MatchString(id) || id == "" {
 		return result, nil
 	}
-	prefix := "files/" + r.id + "/"
+	prefix := "files/" + id + "/"
 	objects, err := sweeper.list(ctx, prefix)
 	if err != nil || len(objects) == 0 {
 		return result, err

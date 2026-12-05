@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.118.0 - Reset the public space every night from one of your spaces (2026-12-05)
+
+Dave, 2026-12-05: the fictional company Grandiose Bridges (dave-zap/grandiose-bridges) is copied into the public space every night, so anyone can play there and whatever they trash is put back. Dave chose the existing public space over a new open space. Tier: Core (one person running their own instance may want a resettable demo space the same way; no billing, organisation or sign-in provider involved).
+
+- **`reset` in spaces.json** (`config.go` `SpaceConfig.Reset`; `space_reset.go`, new): `{"from": "owner/slug", "every": "day 03:00", "timezone": "Pacific/Auckland"}` on a spaces.json space. `every` uses folder actions' schedule words (`schedules.go`); `timezone` defaults to UTC. The service checks every 30 seconds; a reset missed while it was down runs when it starts; a failed one tries again 15 minutes later. Logged as `space reset: ...`.
+- **What a reset does** (`resetFrom`): copies every file of the source as it is now, with the same IDs, into a new one-commit history built beside the space and swapped in through the space's write queue, so visitors' changes don't stay in History and Git storage stays flat. `.metatrash.json` files lose `actions` and `services` (a spaces.json space refuses them); record pointers are left out. `.metatrash/locks.json` comes from the source; `.metatrash/reset.json` records the source, its state and the time.
+- **Virtual files in a spaces.json space** (`virtual.go` `filesID`; `virtual_sweep.go`): content is read from `files/c-<name>/` in the bucket. Only a reset puts it there (`copyVirtual`, copying only objects not already there, through a temporary file); visitors' uploads stay refused. The daily sweep now covers spaces.json spaces too.
+- **Databases** (`data_db.go` `snapshot`, `replace`): every database of the source is copied with `VACUUM INTO` and swapped in with each database's writes held; the visitor's tables go.
+- **`metatrash spaces reset <name> [-data DIR]`** (`console`): asks the running service for a reset now (a file in `<data>/resets/`).
+- Guide: docs/space-reset.md. Tests: `TestSpaceReset` (files, settings without actions, virtual files read from the copy, databases, one commit, visitors' changes gone at the next reset, nothing copied twice, sweep), `TestSpaceResetSetting`, `TestNextReset`. No database or grant change; spaces.json gains an optional key (add it only after the new binary is installed). See docs/release-0.118.0.md.
+
 ## 0.117.0 - Agents upload pictures, PDFs and other files (2026-12-05)
 
 Dave's small bugs list, item 26: the MCP had no way to put a file that isn't text into a space. Tier: Core (an agent on one person's own instance needs it the same way).

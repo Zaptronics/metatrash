@@ -40,6 +40,7 @@ var commandUsage = map[string]string{
 	"spaces export":        "spaces export <owner/slug|id|name> [FILE|-] [-data DIR] | spaces export -all DIR [-data DIR]",
 	"spaces restore":       "spaces restore <owner/slug|id>",
 	"spaces rename":        "spaces rename <owner/slug|id> <new name> [-slug NEW-SLUG]",
+	"spaces reset":         "spaces reset <name> [-data DIR]",
 	"search-index status":  "search-index status [<space>] [-json] [-config FILE] [-data DIR]",
 	"search-index rebuild": "search-index rebuild <space>|-all [-config FILE] [-data DIR]",
 	"virtual-files check":  "virtual-files check [<space>] [-json] [-data DIR]",
@@ -288,6 +289,9 @@ func spacesCommand(args []string) error {
 	if len(args) > 0 && args[0] == "rename" {
 		return spacesRename(args[1:])
 	}
+	if len(args) > 0 && args[0] == "reset" {
+		return spacesReset(args[1:])
+	}
 	if len(args) == 0 || args[0] != "list" {
 		printCommandHelp(os.Stderr, "spaces")
 		return fmt.Errorf("spaces needs a subcommand")
@@ -327,6 +331,25 @@ func spacesCommand(args []string) error {
 	}
 	t.Flush()
 	fmt.Println(count(len(spaces), "owned space", "owned spaces") + " (spaces.json spaces are not listed)")
+	return nil
+}
+
+// spacesReset asks the running service to reset a spaces.json space that
+// has a reset in spaces.json (0.118.0) now, instead of at its next time.
+func spacesReset(args []string) error {
+	flags := flag.NewFlagSet("spaces reset", flag.ContinueOnError)
+	data := flags.String("data", "/var/lib/metatrash", "Persistent data directory")
+	rest, err := parseArgs(flags, args)
+	if err != nil {
+		return err
+	}
+	if len(rest) != 1 {
+		return fmt.Errorf("usage: metatrash %s", commandUsage["spaces reset"])
+	}
+	if err := service.RequestSpaceReset(*data, rest[0]); err != nil {
+		return err
+	}
+	fmt.Printf("Asked for a reset of %s: the running service starts it within a minute (journalctl -u metatrash shows \"space reset: %s\").\n", rest[0], rest[0])
 	return nil
 }
 

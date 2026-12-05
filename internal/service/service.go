@@ -107,6 +107,8 @@ type Service struct {
 	virtualTexts textCache
 	// storage writes spaces' usage to the database (storage.go).
 	storage storageMeter
+	// resets runs spaces.json spaces' scheduled resets (space_reset.go).
+	resets spaceResets
 }
 
 // Open provisions missing configured spaces and locks the data directory to one process.
@@ -190,6 +192,7 @@ func OpenWithWriteScheduler(ctx context.Context, configPath, keysPath, dataDir s
 			return nil, err
 		}
 	}
+	s.startResets(dataDir)
 	success = true
 	return s, nil
 }
@@ -201,6 +204,8 @@ func (s *Service) Close() {
 		a.stop()
 	}
 	close(s.stop)
+	// A reset in progress gives up and is joined before writes stop.
+	s.resets.wg.Wait()
 	// Reject pending work and join every executing write before closing the
 	// database or releasing the data-directory lock.
 	s.writes.Close()

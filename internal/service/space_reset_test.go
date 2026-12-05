@@ -1,0 +1,277 @@
+package service
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// A reset makes the public space a copy of an owned space: files, folder
+// settings without actions, virtual files' content and databases, with a
+// history of one commit; visitors' changes go at the next reset.
+func TestSpaceReset(t *testing.T) {
+	w, _, objects, _ := webWorld(t)
+	ctx := context.Background()
+	s, src := w.s, w.repo
+	pub := s.repos["public"]
+	if pub == nil {
+		t.Fatal("no public space")
+	}
+	if got := pub.filesID(); got != "c-public" {
+		t.Fatalf("public filesID %q", got)
+	}
+	pubDo := func(op string, in Input, code string) any {
+		t.Helper()
+		head, err := pub.head(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		in.IfInState = head
+		value, err := s.dispatchRepository(ctx, pub, "public", op, in)
+		if code == "" && err != nil {
+			t.Fatalf("%s %s: %v", op, in.Path, err)
+		}
+		if code != "" && (err == nil || err.(*Error).Code != code) {
+			t.Fatalf("%s %s: want %s, got %v", op, in.Path, code, err)
+		}
+		return value
+	}
+	pubFiles := func() map[string]record {
+		t.Helper()
+		_, files, err := pub.snapshot(ctx, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return files
+	}
+
+	// The source: pages, a folder with an action, a picture and a Word file,
+	// and a database table.
+	w.write("about.md", "# Grandiose Bridges\n")
+	w.write(".metatrash.json", `{"purpose":"Demo","home":"about.md","actions":[{"name":"desk","on":"inbox/*.md","do":"Answer it."}]}`)
+	head, _ := src.head(ctx)
+	pic, err := s.putVirtual(ctx, src, src.id, "Marketing/logo.png", head, testPNG, "image/png", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	head, _ = src.head(ctx)
+	doc, err := s.putVirtual(ctx, src, src.id, "Company/policy.docx", head, testDocx(t), "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srcDB, err := s.databases.get(databaseKey(src), "main", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := srcDB.Exec(`CREATE TABLE orders (ref TEXT, qty INTEGER); INSERT INTO orders VALUES ('Q2001', 3)`); err != nil {
+		t.Fatal(err)
+	}
+
+	// The public space before: a visitor's page and table.
+	junk := "trashed\n"
+	pubDo("write", Input{Path: "junk.md", Text: &junk}, "")
+	pubDB, err := s.databases.get(databaseKey(pub), "main", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pubDB.Exec(`CREATE TABLE graffiti (x TEXT)`); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := s.resetFrom(ctx, pub, src, "dave/hr")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, srcFiles, _ := src.snapshot(ctx, "")
+	if result.Files != len(srcFiles) || result.Virtual != 2 || result.Copied < 3 || result.Databases != 1 {
+		t.Fatalf("result %+v (source has %d files)", result, len(srcFiles))
+	}
+	files := pubFiles()
+	if len(files) != len(srcFiles) {
+		t.Errorf("public has %d files, source %d", len(files), len(srcFiles))
+	}
+	if _, ok := files["junk.md"]; ok {
+		t.Error("the visitor's page survived")
+	}
+	for p, f := range srcFiles {
+		if g, ok := files[p]; !ok || g.ID != f.ID {
+			t.Errorf("%s missing or with another ID", p)
+		}
+	}
+	// Settings keep everything but the actions.
+	root := pubDo("read", Input{Path: ".metatrash.json"}, "").(ReadResult).File.Text
+	var settings map[string]any
+	if err := json.Unmarshal([]byte(root), &settings); err != nil || settings["actions"] != nil || settings["purpose"] != "Demo" || settings["home"] != "about.md" {
+		t.Errorf("root settings %q", root)
+	}
+	// Virtual files read in the public space, from its own copy.
+	for _, v := range []*VirtualInfo{pic.File.Virtual, doc.File.Virtual} {
+		if _, ok := objects.objects["files/c-public/"+v.SHA256]; !ok {
+			t.Errorf("%s not copied", v.SHA256[:12])
+		}
+	}
+	if got := pubDo("read", Input{Path: "Company/policy.docx"}, "").(ReadResult); !strings.Contains(got.File.Text, "| Kind | Days |") {
+		t.Errorf("docx read %+v", got)
+	}
+	if got := pubDo("read", Input{Path: "Marketing/logo.png", Images: true}, "").(ReadResult); got.image == nil {
+		t.Errorf("picture read %+v", got)
+	}
+	// One commit; the reset record says where from.
+	out, err := git(ctx, pub.path, "", nil, "rev-list", "--count", "--all")
+	if err != nil || strings.TrimSpace(string(out)) != "1" {
+		t.Errorf("history %q %v", out, err)
+	}
+	if last := s.lastReset(ctx, pub); last.IsZero() || time.Since(last) > time.Minute {
+		t.Errorf("last reset %v", last)
+	}
+	// Databases: the source's table, not the visitor's.
+	pubDB, err = s.databases.get(databaseKey(pub), "main", false)
+	if err != nil || pubDB == nil {
+		t.Fatalf("public database %v", err)
+	}
+	var qty int
+	if err := pubDB.QueryRow(`SELECT qty FROM orders WHERE ref = 'Q2001'`).Scan(&qty); err != nil || qty != 3 {
+		t.Errorf("orders %d %v", qty, err)
+	}
+	if err := pubDB.QueryRow(`SELECT COUNT(*) FROM graffiti`).Scan(&qty); err == nil {
+		t.Error("the visitor's table survived")
+	}
+
+	// Visitors play: pages and the root settings can change; uploads stay
+	// refused.
+	note := "hello\n"
+	pubDo("write", Input{Path: "Company/visitor.md", Text: &note}, "")
+	changed := strings.Replace(root, "Demo", "Trashed", 1)
+	pubDo("write", Input{Path: ".metatrash.json", Text: &changed}, "")
+	pubDo("delete", Input{Path: "Marketing/logo.png"}, "")
+	if err := s.virtualUploadReady(pub, "Marketing/new.png"); err == nil || err.(*Error).Code != "forbidden" {
+		t.Errorf("upload in the public space: %v", err)
+	}
+
+	// The next reset puts it all back and copies nothing again.
+	puts := objects.puts
+	again, err := s.resetFrom(ctx, pub, src, "dave/hr")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.Copied != 0 || objects.puts != puts {
+		t.Errorf("second reset copied %d objects", again.Copied)
+	}
+	files = pubFiles()
+	if _, ok := files["Company/visitor.md"]; ok {
+		t.Error("the visitor's page survived the second reset")
+	}
+	if _, ok := files["Marketing/logo.png"]; !ok {
+		t.Error("the deleted picture is not back")
+	}
+	if got := pubDo("read", Input{Path: ".metatrash.json"}, "").(ReadResult).File.Text; got != root {
+		t.Errorf("root settings not put back: %q", got)
+	}
+
+	// The sweep keeps what the space names and removes the rest.
+	stray := "files/c-public/" + strings.Repeat("e", 64)
+	objects.objects[stray] = []byte("left by nobody")
+	swept, err := sweepSpace(ctx, pub, objects, time.Now())
+	if err != nil || swept.Removed != 1 {
+		t.Errorf("sweep %+v %v", swept, err)
+	}
+	if _, ok := objects.objects["files/c-public/"+pic.File.Virtual.SHA256]; !ok {
+		t.Error("the sweep removed content the space names")
+	}
+
+	// Only an owned space into a spaces.json space.
+	if _, err := s.resetFrom(ctx, src, pub, "public"); err == nil {
+		t.Error("reset into an owned space")
+	}
+}
+
+func TestSpaceResetSetting(t *testing.T) {
+	for _, c := range []struct {
+		reset SpaceReset
+		ok    bool
+	}{
+		{SpaceReset{From: "dave-zap/grandiose-bridges", Every: "day 03:00", Timezone: "Pacific/Auckland"}, true},
+		{SpaceReset{From: "dave-zap/grandiose-bridges", Every: "weekday 03:00"}, true},
+		{SpaceReset{From: "grandiose-bridges", Every: "day 03:00"}, false},
+		{SpaceReset{From: "dave-zap/Grandiose", Every: "day 03:00"}, false},
+		{SpaceReset{From: "dave-zap/grandiose-bridges", Every: "nightly"}, false},
+		{SpaceReset{From: "dave-zap/grandiose-bridges", Every: "day 03:00", Timezone: "Mars/Olympus"}, false},
+	} {
+		if err := c.reset.check(); (err == nil) != c.ok {
+			t.Errorf("%+v: %v", c.reset, err)
+		}
+	}
+
+	// spaces.json takes it on a configured space.
+	dir := t.TempDir()
+	b, err := os.ReadFile("../../config/spaces.example.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var raw map[string]any
+	if err := json.Unmarshal(b, &raw); err != nil {
+		t.Fatal(err)
+	}
+	public := raw["spaces"].(map[string]any)["public"].(map[string]any)
+	public["reset"] = map[string]any{"from": "dave-zap/grandiose-bridges", "every": "day 03:00", "timezone": "Pacific/Auckland"}
+	b, _ = json.Marshal(raw)
+	path := filepath.Join(dir, "spaces.json")
+	if err := os.WriteFile(path, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, _, err := loadConfig(path, "")
+	if err != nil || c.Spaces["public"].Reset == nil || c.Spaces["public"].Reset.Every != "day 03:00" {
+		t.Fatalf("config %+v %v", c.Spaces["public"], err)
+	}
+	public["reset"] = map[string]any{"from": "dave-zap/grandiose-bridges", "every": "nightly"}
+	b, _ = json.Marshal(raw)
+	if err := os.WriteFile(path, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := loadConfig(path, ""); err == nil || !strings.Contains(err.Error(), "invalid reset: public") {
+		t.Errorf("bad reset accepted: %v", err)
+	}
+
+	// The console's ask is a file in <data>/resets.
+	if err := RequestSpaceReset(dir, "public"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "resets", "public.now")); err != nil {
+		t.Error(err)
+	}
+	if err := RequestSpaceReset(dir, "../x"); err == nil {
+		t.Error("bad name accepted")
+	}
+}
+
+func TestNextReset(t *testing.T) {
+	nz, err := time.LoadLocation("Pacific/Auckland")
+	if err != nil {
+		t.Skip(err)
+	}
+	sched, _ := parseEvery("day 03:00")
+	at := func(s string) time.Time {
+		v, err := time.ParseInLocation("2006-01-02 15:04", s, nz)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	now := at("2026-12-06 10:00")
+	// Never reset: the next 03:00.
+	if got := nextReset(sched, nz, time.Time{}, now); !got.Equal(at("2026-12-07 03:00")) {
+		t.Errorf("never: %v", got)
+	}
+	// Reset this morning: tomorrow.
+	if got := nextReset(sched, nz, at("2026-12-06 03:00"), now); !got.Equal(at("2026-12-07 03:00")) {
+		t.Errorf("this morning: %v", got)
+	}
+	// Down at 03:00 today: straight away (the missed time).
+	if got := nextReset(sched, nz, at("2026-12-05 03:00"), now); !got.After(now.Add(-24*time.Hour)) || got.After(now) {
+		t.Errorf("missed: %v", got)
+	}
+}

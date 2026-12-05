@@ -89,7 +89,7 @@ var helpGroups = []HelpGroup{
                                 old name stop working (emails a notice)
   <who> is an email address, username or user ID.`},
 	{Name: "spaces", Summary: "spaces", AccountConfig: true,
-		Subcommands: []string{"list", "usage", "export", "restore", "rename"},
+		Subcommands: []string{"list", "usage", "export", "restore", "rename", "reset"},
 		Detail: `  spaces list [-json]           list owned spaces with owner, visibility and members
   spaces usage [<who>] [-json]  storage per owned space, largest first (one
                                 account's spaces with <who>)
@@ -104,6 +104,11 @@ var helpGroups = []HelpGroup{
                                 give a space a new name; -slug also moves it to
                                 owner/NEW-SLUG, and the old address keeps leading
                                 to it
+  spaces reset <name> [-data DIR]
+                                reset a spaces.json space that has a "reset" in
+                                spaces.json (such as public) now, instead of at
+                                its next time; the running service does it
+                                within a minute
   <space> is owner/slug or a space ID, or a spaces.json name such as public.
   <who> is an email address, username or user ID. -data defaults to
   /var/lib/metatrash.`},

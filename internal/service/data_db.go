@@ -196,6 +196,93 @@ func (d *spaceDatabases) drop(key, name string) error {
 	return nil
 }
 
+// snapshot copies every database of key into a new folder under the root,
+// consistently (VACUUM INTO), for a reset (space_reset.go). The caller
+// removes the folder.
+func (d *spaceDatabases) snapshot(ctx context.Context, key string) (string, int, error) {
+	if d == nil {
+		return "", 0, fmt.Errorf("databases are not available")
+	}
+	if err := os.MkdirAll(d.root, 0o700); err != nil {
+		return "", 0, err
+	}
+	dir, err := os.MkdirTemp(d.root, ".reset-")
+	if err != nil {
+		return "", 0, err
+	}
+	n := 0
+	for _, name := range d.names(key) {
+		db, err := d.get(key, name, false)
+		if err == nil && db != nil {
+			_, err = db.ExecContext(ctx, "VACUUM INTO ?", filepath.Join(dir, name+".sqlite"))
+		}
+		if err != nil {
+			os.RemoveAll(dir)
+			return "", 0, fmt.Errorf("database %s: %w", name, err)
+		}
+		if db != nil {
+			n++
+		}
+	}
+	return dir, n, nil
+}
+
+// replace makes the databases in dir (from snapshot) key's, in place of the
+// ones it has: each one's writes are held while they are swapped.
+func (d *spaceDatabases) replace(key, dir string) error {
+	if key == "" {
+		return fmt.Errorf("databases are not available")
+	}
+	names := map[string]bool{}
+	for _, n := range d.names(key) {
+		names[n] = true
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if n, ok := strings.CutSuffix(e.Name(), ".sqlite"); ok && databaseNamePattern.MatchString(n) {
+			names[n] = true
+		}
+	}
+	ordered := make([]string, 0, len(names))
+	for n := range names {
+		ordered = append(ordered, n)
+	}
+	sort.Strings(ordered)
+	for _, n := range ordered {
+		m := d.writeLock(key + "/" + n)
+		m.Lock()
+		defer m.Unlock()
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	for k, db := range d.open {
+		if strings.HasPrefix(k, key+"/") {
+			db.Close()
+			delete(d.open, k)
+		}
+	}
+	target := filepath.Join(d.root, key)
+	old := filepath.Join(d.root, ".reset-old-"+key)
+	if err := os.RemoveAll(old); err != nil {
+		return err
+	}
+	if _, err := os.Stat(target); err == nil {
+		if err := renameRetry(target, old); err != nil {
+			return err
+		}
+	}
+	if err := renameRetry(dir, target); err != nil {
+		if _, statErr := os.Stat(old); statErr == nil {
+			_ = renameRetry(old, target)
+		}
+		return err
+	}
+	return os.RemoveAll(old)
+}
+
 func (d *spaceDatabases) close() {
 	if d == nil {
 		return
