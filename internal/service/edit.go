@@ -301,7 +301,7 @@ func (s *Service) search(ctx context.Context, r *repository, space string, in In
 	docling := s.docling()
 	paths := []string{}
 	for p, f := range files {
-		if strings.HasPrefix(p, in.Prefix) && f.Record == nil && (f.Virtual == nil || f.Virtual.TextSHA256 != "" || docling.wants(r, *f.Virtual)) {
+		if strings.HasPrefix(p, in.Prefix) && f.Record == nil && (f.Virtual == nil || f.Virtual.TextSHA256 != "" || docling.wantsAt(r, p, *f.Virtual)) {
 			paths = append(paths, p)
 		}
 	}
@@ -312,7 +312,7 @@ func (s *Service) search(ctx context.Context, r *repository, space string, in In
 		if si := s.searchIdx.acquire(r); si != nil {
 			keys := make(map[string]string, len(paths))
 			for _, p := range paths {
-				keys[p] = s.searchKey(r, files[p])
+				keys[p] = s.searchKey(r, p, files[p])
 			}
 			if narrowed, ok := s.searchIdx.candidates(r, si, in.Query, paths, keys); ok {
 				paths = narrowed

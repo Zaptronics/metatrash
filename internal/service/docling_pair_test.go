@@ -111,11 +111,20 @@ func TestDoclingPairing(t *testing.T) {
 	}
 
 	// Kept where they are: an upload whose page exists, a refreshing
-	// download, and an upload into assets/.
+	// download, and an upload into assets/ (not even converted).
 	page2 := "my own notes\n"
 	w.do(ctx, "write", Input{Path: "notes/a.md", Text: &page2}, "")
 	for _, c := range []struct{ path, refresh string }{{"notes/a.pdf", ""}, {"notes/live.pdf", "monday 08:00"}, {"notes/assets/b.pdf", ""}} {
 		put(c.path, "%PDF-1.4 "+c.path, c.refresh)
+		if strings.Contains(c.path, "/assets/") {
+			// An original in assets/ isn't converted by itself (0.115.1).
+			select {
+			case <-converted:
+				t.Errorf("%s converted", c.path)
+			case <-time.After(300 * time.Millisecond):
+			}
+			continue
+		}
 		waitFor("conversion "+c.path, converted)
 		if c.refresh != "" {
 			continue // refreshing downloads are not uploads to pair

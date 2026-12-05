@@ -501,12 +501,12 @@ func indexTerms(idx bleve.Index) ([]string, error) {
 // Git blob, or for a virtual file the object its text comes from (Docling's
 // Markdown when Docling converts it, else the pointer's text). "" when the
 // file has no text search reads.
-func (s *Service) searchKey(r *repository, f record) string {
+func (s *Service) searchKey(r *repository, path string, f record) string {
 	if f.Virtual == nil {
 		return "g:" + f.Blob
 	}
 	v := *f.Virtual
-	if q := s.docling(); q.wants(r, v) {
+	if q := s.docling(); q.wantsAt(r, path, v) {
 		return "d:" + q.key(r, v)
 	}
 	if v.TextSHA256 != "" {
@@ -571,7 +571,7 @@ func (m *searchIndexes) catchUp(r *repository, si *spaceIndex) (int, error) {
 	view := si.view.Load()
 	want := map[string]string{}
 	for p, f := range files {
-		if k := m.s.searchKey(r, f); k != "" {
+		if k := m.s.searchKey(r, p, f); k != "" {
 			want[p] = k
 		}
 	}
@@ -688,7 +688,7 @@ func (m *searchIndexes) catchUp(r *repository, si *spaceIndex) (int, error) {
 func (m *searchIndexes) virtualText(ctx context.Context, r *repository, path string, f record, key string) (string, bool) {
 	v := *f.Virtual
 	if strings.HasPrefix(key, "d:") {
-		text, ok, _ := m.s.docling().text(ctx, r, v)
+		text, ok, _ := m.s.docling().textAt(ctx, r, path, v)
 		return text, ok
 	}
 	text, err := m.s.pointerTextOf(ctx, r, path, v)

@@ -46,7 +46,7 @@ func (q *doclingQueue) enqueueUpload(r *repository, path string, v VirtualInfo) 
 			message: fmt.Sprintf("Not converted to Markdown: this %s is over %d MB, the largest the converter takes. Agents read its plain text instead.", format.label, q.settings.maxBytes>>20)})
 		q.mu.Unlock()
 	}
-	if !q.wants(r, v) {
+	if !q.wantsAt(r, path, v) {
 		return
 	}
 	if q.settings.pair && v.Refresh == "" && !doclingFormats[v.Type].picture {

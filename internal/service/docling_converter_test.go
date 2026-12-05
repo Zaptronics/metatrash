@@ -114,9 +114,27 @@ func TestConverterExtension(t *testing.T) {
 		t.Fatalf("figure objects: %d", figureObjects)
 	}
 
+	// An original kept in assets/ isn't converted by itself, by reads or by
+	// search: its page holds its text (0.115.1).
+	before := len(seen)
+	put("flows/assets/Old Report.pdf", []byte("%PDF-1.4 old report"), "")
+	w.do(ctx, "read", Input{Path: "flows/assets/Old Report.pdf"}, "")
+	w.do(ctx, "search", Input{Query: "anything"}, "")
+	select {
+	case err := <-converted:
+		t.Fatalf("an original in assets/ was converted: %v", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+	if len(seen) != before {
+		t.Fatal("an original in assets/ went to the converter")
+	}
+	if !inAssetsFolder("assets/a.pdf") || !inAssetsFolder("x/assets/y/a.pdf") || inAssetsFolder("myassets/a.pdf") {
+		t.Fatal("inAssetsFolder")
+	}
+
 	// A picture isn't converted by itself; asked (Convert to Markdown), it is,
 	// and the Viewer pairs it: the server doesn't.
-	before := len(seen)
+	before = len(seen)
 	put("photos/greek.png", testPNG, "image/png")
 	select {
 	case err := <-converted:

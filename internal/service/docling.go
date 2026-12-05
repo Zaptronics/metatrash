@@ -524,6 +524,19 @@ func (q *doclingQueue) wants(r *repository, v VirtualInfo) bool {
 	return q.handles(r, v) && !doclingFormats[v.Type].picture
 }
 
+// wantsAt is wants for the file at path: an original kept in an assets/
+// folder (0.115.1) is never converted by itself. Its page already holds its
+// text, and converting it again would only spend the converter on a copy. It
+// still converts when someone asks (Convert again).
+func (q *doclingQueue) wantsAt(r *repository, path string, v VirtualInfo) bool {
+	return q.wants(r, v) && !inAssetsFolder(path)
+}
+
+// inAssetsFolder reports a path inside an assets/ folder, at any depth.
+func inAssetsFolder(p string) bool {
+	return strings.HasPrefix(p, "assets/") || strings.Contains(p, "/assets/")
+}
+
 // handles reports a virtual file the converter can convert when asked,
 // pictures included.
 func (q *doclingQueue) handles(r *repository, v VirtualInfo) bool {
@@ -590,6 +603,17 @@ func (q *doclingQueue) enqueueIn(r *repository, v VirtualInfo, urgent bool) {
 // text is v's Docling Markdown, if it has been made; otherwise it asks for
 // it and reports converting: whether a conversion is under way or due.
 func (q *doclingQueue) text(ctx context.Context, r *repository, v VirtualInfo) (text string, ok, converting bool) {
+	return q.textFor(ctx, r, v, q.wants(r, v))
+}
+
+// textAt is text for the file at path: an original in an assets/ folder
+// gets the Markdown already made, but reading it never asks for one.
+func (q *doclingQueue) textAt(ctx context.Context, r *repository, path string, v VirtualInfo) (text string, ok, converting bool) {
+	return q.textFor(ctx, r, v, q.wantsAt(r, path, v))
+}
+
+// textFor is text, asking for a conversion only when auto is set.
+func (q *doclingQueue) textFor(ctx context.Context, r *repository, v VirtualInfo, auto bool) (text string, ok, converting bool) {
 	if !q.handles(r, v) {
 		return "", false, false
 	}
@@ -618,8 +642,9 @@ func (q *doclingQueue) text(ctx context.Context, r *repository, v VirtualInfo) (
 		q.missing[key] = time.Now()
 		q.mu.Unlock()
 	}
-	if !q.wants(r, v) {
-		// A picture nobody asked to convert: none is made by reading it.
+	if !auto {
+		// A picture or an original in assets/ nobody asked to convert:
+		// none is made by reading it.
 		q.mu.Lock()
 		converting = q.pending[key]
 		q.mu.Unlock()

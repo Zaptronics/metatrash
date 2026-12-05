@@ -262,7 +262,7 @@ func virtualSpaceBytes(files map[string]record, path string) int64 {
 // has none.
 func (s *Service) readVirtual(ctx context.Context, r *repository, path string, v VirtualInfo, result *ReadResult) error {
 	// A PDF's Docling Markdown (0.95.5) comes first, when there is one.
-	text, ok, converting := s.docling().text(ctx, r, v)
+	text, ok, converting := s.docling().textAt(ctx, r, path, v)
 	if ok {
 		result.File.Text = text
 		by := "with Docling"
@@ -310,7 +310,7 @@ func (s *Service) readPicture(ctx context.Context, r *repository, path string, v
 	result.image = &imageResult{media: v.Type, data: b}
 	note := fmt.Sprintf("%s is a virtual picture (%s, %s), shown with this result.", path, v.Type, humanBytes(v.Size))
 	// A converter extension may have read its text (docling_converter.go).
-	if text, ok, _ := s.docling().text(ctx, r, v); ok {
+	if text, ok, _ := s.docling().textAt(ctx, r, path, v); ok {
 		result.File.Text = text
 		note += " Its text, as read by the document converter, is the result's text."
 	}
@@ -326,7 +326,7 @@ func (s *Service) readPicture(ctx context.Context, r *repository, path string, v
 // PDF's Docling Markdown when it has been made (0.95.5), else the text its
 // pointer names; "" for a file with neither.
 func (s *Service) virtualTextOf(ctx context.Context, r *repository, path string, v VirtualInfo) (string, error) {
-	if text, ok, _ := s.docling().text(ctx, r, v); ok {
+	if text, ok, _ := s.docling().textAt(ctx, r, path, v); ok {
 		return text, nil
 	}
 	if v.TextSHA256 == "" {

@@ -199,7 +199,7 @@ func (q *doclingQueue) activity(r *repository, files map[string]record) []Activi
 		items = append(items, ActivityItem{Kind: "conversion", Path: p, State: n.state, Message: n.message, Since: stamp(n.at), From: n.from})
 	}
 	for p, f := range files {
-		if f.Virtual == nil || listed[p] || !q.wants(r, *f.Virtual) {
+		if f.Virtual == nil || listed[p] || !q.wantsAt(r, p, *f.Virtual) {
 			continue
 		}
 		key := q.key(r, *f.Virtual)
