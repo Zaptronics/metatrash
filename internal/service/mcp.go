@@ -105,6 +105,12 @@ func (h *httpAdapter) mcpHandler(schema []byte, account bool) (http.Handler, err
 			case "upload":
 				server.AddTool(tool, h.mcpUpload)
 				continue
+			case "space_settings":
+				server.AddTool(tool, h.mcpSpaceSettings)
+				continue
+			case "app_permissions":
+				server.AddTool(tool, h.mcpAppPermissions)
+				continue
 			}
 			if tool.Name != "spaces" {
 				return nil, fmt.Errorf("unknown MCP account tool %q", tool.Name)
@@ -163,7 +169,7 @@ func (h *httpAdapter) mcpHandler(schema []byte, account bool) (http.Handler, err
 			return nil, fmt.Errorf("MCP schema %s: %w", op, err)
 		}
 		server.AddTool(tool, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-			ctx = withRecordRoute(ctx, extension.RouteMCP)
+			ctx = withAppGrant(withRecordRoute(ctx, extension.RouteMCP))
 			identity, ok := ctx.Value(mcpIdentityKey{}).(mcpIdentity)
 			if !ok {
 				return mcpFailure(problem(401, "unauthorized", "Missing transport credentials.")), nil
@@ -215,6 +221,10 @@ func (h *httpAdapter) mcpHandler(schema []byte, account bool) (http.Handler, err
 			} else {
 				err = h.service.Access(args.Space, identity.key, identity.client, write)
 				repo = h.service.repos[args.Space]
+			}
+			if err == nil {
+				// The app's switches on the space (app_abilities.go).
+				err = needAbility(ctx, opAbility(op, args.Path, args.SQL, ""))
 			}
 			if err != nil {
 				return mcpFailure(err), nil
@@ -341,6 +351,7 @@ func decodeMCPInput(raw []byte, args *mcpInput) error {
 // mcpPull is the pull tool on /mcp/account: {space, folder}. It needs write
 // access to the space, like any other change.
 func (h *httpAdapter) mcpPull(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	ctx = withAppGrant(ctx)
 	identity, ok := ctx.Value(mcpIdentityKey{}).(mcpIdentity)
 	if !ok || identity.oauth == nil {
 		return mcpFailure(problem(401, "unauthorized", "Missing transport credentials.")), nil
@@ -354,6 +365,9 @@ func (h *httpAdapter) mcpPull(ctx context.Context, req *mcp.CallToolRequest) (*m
 		return mcpFailure(invalid("pull takes space and folder.")), nil
 	}
 	repo, space, err := h.service.agentSpaceAccess(ctx, *identity.oauth, args.Space, identity.client, true)
+	if err == nil {
+		err = needAbility(ctx, abWriteFiles)
+	}
 	if err != nil {
 		return mcpFailure(err), nil
 	}
@@ -371,6 +385,7 @@ func (h *httpAdapter) mcpPull(ctx context.Context, req *mcp.CallToolRequest) (*m
 // mcpPending is the pending tool on /mcp/account: {space, folder}. Read
 // access is enough.
 func (h *httpAdapter) mcpPending(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	ctx = withAppGrant(ctx)
 	identity, ok := ctx.Value(mcpIdentityKey{}).(mcpIdentity)
 	if !ok || identity.oauth == nil {
 		return mcpFailure(problem(401, "unauthorized", "Missing transport credentials.")), nil
@@ -384,6 +399,9 @@ func (h *httpAdapter) mcpPending(ctx context.Context, req *mcp.CallToolRequest) 
 		return mcpFailure(invalid("pending takes space and folder.")), nil
 	}
 	repo, space, err := h.service.agentSpaceAccess(ctx, *identity.oauth, args.Space, identity.client, false)
+	if err == nil {
+		err = needAbility(ctx, abReadFiles)
+	}
 	if err != nil {
 		return mcpFailure(err), nil
 	}
@@ -394,6 +412,7 @@ func (h *httpAdapter) mcpPending(ctx context.Context, req *mcp.CallToolRequest) 
 // ifInState?}. It needs write access and signs the commit with the
 // connection's user and app.
 func (h *httpAdapter) mcpPush(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	ctx = withAppGrant(ctx)
 	identity, ok := ctx.Value(mcpIdentityKey{}).(mcpIdentity)
 	if !ok || identity.oauth == nil {
 		return mcpFailure(problem(401, "unauthorized", "Missing transport credentials.")), nil
@@ -409,6 +428,9 @@ func (h *httpAdapter) mcpPush(ctx context.Context, req *mcp.CallToolRequest) (*m
 		return mcpFailure(invalid("push takes space, folder and message, and optionally ifInState.")), nil
 	}
 	repo, space, err := h.service.agentSpaceAccess(ctx, *identity.oauth, args.Space, identity.client, true)
+	if err == nil {
+		err = needAbility(ctx, abWriteFiles)
+	}
 	if err != nil {
 		return mcpFailure(err), nil
 	}
@@ -453,6 +475,7 @@ func (s *Service) agentSubmit(ctx context.Context, repo *repository, space, user
 // mcpSubmit is the submit tool on /mcp/account: {space, path, answers,
 // resends?, today?}. Like a person, the agent needs only read access.
 func (h *httpAdapter) mcpSubmit(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	ctx = withAppGrant(ctx)
 	identity, ok := ctx.Value(mcpIdentityKey{}).(mcpIdentity)
 	if !ok || identity.oauth == nil {
 		return mcpFailure(problem(401, "unauthorized", "Missing transport credentials.")), nil
@@ -465,6 +488,9 @@ func (h *httpAdapter) mcpSubmit(ctx context.Context, req *mcp.CallToolRequest) (
 		return mcpFailure(err), nil
 	}
 	repo, space, err := h.service.agentSpaceAccess(ctx, *identity.oauth, args.Space, identity.client, false)
+	if err == nil {
+		err = needAbility(ctx, abReadFiles) // sending a form is not writing files; fillForms locks decide
+	}
 	if err != nil {
 		return mcpFailure(err), nil
 	}

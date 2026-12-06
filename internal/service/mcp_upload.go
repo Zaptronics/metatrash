@@ -157,7 +157,11 @@ func (h *httpAdapter) mcpUpload(ctx context.Context, req *mcp.CallToolRequest) (
 	if len(args.Type) > 100 || strings.ContainsAny(args.Type, "\r\n") {
 		return mcpFailure(invalid("type is a media type such as image/png.")), nil
 	}
+	ctx = withAppGrant(ctx)
 	repo, space, err := h.service.agentSpaceAccess(ctx, *identity.oauth, args.Space, identity.client, true)
+	if err == nil {
+		err = needAbility(ctx, abWriteFiles)
+	}
 	if err != nil {
 		return mcpFailure(err), nil
 	}
@@ -253,10 +257,13 @@ func (h *httpAdapter) serveUpload(w http.ResponseWriter, r *http.Request, client
 		sendError(w, problem(401, "unauthorized", "The connection that asked for this upload no longer exists."))
 		return
 	}
-	ctx := context.WithValue(r.Context(), mcpIdentityKey{}, mcpIdentity{client: client, oauth: &ticket.id})
+	ctx := context.WithValue(withAppGrant(r.Context()), mcpIdentityKey{}, mcpIdentity{client: client, oauth: &ticket.id})
 	authorCtx := ctx
 	ctx = withAuthor(ctx, func() changeAuthor { return h.service.oauthAuthor(authorCtx, ticket.id, false) })
 	repo, space, err := h.service.agentSpaceAccess(ctx, ticket.id, ticket.space, client, true)
+	if err == nil {
+		err = needAbility(ctx, abWriteFiles)
+	}
 	if err != nil {
 		sendError(w, err)
 		return

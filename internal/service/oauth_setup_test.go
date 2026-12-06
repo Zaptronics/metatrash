@@ -93,7 +93,7 @@ func TestOAuthFirstSpaceSetupAgainstDatabase(t *testing.T) {
 	}
 	token := tokens["access_token"].(string)
 	name := username + "/project-notes"
-	if !strings.Contains(mustJSON(w.tool(token, "spaces", map[string]any{}, "")), `"access":"read_write","id":"`+spaces[0].ID+`","name":"Project notes","owner":"`+username+`","space":"`+name+`"`) {
+	if !strings.Contains(mustJSON(w.tool(token, "spaces", map[string]any{}, "")), `"access":"read_write","id":"`+spaces[0].ID+`","name":"Project notes","owner":"`+username+`","permissions":["readFiles","writeFiles","deleteFiles","readTables","changeRows","manageTables","folderSettings"],"space":"`+name+`"`) {
 		t.Fatal("new space not connected read and write")
 	}
 	state := w.tool(token, "list", map[string]any{"space": name}, "")["state"]

@@ -23,6 +23,8 @@ type connectedSpace struct {
 	Name   string `json:"name"`
 	Owner  string `json:"owner"`
 	Access string `json:"access"`
+	// Permissions are the app's switches on the space (0.122.0).
+	Permissions []string `json:"permissions,omitempty"`
 }
 
 type connectedSpaces struct {
@@ -76,7 +78,7 @@ func (s *Service) agentSpaceAccess(ctx context.Context, id oauthIdentity, space,
 	if s.ownedDB == nil || !spaceRefPattern.MatchString(space) {
 		return nil, "", notConnected
 	}
-	const base = `SELECT s.space_id, COALESCE(u.username, ''), s.slug, gs.permission, s.owner_user_id, m.status, m.agent_permission FROM metatrash_oauth_grant_spaces gs JOIN metatrash_spaces s ON s.space_id = gs.space_id JOIN metatrash_users u ON u.user_id = s.owner_user_id LEFT JOIN metatrash_memberships m ON m.space_id = gs.space_id AND m.user_id = ? WHERE gs.grant_id = ? AND s.provisioning_state = 'ready'`
+	base := `SELECT s.space_id, COALESCE(u.username, ''), s.slug, gs.permission, ` + s.ownedDB.abilitiesColumn(ctx) + `, s.owner_user_id, m.status, m.agent_permission FROM metatrash_oauth_grant_spaces gs JOIN metatrash_spaces s ON s.space_id = gs.space_id JOIN metatrash_users u ON u.user_id = s.owner_user_id LEFT JOIN metatrash_memberships m ON m.space_id = gs.space_id AND m.user_id = ? WHERE gs.grant_id = ? AND s.provisioning_state = 'ready'`
 	var query string
 	args := []any{id.UserID, id.GrantID}
 	if owner, slug, full := strings.Cut(space, "/"); full {
@@ -95,7 +97,8 @@ func (s *Service) agentSpaceAccess(ctx context.Context, id oauthIdentity, space,
 	defer cancel()
 	var spaceID, username, slug, consent, ownerID string
 	var status, permission sql.NullString
-	err := s.ownedDB.db.QueryRowContext(lookup, query, args...).Scan(&spaceID, &username, &slug, &consent, &ownerID, &status, &permission)
+	var stored sql.NullInt64
+	err := s.ownedDB.db.QueryRowContext(lookup, query, args...).Scan(&spaceID, &username, &slug, &consent, &stored, &ownerID, &status, &permission)
 	if owner, oldSlug, full := strings.Cut(space, "/"); err == sql.ErrNoRows && full {
 		// The space's address before a transfer still names it. Results use
 		// the current owner/slug.
@@ -105,7 +108,7 @@ func (s *Service) agentSpaceAccess(ctx context.Context, id oauthIdentity, space,
 			err = sql.ErrNoRows
 		}
 		if found {
-			err = s.ownedDB.db.QueryRowContext(lookup, base+` AND gs.space_id = ?`, id.UserID, id.GrantID, aliasID).Scan(&spaceID, &username, &slug, &consent, &ownerID, &status, &permission)
+			err = s.ownedDB.db.QueryRowContext(lookup, base+` AND gs.space_id = ?`, id.UserID, id.GrantID, aliasID).Scan(&spaceID, &username, &slug, &consent, &stored, &ownerID, &status, &permission)
 		}
 	}
 	if err == sql.ErrNoRows {
@@ -138,6 +141,9 @@ func (s *Service) agentSpaceAccess(ctx context.Context, id oauthIdentity, space,
 	if write && access != "read_write" {
 		return nil, "", problem(403, "insufficient_scope", "This app has read-only access to this space.")
 	}
+	// The app's switches on this space (app_abilities.go), for the checks
+	// of the operation.
+	noteAppGrant(ctx, appGrant{abilities: effectiveAbilities(storedAbilities(consent, stored), access), grantID: id.GrantID, userID: id.UserID, spaceID: spaceID, owner: owner, app: client})
 	if err := s.reserveOwnedOperation(spaceID, client, write); err != nil {
 		return nil, "", err
 	}
@@ -157,7 +163,7 @@ func (s *Service) listConnectedSpaces(ctx context.Context, id oauthIdentity) (co
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	rows, err := s.ownedDB.db.QueryContext(ctx, `SELECT s.space_id, s.slug, s.name, COALESCE(u.username, ''), gs.permission, s.owner_user_id, m.status, m.agent_permission FROM metatrash_oauth_grant_spaces gs JOIN metatrash_spaces s ON s.space_id = gs.space_id JOIN metatrash_users u ON u.user_id = s.owner_user_id LEFT JOIN metatrash_memberships m ON m.space_id = gs.space_id AND m.user_id = ? WHERE gs.grant_id = ? AND s.provisioning_state = 'ready' ORDER BY s.name, s.space_id LIMIT 200`, id.UserID, id.GrantID)
+	rows, err := s.ownedDB.db.QueryContext(ctx, `SELECT s.space_id, s.slug, s.name, COALESCE(u.username, ''), gs.permission, `+s.ownedDB.abilitiesColumn(ctx)+`, s.owner_user_id, m.status, m.agent_permission FROM metatrash_oauth_grant_spaces gs JOIN metatrash_spaces s ON s.space_id = gs.space_id JOIN metatrash_users u ON u.user_id = s.owner_user_id LEFT JOIN metatrash_memberships m ON m.space_id = gs.space_id AND m.user_id = ? WHERE gs.grant_id = ? AND s.provisioning_state = 'ready' ORDER BY s.name, s.space_id LIMIT 200`, id.UserID, id.GrantID)
 	if err != nil {
 		return result, fmt.Errorf("cannot list connected spaces")
 	}
@@ -166,7 +172,8 @@ func (s *Service) listConnectedSpaces(ctx context.Context, id oauthIdentity) (co
 		var item connectedSpace
 		var slug, consent, ownerID string
 		var status, permission sql.NullString
-		if err := rows.Scan(&item.ID, &slug, &item.Name, &item.Owner, &consent, &ownerID, &status, &permission); err != nil {
+		var stored sql.NullInt64
+		if err := rows.Scan(&item.ID, &slug, &item.Name, &item.Owner, &consent, &stored, &ownerID, &status, &permission); err != nil {
 			return result, fmt.Errorf("cannot list connected spaces")
 		}
 		owner := s.ownedDB.actsFor(ctx, id.UserID, ownerID)
@@ -181,6 +188,7 @@ func (s *Service) listConnectedSpaces(ctx context.Context, id oauthIdentity) (co
 		if s.ownedDB.gateFor(ctx, id.UserID, ownerID) != nil {
 			continue // held back by an extension (SpaceGate); opening it says why
 		}
+		item.Permissions = effectiveAbilities(storedAbilities(consent, stored), item.Access).names()
 		item.Space = item.ID
 		if item.Owner != "" {
 			item.Space = item.Owner + "/" + slug

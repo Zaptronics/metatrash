@@ -53,6 +53,8 @@ type accountDatabase struct {
 	admit func(ctx context.Context, userID, email string) error
 	// invitePermission: the database keeps what an invitation's apps may
 	// do (invitation_permission.go), looked up once.
+	appAbilitiesOnce     sync.Once // app permission switches (app_abilities.go)
+	appAbilities         bool
 	invitePermissionOnce sync.Once
 	invitePermission     bool
 	// solo: the database keeps solo spaces (solo_spaces.go), looked up once.

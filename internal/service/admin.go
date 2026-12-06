@@ -769,6 +769,7 @@ var accountGrants = []string{
 	"metatrash_space_usage SELECT", "metatrash_space_usage INSERT", "metatrash_space_usage DELETE",
 	"metatrash_space_usage UPDATE (git_bytes)", "metatrash_space_usage UPDATE (file_bytes)", "metatrash_space_usage UPDATE (file_objects)",
 	"metatrash_space_usage UPDATE (git_measured_at)", "metatrash_space_usage UPDATE (files_measured_at)",
+	"metatrash_oauth_grant_spaces UPDATE (permission)", "metatrash_oauth_grant_spaces UPDATE (abilities)",
 	"metatrash_working_files SELECT", "metatrash_working_files INSERT", "metatrash_working_files DELETE",
 	"metatrash_working_files UPDATE (mode)", "metatrash_working_files UPDATE (base_state)", "metatrash_working_files UPDATE (base_text)", "metatrash_working_files UPDATE (text)",
 	"metatrash_working_files UPDATE (pending)", "metatrash_working_files UPDATE (conflict)", "metatrash_working_files UPDATE (note)", "metatrash_working_files UPDATE (dirty_since)", "metatrash_working_files UPDATE (updated_at)",

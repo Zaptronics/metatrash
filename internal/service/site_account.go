@@ -223,6 +223,8 @@ type siteAccountBody struct {
 	Cap      string            `json:"cap"`
 	Agent    string            `json:"agent"`
 	Spaces   map[string]string `json:"spaces"`
+	// Permissions are an app's switches on one space (apps/{id}/permissions).
+	Permissions []string `json:"permissions"`
 	// Security (0.81.0, site_security.go).
 	Attestation string `json:"attestation"`
 	Transports  string `json:"transports"`

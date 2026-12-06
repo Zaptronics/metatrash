@@ -131,7 +131,7 @@ func TestOAuthProtectedMCPAgainstDatabase(t *testing.T) {
 	if init.status != 200 || !strings.Contains(init.result["instructions"].(string), "Call spaces first") {
 		t.Fatalf("initialize: %d %v", init.status, init.result)
 	}
-	if list := w.mcp(token, "tools/list", map[string]any{}, ""); len(list.result["tools"].([]any)) != 20 {
+	if list := w.mcp(token, "tools/list", map[string]any{}, ""); len(list.result["tools"].([]any)) != 22 {
 		t.Fatalf("tools: %v", list.result)
 	}
 	spaces := w.tool(token, "spaces", map[string]any{}, "")["spaces"].([]any)
@@ -293,7 +293,7 @@ func TestOAuthAccountManagementAgainstDatabase(t *testing.T) {
 	services := func() string {
 		return siteCall(w, "GET", "/api/v1/site/account/services", "", session, "").Body.String()
 	}
-	if body := services(); !strings.Contains(body, `"connectURL":"https://metatrash.com/mcp/account"`) || !strings.Contains(body, `{"name":"Owner notes","access":"read and write"}`) || !strings.Contains(body, `{"name":"Shared plans","access":"read and write"}`) || !strings.Contains(body, `"host":"claude.ai","kind":"MCP"`) {
+	if body := services(); !strings.Contains(body, `"connectURL":"https://metatrash.com/mcp/account"`) || !strings.Contains(body, `"name":"Owner notes","access":"read and write"`) || !strings.Contains(body, `"name":"Shared plans","access":"read and write"`) || !strings.Contains(body, `"host":"claude.ai","kind":"MCP"`) {
 		t.Fatalf("connected apps: %s", body)
 	}
 	// The space owner lowers the member's app permission from the sharing page.
@@ -318,7 +318,7 @@ func TestOAuthAccountManagementAgainstDatabase(t *testing.T) {
 	}
 	state := w.tool(token, "list", map[string]any{"space": w.joinID}, "")["state"]
 	w.tool(token, "write", map[string]any{"space": w.joinID, "path": "a.md", "text": "x", "ifInState": state}, "insufficient_scope")
-	if body := services(); !strings.Contains(body, `{"name":"Shared plans","access":"read only"}`) {
+	if body := services(); !strings.Contains(body, `"name":"Shared plans","access":"read only"`) {
 		t.Fatal("lowered permission not shown on connected apps")
 	}
 	// Revoke from Settings → Services ends the connection at once.

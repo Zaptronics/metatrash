@@ -260,12 +260,20 @@ func (r *repository) checkLocks(ctx context.Context, files map[string]record, pa
 		levels["inherit"] = stronger(levels["inherit"], lockAgents)
 	}
 	// A person can always lift locks, and only a person sets or lifts a
-	// delete lock (0.108.0) or changes public (0.121.0).
-	levels["locked"] = lockAgents
-	levels["deleteLock"] = lockAgents
-	// What a space shared on the web shows (0.121.0): people only, so an
-	// agent can't open a table or the History to everyone.
-	levels["public"] = lockAgents
+	// delete lock (0.108.0) or changes public (0.121.0): what a space shared
+	// on the web shows, so an agent can't open a table or the History to
+	// everyone. Since 0.122.0 a connected app the person gave the
+	// spaceSettings switch may change them too (app_abilities.go), except a
+	// lock at "everyone", which stays a person's to lift.
+	if w != writerPerson && appGrantOf(ctx) != nil && hasAbility(ctx, abSpaceSettings) {
+		if err := keepsEveryoneLocks(path, before["locked"], after["locked"]); err != nil {
+			return err
+		}
+	} else {
+		for key := range privilegedKeys {
+			levels[key] = stronger(levels[key], lockAgents)
+		}
+	}
 	if isOutsider(ctx) && before["public"] != after["public"] {
 		// Someone changing the public space as a visitor can't open its
 		// tables or History to everyone, themselves included.
@@ -331,4 +339,22 @@ func submittedVia(ctx context.Context) string {
 		app = string(r[:80])
 	}
 	return app + " (agent)"
+}
+
+// keepsEveryoneLocks refuses a change of locked that adds, changes or removes
+// an entry at "everyone" being lifted or weakened: only a person lifts those.
+func keepsEveryoneLocks(path, before, after string) error {
+	var was, now lockMap
+	if before != "" {
+		_ = json.Unmarshal([]byte(before), &was)
+	}
+	if after != "" {
+		_ = json.Unmarshal([]byte(after), &now)
+	}
+	for name, level := range was {
+		if level == lockEveryone && now[name] != lockEveryone {
+			return problem(403, "locked_setting", fmt.Sprintf("%s: %q is locked for everyone; only a person can lift that lock (through Metatrash Sync or Slate Viewer).", path, name))
+		}
+	}
+	return nil
 }

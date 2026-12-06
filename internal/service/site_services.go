@@ -29,8 +29,13 @@ import (
 // agent (its endpoint receives the files folder actions read).
 
 type siteAppSpace struct {
+	ID     string `json:"id"`
 	Name   string `json:"name"`
 	Access string `json:"access"`
+	// App permissions (0.122.0): the switches on now, and those the person
+	// may turn on.
+	Permissions []string `json:"permissions"`
+	Allowed     []string `json:"allowed"`
 }
 
 type siteApp struct {
@@ -109,6 +114,9 @@ type siteServices struct {
 	GitHub      *siteGitHub `json:"github,omitempty"`
 	Fresh       bool        `json:"fresh,omitempty"`
 	Unavailable []string    `json:"unavailable,omitempty"`
+	// AppPermissions says the server can change apps' switches
+	// (deploy/account-app-permissions.sql applied).
+	AppPermissions bool `json:"appPermissions,omitempty"`
 }
 
 type siteAppSpaceChoice struct {
@@ -208,7 +216,7 @@ func (h *httpAdapter) serveSiteServices(w http.ResponseWriter, r *http.Request, 
 
 	// Writes.
 	known := n == 1 && parts[0] == "agents" ||
-		n == 3 && parts[0] == "apps" && id(1) && (parts[2] == "spaces" || parts[2] == "revoke") ||
+		n == 3 && parts[0] == "apps" && id(1) && (parts[2] == "spaces" || parts[2] == "revoke" || parts[2] == "permissions") ||
 		n == 3 && parts[0] == "agents" && id(1) && siteAgentActions[parts[2]] ||
 		n == 3 && parts[0] == "actions" && id(1) && parts[2] == "optin" ||
 		n == 3 && parts[0] == "optins" && id(1) && parts[2] == "optout" ||
@@ -246,6 +254,10 @@ func (h *httpAdapter) serveSiteServices(w http.ResponseWriter, r *http.Request, 
 			err = h.changeAppSpaces(ctx, user, session, parts[1], choices)
 		}
 		value.Notice = "app-spaces"
+	case parts[0] == "apps" && parts[2] == "permissions":
+		route = "app-permissions"
+		err = h.setAppPermissions(ctx, user, session, parts[1], body.Space, body.Permissions)
+		value.Notice = "app-permissions"
 	case parts[0] == "apps":
 		err = h.revokeApp(ctx, user, parts[1])
 		value.Notice = "app-revoked"
@@ -285,13 +297,14 @@ func (h *httpAdapter) siteServicesState(ctx context.Context, user userAccount, s
 	out.Fresh, _ = h.service.accounts.sessionFresh(session, time.Now())
 	if h.oauth != nil {
 		out.Apps = &siteApps{ConnectURL: h.oauth.mcpResource, List: []siteApp{}}
+		out.AppPermissions = h.service.ownedDB != nil && h.service.ownedDB.appAbilitiesReady(ctx)
 		if apps, err := h.connectedApps(ctx, user); err != nil {
 			out.Unavailable = append(out.Unavailable, "apps")
 		} else {
 			for _, a := range apps {
 				item := siteApp{ID: a.ID, Name: a.Name, Host: a.Host, Kind: a.Kind, Created: a.Created, LastUsed: a.LastUsed, Spaces: []siteAppSpace{}}
 				for _, s := range a.Spaces {
-					item.Spaces = append(item.Spaces, siteAppSpace{Name: s.Name, Access: s.Access})
+					item.Spaces = append(item.Spaces, siteAppSpace{ID: s.ID, Name: s.Name, Access: s.Access, Permissions: s.Permissions.names(), Allowed: s.Allowed.names()})
 				}
 				out.Apps.List = append(out.Apps.List, item)
 			}

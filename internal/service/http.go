@@ -557,6 +557,11 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 		sendError(w, err)
 		return
 	}
+	// A connected app's switches on the space (app_abilities.go).
+	if err := needAbility(r.Context(), opAbility(op, r.URL.Query().Get("path"), sqlText, r.Method)); err != nil {
+		sendError(w, err)
+		return
+	}
 	if isOutsider(r.Context()) && (op == "history" || r.URL.Query().Has("revision")) {
 		// History is the members' unless the space opens it (public_access.go).
 		p, err := h.service.publicSettings(r.Context(), repo)

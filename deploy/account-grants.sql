@@ -70,3 +70,5 @@ GRANT SELECT, INSERT, DELETE ON metatrash.metatrash_working_files TO 'metatrash_
 GRANT UPDATE (mode, base_state, base_text, text, pending, conflict, note, dirty_since, updated_at)
     ON metatrash.metatrash_working_files TO 'metatrash_accounts'@'localhost';
 GRANT SELECT ON metatrash.metatrash_schema_components TO 'metatrash_accounts'@'localhost';
+-- 0.122.0: app permission switches (deploy/account-app-permissions.sql first).
+GRANT UPDATE (permission, abilities) ON metatrash.metatrash_oauth_grant_spaces TO 'metatrash_accounts'@'localhost';

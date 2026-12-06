@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.122.0 - App permissions: what each connected app may do in each space (2026-12-07)
+
+Dave, 2026-12-07 (thread "Adversary data-exfiltration sweep"): connected apps need finer permissions, including a privileged one to change settings and a highest one to change app permissions. Dave chose what the settings switch covers: locks, sharing on the web, what visitors see, time zone; members stay people-only. Tier: Core. With Slate Viewer 0.71.0, after Company 0.96.111.
+
+- **Nine switches per app per space** (`app_abilities.go`, new; docs/app-permissions.md): readFiles, writeFiles, deleteFiles, readTables, changeRows, manageTables, folderSettings, spaceSettings, appPermissions. Stored in `metatrash_oauth_grant_spaces.abilities`; NULL keeps the defaults, so every app keeps what it had. Checked at every MCP tool, REST call, module tool and upload, for SQL by statement (rows vs tables) and for settings by key (`locks.go`).
+- **spaceSettings**: the app may change `locked`, `deleteLock` and `public` (never an `everyone` lock), and with the owner's app sharing and time zone through the new `space_settings` tool.
+- **appPermissions**: the new `app_permissions` tool lists the person's apps on a space and sets another app's ordinary switches; never its own, never the privileged ones.
+- **Settings → Services** (`site_services.go`, `account_apps.go`): each app's spaces carry `id`, `permissions` and `allowed`; `POST .../services/apps/{id}/permissions {space, permissions}` sets them. Turning on needs a sign-in within 10 minutes; privileged switches email the person.
+- **Database**: `deploy/account-app-permissions.sql` (additive column) and `deploy/account-grants.sql` (UPDATE (permission, abilities)). Without them the switches stay at their defaults.
+- Tests: `TestAbilityBasics`, `TestAppPermissionsAgainstDatabase`. See docs/release-0.122.0.md.
+
 ## 0.121.0 - Security sweep: SQL in safe mode, what a space shared on the web shows (2026-12-07)
 
 Dave, 2026-12-07, after the outside-adversary sweep (thread "Adversary data-exfiltration sweep", report in the Company repo's notes/security-sweep-2026-12-06.md): fix S-01, and make going public say and decide exactly what is shared. Tier: Core. With Slate Viewer 0.70.0, for Company 0.96.111.

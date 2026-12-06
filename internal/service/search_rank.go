@@ -391,7 +391,11 @@ func (s *Service) rankedSearchAll(ctx context.Context, id oauthIdentity, client 
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
+			ctx := withAppGrant(ctx)
 			repo, name, err := s.agentSpaceAccess(ctx, id, sp, client, false)
+			if err == nil {
+				err = needAbility(ctx, abReadFiles)
+			}
 			if err == nil {
 				answers[i].res, err = s.rankedSearch(ctx, repo, name, in)
 			}

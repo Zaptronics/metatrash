@@ -10,7 +10,7 @@
     "endpoint": "/mcp",
     "tools": "tools/list exposes tools only; tools/call uses the shared service.",
     "accountEndpoint": "/mcp/account",
-    "accountTools": "The OAuth endpoint adds the spaces, pull, pending, push, submit and upload tools. Space arguments there are 'public' or the owner/slug names returned by spaces; space IDs are also accepted. Results name owned spaces by owner/slug. The anonymous /mcp endpoint accepts configured space names only."
+    "accountTools": "The OAuth endpoint adds the spaces, pull, pending, push, submit, upload, space_settings and app_permissions tools. Space arguments there are 'public' or the owner/slug names returned by spaces; space IDs are also accepted. Results name owned spaces by owner/slug. The anonymous /mcp endpoint accepts configured space names only."
   },
   "authentication": {
     "public": "No key required.",
@@ -2397,6 +2397,11 @@
                     "read_only",
                     "read_write"
                   ]
+                },
+                "permissions": {
+                  "type": "array",
+                  "items": {"type": "string", "enum": ["readFiles", "writeFiles", "deleteFiles", "readTables", "changeRows", "manageTables", "folderSettings", "spaceSettings", "appPermissions"]},
+                  "description": "What this app may do in the space (app permissions, set under Settings → Services); absent for the public space."
                 }
               },
               "required": [
@@ -3147,6 +3152,90 @@
             "description": "What to do with the ticket, in words, and what to do if the address can't be reached."
           }
         }
+      }
+    },
+    {
+      "name": "space_settings",
+      "description": "Read or change a space's sharing (private, or readable by anyone on the web) and time zone. Needs the spaceSettings app permission, which only the person who connected this app gives, under Settings → Services; changing needs an app of the space's owner. Locks (locked, deleteLock) and what web visitors see (public: tables and History) are keys of the root .metatrash.json, which an app with spaceSettings may also change. Making a space readable on the web emails its owner.",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "space": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,47}(/[a-z0-9][a-z0-9-]{0,47})?$",
+            "description": "owner/slug from spaces, or public."
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "private",
+              "web"
+            ],
+            "description": "private: owner and members only; web: anyone with the link reads current files."
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "IANA name such as Pacific/Auckland; empty for the server's."
+          }
+        },
+        "required": [
+          "space"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "app_permissions",
+      "description": "List the apps this app's person connected to a space, with what each may do there; with app and permissions, set another app's permissions on the space. Needs the appPermissions app permission, which only the person gives, under Settings → Services. An app never changes its own permissions and never gives spaceSettings or appPermissions (those stay as the person set them). Each change emails the person.",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "space": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,47}(/[a-z0-9][a-z0-9-]{0,47})?$",
+            "description": "owner/slug from spaces, or public."
+          },
+          "app": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$",
+            "description": "An app's id from the list."
+          },
+          "permissions": {
+            "type": "array",
+            "maxItems": 7,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "readFiles",
+                "writeFiles",
+                "deleteFiles",
+                "readTables",
+                "changeRows",
+                "manageTables",
+                "folderSettings"
+              ]
+            },
+            "description": "All of the app's permissions on the space."
+          }
+        },
+        "required": [
+          "space"
+        ],
+        "additionalProperties": false
       }
     }
   ]

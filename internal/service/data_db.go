@@ -635,6 +635,10 @@ func (s *Service) writeSQL(ctx context.Context, r *repository, space, database s
 	if err := s.checkOutsiderWrite(ctx, r, db, database, stmt); err != nil {
 		return SQLWriteResult{}, err
 	}
+	// A connected app: rows need changeRows, anything else manageTables.
+	if err := needAbility(ctx, sqlAbility(stmt.verb)); err != nil {
+		return SQLWriteResult{}, err
+	}
 	m := s.databases.writeLock(key + "/" + database)
 	m.Lock()
 	defer m.Unlock()

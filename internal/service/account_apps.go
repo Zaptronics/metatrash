@@ -13,10 +13,14 @@ import (
 type connectedApp struct {
 	ID, Name, Host, Kind, Created, LastUsed string
 	Spaces                                  []connectedAppSpace
+	canWrite                                bool // approved with write scope
 }
 
 type connectedAppSpace struct {
-	Name, Access string
+	ID, Name, Access string
+	// Permissions are the app's switches as they work now; Allowed are the
+	// ones the person may turn on (app_abilities.go, 0.122.0).
+	Permissions, Allowed ability
 }
 
 func formatUnix(value int64) string {
@@ -33,7 +37,7 @@ func (h *httpAdapter) connectedApps(ctx context.Context, user userAccount) ([]co
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	now := time.Now().Unix()
-	rows, err := db.db.QueryContext(ctx, "SELECT grant_id, client_id, client_name, resource, created_at, last_used_at FROM metatrash_oauth_grants WHERE user_id = ? AND expires_at > ? ORDER BY created_at, grant_id LIMIT 50", user.ID, now)
+	rows, err := db.db.QueryContext(ctx, "SELECT grant_id, client_id, client_name, resource, scope, created_at, last_used_at FROM metatrash_oauth_grants WHERE user_id = ? AND expires_at > ? ORDER BY created_at, grant_id LIMIT 50", user.ID, now)
 	if err != nil {
 		return nil, fmt.Errorf("cannot list connections")
 	}
@@ -41,9 +45,9 @@ func (h *httpAdapter) connectedApps(ctx context.Context, user userAccount) ([]co
 	index := map[string]int{}
 	for rows.Next() {
 		var app connectedApp
-		var clientID, resource string
+		var clientID, resource, scope string
 		var created, used int64
-		if err := rows.Scan(&app.ID, &clientID, &app.Name, &resource, &created, &used); err != nil {
+		if err := rows.Scan(&app.ID, &clientID, &app.Name, &resource, &scope, &created, &used); err != nil {
 			rows.Close()
 			return nil, fmt.Errorf("cannot list connections")
 		}
@@ -55,6 +59,7 @@ func (h *httpAdapter) connectedApps(ctx context.Context, user userAccount) ([]co
 			app.Kind = "REST"
 		}
 		app.Created, app.LastUsed = formatUnix(created), formatUnix(used)
+		app.canWrite = scope == scopeReadWrite
 		index[app.ID] = len(apps)
 		apps = append(apps, app)
 	}
@@ -66,7 +71,7 @@ func (h *httpAdapter) connectedApps(ctx context.Context, user userAccount) ([]co
 	if len(apps) == 0 {
 		return apps, nil
 	}
-	rows, err = db.db.QueryContext(ctx, `SELECT g.grant_id, s.space_id, s.name, gs.permission, s.owner_user_id, m.status, m.agent_permission FROM metatrash_oauth_grants g JOIN metatrash_oauth_grant_spaces gs ON gs.grant_id = g.grant_id JOIN metatrash_spaces s ON s.space_id = gs.space_id LEFT JOIN metatrash_memberships m ON m.space_id = gs.space_id AND m.user_id = g.user_id WHERE g.user_id = ? AND g.expires_at > ? AND s.provisioning_state = 'ready' ORDER BY s.name, s.space_id LIMIT 2000`, user.ID, now)
+	rows, err = db.db.QueryContext(ctx, `SELECT g.grant_id, s.space_id, s.name, gs.permission, `+db.abilitiesColumn(ctx)+`, s.owner_user_id, m.status, m.agent_permission FROM metatrash_oauth_grants g JOIN metatrash_oauth_grant_spaces gs ON gs.grant_id = g.grant_id JOIN metatrash_spaces s ON s.space_id = gs.space_id LEFT JOIN metatrash_memberships m ON m.space_id = gs.space_id AND m.user_id = g.user_id WHERE g.user_id = ? AND g.expires_at > ? AND s.provisioning_state = 'ready' ORDER BY s.name, s.space_id LIMIT 2000`, user.ID, now)
 	if err != nil {
 		return nil, fmt.Errorf("cannot list connection spaces")
 	}
@@ -74,7 +79,8 @@ func (h *httpAdapter) connectedApps(ctx context.Context, user userAccount) ([]co
 	for rows.Next() {
 		var grantID, spaceID, name, consent, ownerID string
 		var status, permission sql.NullString
-		if err := rows.Scan(&grantID, &spaceID, &name, &consent, &ownerID, &status, &permission); err != nil {
+		var stored sql.NullInt64
+		if err := rows.Scan(&grantID, &spaceID, &name, &consent, &stored, &ownerID, &status, &permission); err != nil {
 			return nil, fmt.Errorf("cannot list connection spaces")
 		}
 		i, ok := index[grantID]
@@ -92,12 +98,23 @@ func (h *httpAdapter) connectedApps(ctx context.Context, user userAccount) ([]co
 				access = "no access now"
 			}
 		}
-		if effective := effectiveAccess(oauthIdentity{UserID: user.ID, Scope: scopeReadWrite}, consent, owner, status, permission); effective == "read_write" {
+		effective := effectiveAccess(oauthIdentity{UserID: user.ID, Scope: scopeReadWrite}, consent, owner, status, permission)
+		if effective == "read_write" {
 			access = "read and write"
 		} else if effective == "read_only" {
 			access = "read only"
 		}
-		apps[i].Spaces = append(apps[i].Spaces, connectedAppSpace{Name: name, Access: access})
+		item := connectedAppSpace{ID: spaceID, Name: name, Access: access, Permissions: effectiveAbilities(storedAbilities(consent, stored), effective)}
+		// What the person may turn on: what they could give the app as
+		// consent (their own access to the space and the app's scope).
+		item.Allowed = abReadOnly
+		if apps[i].canWrite && (owner || status.String == "active" && permission.String == "read_write") {
+			item.Allowed = abAll
+		}
+		if effective == "" {
+			item.Allowed = 0
+		}
+		apps[i].Spaces = append(apps[i].Spaces, item)
 	}
 	return apps, rows.Err()
 }

@@ -501,6 +501,10 @@ CREATE TABLE IF NOT EXISTS metatrash_working_files (
         REFERENCES metatrash_users (user_id) ON DELETE RESTRICT ON UPDATE RESTRICT,
     CONSTRAINT metatrash_working_files_mode CHECK (mode IN ('autosave', 'draft'))
 ) ENGINE=InnoDB;
+-- 0.122.0: each connected app's switches on each space (also deploy/account-app-permissions.sql
+-- for existing databases; additive, so the schema version stays 25).
+ALTER TABLE metatrash_oauth_grant_spaces
+    ADD COLUMN IF NOT EXISTS abilities SMALLINT UNSIGNED NULL;
 INSERT INTO metatrash_account_meta VALUES (1,25,'empty');
 CREATE TABLE IF NOT EXISTS metatrash_schema_components (
  component VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,

@@ -63,7 +63,7 @@ func registeredToolGroup(name string) bool {
 
 // coreToolNames are names module tools may not take.
 func coreToolNames() map[string]bool {
-	names := map[string]bool{"spaces": true, "pull": true, "pending": true, "push": true, "submit": true, "configure": true}
+	names := map[string]bool{"spaces": true, "pull": true, "pending": true, "push": true, "submit": true, "configure": true, "upload": true, "space_settings": true, "app_permissions": true}
 	for _, n := range runnerToolNames {
 		names[n] = true
 	}
@@ -251,7 +251,15 @@ func (h *httpAdapter) addModuleMCPTools(server *mcp.Server) {
 			}
 			call := extension.ToolCall{UserID: id.UserID, Agent: extension.AgentApp, Args: req.Params.Arguments,
 				Open: func(ctx context.Context, space string, write bool) (extension.SpaceFiles, error) {
+					ctx = withAppGrant(ctx)
 					repo, name, err := h.service.agentSpaceAccess(ctx, id, space, identity.client, write)
+					if err == nil {
+						need := abReadFiles
+						if write {
+							need |= abWriteFiles
+						}
+						err = needAbility(ctx, need)
+					}
 					if err != nil {
 						return nil, err
 					}

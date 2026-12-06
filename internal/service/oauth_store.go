@@ -221,6 +221,7 @@ func (db *accountDatabase) saveGrant(ctx context.Context, userID string, client 
 		}
 	}
 	var existing string
+	var previous map[string]grantSwitches
 	err = tx.QueryRowContext(ctx, "SELECT grant_id FROM metatrash_oauth_grants WHERE user_id = ? AND client_id = ? AND resource = ? FOR UPDATE", userID, client.ID, resource).Scan(&existing)
 	unix := now.Unix()
 	expires := now.Add(idle).Unix()
@@ -229,6 +230,9 @@ func (db *accountDatabase) saveGrant(ctx context.Context, userID string, client 
 		grantID = existing
 		if _, err := tx.ExecContext(ctx, "UPDATE metatrash_oauth_grants SET client_name = ?, scope = ?, updated_at = ?, expires_at = ? WHERE grant_id = ?", client.Name, scope, unix, expires, grantID); err != nil {
 			return "", "", fmt.Errorf("cannot update connection")
+		}
+		if previous, err = db.grantSwitchesKept(ctx, tx, grantID); err != nil {
+			return "", "", err
 		}
 		if _, err := tx.ExecContext(ctx, "DELETE FROM metatrash_oauth_grant_spaces WHERE grant_id = ?", grantID); err != nil {
 			return "", "", fmt.Errorf("cannot update connection")
@@ -241,7 +245,14 @@ func (db *accountDatabase) saveGrant(ctx context.Context, userID string, client 
 		return "", "", fmt.Errorf("cannot read connection")
 	}
 	for i, choice := range selected {
-		if _, err := tx.ExecContext(ctx, "INSERT INTO metatrash_oauth_grant_spaces (grant_id, space_id, member_user_id, permission) VALUES (?, ?, ?, ?)", grantID, choice.SpaceID, members[i], choice.Permission); err != nil {
+		insert, args := "INSERT INTO metatrash_oauth_grant_spaces (grant_id, space_id, member_user_id, permission) VALUES (?, ?, ?, ?)", []any{grantID, choice.SpaceID, members[i], choice.Permission}
+		// Connecting the app again keeps the ordinary switches the person
+		// narrowed; the privileged ones are given again on the website.
+		if kept := previous[choice.SpaceID].keptFor(choice.Permission); kept.Valid {
+			kept.Int64 &^= int64(abPrivileged)
+			insert, args = "INSERT INTO metatrash_oauth_grant_spaces (grant_id, space_id, member_user_id, permission, abilities) VALUES (?, ?, ?, ?, ?)", append(args, kept.Int64)
+		}
+		if _, err := tx.ExecContext(ctx, insert, args...); err != nil {
 			return "", "", fmt.Errorf("cannot save connection spaces")
 		}
 	}
@@ -351,14 +362,32 @@ func (db *accountDatabase) changeGrantSpaces(ctx context.Context, userID, grantI
 	if wantWrite && scope != scopeReadWrite {
 		return problem(409, "conflict", "This app was connected read-only. To let it write, connect it again from the app.")
 	}
+	switches := db.appAbilitiesReady(ctx)
 	for i, choice := range selected {
+		// The app's switches (0.122.0) outlive a change of its access that
+		// keeps it on the space: kept while the access stays, narrowed to
+		// reading when it drops to read_only, and back to the defaults when
+		// it rises to read_write.
+		var kept sql.NullInt64
+		if switches {
+			var was grantSwitches
+			err := tx.QueryRowContext(ctx, "SELECT permission, abilities FROM metatrash_oauth_grant_spaces WHERE grant_id = ? AND space_id = ?", grantID, choice.SpaceID).Scan(&was.permission, &was.stored)
+			if err != nil && err != sql.ErrNoRows {
+				return fmt.Errorf("cannot update connection spaces")
+			}
+			kept = was.keptFor(choice.Permission)
+		}
 		if _, err := tx.ExecContext(ctx, "DELETE FROM metatrash_oauth_grant_spaces WHERE grant_id = ? AND space_id = ?", grantID, choice.SpaceID); err != nil {
 			return fmt.Errorf("cannot update connection spaces")
 		}
 		if choice.Permission == "none" {
 			continue
 		}
-		if _, err := tx.ExecContext(ctx, "INSERT INTO metatrash_oauth_grant_spaces (grant_id, space_id, member_user_id, permission) VALUES (?, ?, ?, ?)", grantID, choice.SpaceID, members[i], choice.Permission); err != nil {
+		insert, args := "INSERT INTO metatrash_oauth_grant_spaces (grant_id, space_id, member_user_id, permission) VALUES (?, ?, ?, ?)", []any{grantID, choice.SpaceID, members[i], choice.Permission}
+		if kept.Valid {
+			insert, args = "INSERT INTO metatrash_oauth_grant_spaces (grant_id, space_id, member_user_id, permission, abilities) VALUES (?, ?, ?, ?, ?)", append(args, kept.Int64)
+		}
+		if _, err := tx.ExecContext(ctx, insert, args...); err != nil {
 			return fmt.Errorf("cannot update connection spaces")
 		}
 	}
