@@ -666,6 +666,11 @@ func (s *Service) mutate(ctx context.Context, r *repository, space, op string, i
 	}
 	if op == "write" {
 		f.Blob = blobHash([]byte(*in.Text))
+	} else if text, rewritten := texts[dest]; rewritten {
+		// updateLinks rewrote the moved file's own links: answer its new blob
+		// and size, not the ones it had before the move (0.119.2).
+		f = files[dest]
+		f.Blob = blobHash([]byte(text))
 	}
 	m := Mutation{Space: space, OldState: head, NewState: state, File: withBlob(f), Rebased: rebased, Links: linkChange}
 	if op == "move" {
@@ -953,6 +958,10 @@ func (s *Service) page(ctx context.Context, r *repository, space, op string, in 
 			result.Files = append(result.Files, f)
 		}
 		s.markStale(ctx, r, result.Files)
+		// Opening a space lists it: read its links now, so the first rename
+		// or move asking which files link there doesn't wait for every
+		// Markdown file to be read (0.119.2).
+		r.warmLinks(state, files)
 		if end < len(paths) {
 			c.Offset = end
 			result.NextCursor = s.encodeCursor(c)

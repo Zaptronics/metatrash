@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -104,6 +105,49 @@ func TestLoopUploadsLocalSaves(t *testing.T) {
 		for _, line := range logs() {
 			t.Log("mtsync: " + line)
 		}
+	}
+}
+
+// A file saved while a pass runs, after the pass's own scan, is still a
+// change for the loop: it was taken for one already handled when the loop
+// scanned again after the pass, and never went up (0.119.2; the CI flake).
+func TestSaveDuringPassStillCounts(t *testing.T) {
+	server, _ := testSpace(t)
+	dir := t.TempDir()
+	h := newHarness(t, server, "writer", dir)
+	saved := false
+	h.s.logf = func(format string, args ...any) {
+		if !saved && strings.HasPrefix(fmt.Sprintf(format, args...), "downloaded ") {
+			saved = true
+			if err := os.WriteFile(filepath.Join(dir, "mine.txt"), []byte("saved mid-pass\n"), 0644); err != nil {
+				t.Error(err)
+			}
+		}
+	}
+	h.sync()
+	if !saved {
+		t.Fatal("the pass downloaded nothing")
+	}
+	if _, ok := h.s.seen["mine.txt"]; ok {
+		t.Fatal("the save made during the pass counts as already seen")
+	}
+	if _, ok := h.s.seen["AGENTS.md"]; !ok {
+		t.Fatalf("the pass's own download is missing from what it saw: %v", h.s.seen)
+	}
+	local, _, err := h.s.scan()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if maps.Equal(local, h.s.seen) {
+		t.Fatal("the next scan would find nothing to do")
+	}
+	// The pass after it uploads the save and leaves nothing behind.
+	h.sync()
+	if text, err := h.agent.read(context.Background(), "mine.txt", ""); err != nil || text != "saved mid-pass\n" {
+		t.Fatalf("not uploaded: %q %v", text, err)
+	}
+	if local, _, _ = h.s.scan(); !maps.Equal(local, h.s.seen) {
+		t.Fatalf("a quiet folder still looks changed:\n%v\n%v", local, h.s.seen)
 	}
 }
 

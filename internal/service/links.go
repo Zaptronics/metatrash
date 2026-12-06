@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 )
 
 // Links between files (0.116.0, small bugs item 17 b and c).
@@ -238,6 +239,39 @@ func (r *repository) fileLinks(ctx context.Context, f record) ([]rawLink, string
 	linkCache.byBlob[f.Blob] = links
 	linkCache.Unlock()
 	return links, text, nil
+}
+
+// linksWarming lets one space at a time read its links in the background, so
+// spaces opened together don't all read the disk at once.
+var linksWarming = make(chan struct{}, 1)
+
+// warmLinks reads the links of files (the space at state) into the index in
+// the background, once per state, so a later links lookup or move finds them
+// there (0.119.2; it used to wait for the first lookup). Files read before
+// cost nothing: the index keeps them by content.
+func (r *repository) warmLinks(state string, files map[string]record) {
+	if state == "" || r.linksWarm.Swap(state) == state {
+		return
+	}
+	go func() {
+		linksWarming <- struct{}{}
+		defer func() { <-linksWarming }()
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		defer cancel()
+		for p, f := range files {
+			if r.closed.Load() || ctx.Err() != nil {
+				return
+			}
+			if !linkable(p, f) {
+				continue
+			}
+			if _, _, err := r.fileLinks(ctx, f); err != nil {
+				// Left for the lookup that needs it, which reports the error.
+				r.linksWarm.Store("")
+				return
+			}
+		}
+	}()
 }
 
 // linkable reports a file whose links the index reads: Markdown text, not a

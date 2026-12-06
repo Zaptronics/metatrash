@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.119.2 - Small bugs: moves answer the file as it is, agents told where uploads work, links ready sooner, mtsync keeps saves made during a pass (2026-12-06)
+
+Dave's next small-bugs batch (thread "Zap the next small bugs batch"), with Slate Viewer 0.68.1 and Slate 0.31.1. Tier: Core (each is something one person running their own instance needs). Built on 0.119.1, which is not released on its own.
+
+- **A move with `updateLinks` answers the moved file as it is now** (`service.go` mutate): when the move also rewrote the moved file's own links, the answer's `file.blob` and `file.bytes` were still the ones from before the move, so an agent holding that blob was refused as stale on its next edit. Found in an agent check, 2026-12-05.
+- **`upload` tells agents where a ticket works** (`mcp_upload.go`, `api/tool-schema.json`): the PUT has to come from a computer that has the file and can reach the site, which a cloud sandbox often can't; the note says so and suggests the person's own computer. The inline ceiling it offers is now a practical few hundred KB (at most 300 KB) instead of three quarters of the request limit ("about 98304 KB"), since an agent writes every base64 character into its own call.
+- **Links are ready when a space opens** (`links.go` `warmLinks`): listing a space now reads its Markdown files' links into the index in the background, once per state and one space at a time, so the first rename or move asking "which files link here?" doesn't wait for every file to be read. Before, the index filled only on the first lookup.
+- **mtsync no longer loses a save made while a pass runs** (`cmd/mtsync/watch.go`, `sync.go`): after each pass the loop took a fresh scan of the folder as "what the pass saw", so a file saved after the pass's own scan (while it downloaded or saved its state) counted as already handled and never went up until it changed again. The loop now compares with what the pass actually saw plus the files it wrote itself (`pass.seen`). This was the real cause of the `TestLoopUploadsLocalSaves` failures on the Windows and macOS CI runners (0.91.0, 0.92.0, 0.117.0), where a pass's last steps are slow enough for the test's save to land in between; the test's timeout is unchanged.
+- Tests: `TestMoveUpdatesMarkdownLinks` checks the answered blob and size; `TestListWarmsLinks`; `TestSaveDuringPassStillCounts` saves a file in the middle of a pass and checks the next pass uploads it.
+
 ## 0.119.1 - Autosave works in the public space (2026-12-06)
 
 - **Working files in the public space** (`site_api.go` `siteSpaceLevel`): a spaces.json space such as the public one answered no access level to the working files routes, so every keep was refused as "You can read this space but not change it". The website's dot turned red and leaving the file asked to save. Anyone signed in now gets `read_write` there, as for the site's other writes; signed out stays `read_only`. Found by Dave on collumii.com, 2026-12-06.

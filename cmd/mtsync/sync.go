@@ -106,6 +106,8 @@ type syncer struct {
 	// a save in progress is not sent half written.
 	settle time.Duration
 	cache  map[string]localEntry
+	// seen is the folder as the last completed pass left it (pass.seen).
+	seen map[string]localFile
 	// warned remembers refused uploads by path and blob, so a refusal is
 	// reported once and retried only after the file changes.
 	warned      map[string]string
@@ -386,6 +388,9 @@ type pass struct {
 	// is left for a later pass, so the next pass must list the space again.
 	deferred bool
 	changed  bool
+	// touched holds the paths this pass itself wrote, replaced or removed in
+	// the folder, so the loop can tell them from saves made during the pass.
+	touched map[string]bool
 }
 
 // cycle runs one pass. The space's side comes from the changes since the
@@ -393,7 +398,7 @@ type pass struct {
 // listing on the first pass, after an unfinished one, or when the server
 // can't give changes.
 func (s *syncer) cycle(ctx context.Context) error {
-	p := &pass{syncer: s, ctx: ctx, remote: map[string]remoteFile{}}
+	p := &pass{syncer: s, ctx: ctx, remote: map[string]remoteFile{}, touched: map[string]bool{}}
 	known := false
 	if s.st.State != "" && s.st.Virtual {
 		var err error
@@ -434,7 +439,40 @@ func (s *syncer) cycle(ctx context.Context) error {
 		// .metatrash.json, which the next pass then hears of as changes.
 		s.st.State = p.snapshot
 	}
-	return s.save()
+	if err := s.save(); err != nil {
+		return err
+	}
+	s.seen = p.seen()
+	return nil
+}
+
+// seen is the folder as this pass leaves it, for the loop to compare later
+// scans with: the scan the pass started from, with the paths the pass itself
+// wrote or removed as they are now. A file saved here while the pass ran is
+// left out (0.119.2), so the next scan finds it; taking a fresh scan instead
+// took such a save for one already handled, and it never went up (the
+// TestLoopUploadsLocalSaves failures on Windows and macOS CI, where a pass's
+// last steps are slow enough for the test's save to land in between).
+func (p *pass) seen() map[string]localFile {
+	seen := make(map[string]localFile, len(p.local))
+	for path, f := range p.local {
+		if !p.touched[path] {
+			seen[path] = f
+		}
+	}
+	if len(p.touched) == 0 {
+		return seen
+	}
+	now, _, err := p.scan()
+	if err != nil {
+		return nil
+	}
+	for path := range p.touched {
+		if f, ok := now[path]; ok {
+			seen[path] = f
+		}
+	}
+	return seen
 }
 
 // remoteFromChanges builds the space's side from the last agreed files and
@@ -755,6 +793,7 @@ func (p *pass) pullChange(path string, lf localFile, rf remoteFile) error {
 		if err := os.Remove(p.full(path)); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
+		p.touched[path] = true
 		p.pruneDirs(path)
 		delete(p.cache, path)
 		p.agree(path)
@@ -848,6 +887,7 @@ func (p *pass) downloadVirtual(path string, rf remoteFile) error {
 	if err := renameRetry(tmp, full); err != nil {
 		return err
 	}
+	p.touched[path] = true
 	// The next scan hashes it, once.
 	delete(p.cache, path)
 	return nil
@@ -861,6 +901,7 @@ func (p *pass) writeLocal(path string, b []byte) error {
 	if err := writeFileAtomic(full, b, 0644); err != nil {
 		return err
 	}
+	p.touched[path] = true
 	if info, err := os.Stat(full); err == nil {
 		p.cache[path] = localEntry{size: info.Size(), mtime: info.ModTime(), file: hashes(b)}
 	}
@@ -1036,6 +1077,7 @@ func (p *pass) restoreLocked(path string, lf localFile, rf remoteFile, why strin
 	if err := renameRetry(p.full(path), p.full(copyPath)); err != nil {
 		return err
 	}
+	p.touched[path], p.touched[copyPath] = true, true
 	delete(p.cache, path)
 	p.logf("%s; your version is now %s", why, copyPath)
 	return p.pullChange(path, localFile{}, rf)
@@ -1064,6 +1106,7 @@ func (p *pass) conflict(path string, lf localFile, rf remoteFile) error {
 	if err := renameRetry(p.full(path), p.full(copyPath)); err != nil {
 		return err
 	}
+	p.touched[path], p.touched[copyPath] = true, true
 	delete(p.cache, path)
 	p.logf("conflict: %s changed here and in the space; your version is now %s", path, copyPath)
 	return p.pullChange(path, localFile{}, rf)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestParseLinks(t *testing.T) {
@@ -77,6 +78,10 @@ func TestMoveUpdatesMarkdownLinks(t *testing.T) {
 	if got := read("start/setup.md"); got != "# Setup\nSee [the FAQ](../guide/faq.md#top) and [home](../index.md).\n" {
 		t.Fatalf("moved file: %q", got)
 	}
+	// The answer describes the moved file as it is now, not before (0.119.2).
+	if now := mustFiles(t, owned)["start/setup.md"]; m.File.Blob != now.Blob || m.File.Bytes != now.Bytes || m.File.Bytes != int64(len(read("start/setup.md"))) {
+		t.Fatalf("answered file %s %d, stored %s %d", m.File.Blob, m.File.Bytes, now.Blob, now.Bytes)
+	}
 	if got := read("guide/faq.md"); got != "# FAQ\nBack to [setup](../start/setup.md).\n" {
 		t.Fatalf("faq: %q", got)
 	}
@@ -98,5 +103,35 @@ func TestMoveUpdatesMarkdownLinks(t *testing.T) {
 	}
 	if got := read("start/setup.md"); !strings.Contains(got, "(../docs/guide/faq.md#top)") {
 		t.Fatalf("setup after folder move: %q", got)
+	}
+}
+
+// Listing a space (opening it) reads its links in the background, so the
+// first links lookup doesn't read every Markdown file itself (0.119.2).
+func TestListWarmsLinks(t *testing.T) {
+	_, owned, do := folderFilesHarness(t)
+	agent := context.Background()
+	text := func(s string) *string { return &s }
+	do(agent, "write", Input{Path: "notes/warm.md", Text: text("# Warm\nSee [a](a.md) and [b](b.md).\n")}, "")
+	blob := mustFiles(t, owned)["notes/warm.md"].Blob
+	linkCache.Lock()
+	delete(linkCache.byBlob, blob)
+	linkCache.Unlock()
+	do(agent, "list", Input{}, "")
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		linkCache.Lock()
+		links, ok := linkCache.byBlob[blob]
+		linkCache.Unlock()
+		if ok {
+			if len(links) != 2 {
+				t.Fatalf("links read: %+v", links)
+			}
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("listing the space did not read its links")
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }

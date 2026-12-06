@@ -47,6 +47,9 @@ type repository struct {
 	configBlobs configCache
 	// snapshots holds immutable, decorated indexes; callers receive deep copies.
 	snapshots snapshotCache
+	// linksWarm is the state whose links the index last read in the
+	// background, or is reading (warmLinks, 0.119.2).
+	linksWarm atomic.Value
 	// committed, when set, hears of every commit (old and new state), so
 	// folder actions can queue jobs (Service.agentCommitted).
 	committed func(ctx context.Context, old, state string)

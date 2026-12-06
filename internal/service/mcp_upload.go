@@ -191,10 +191,11 @@ func (h *httpAdapter) mcpUpload(ctx context.Context, req *mcp.CallToolRequest) (
 		MaxBytes:          maxVirtualBytes,
 		Example:           fmt.Sprintf("curl -sS -X PUT -H 'Authorization: Bearer %s' --data-binary @FILE '%s'", secret, target),
 		ExamplePowerShell: fmt.Sprintf("Invoke-RestMethod -Method Put -Uri '%s' -Headers @{Authorization = 'Bearer %s'} -InFile 'FILE'", target, secret),
-		Note: fmt.Sprintf("Run one example from a shell or code tool on the computer that has the file, with FILE replaced by its path; "+
+		Note: fmt.Sprintf("Run one example from a shell or code tool on a computer that has the file and can reach %s, with FILE replaced by its path; "+
 			"the answer is the same as write's. The ticket works once, for %s in %s, until %s. "+
-			"If your tools can't reach %s, call upload again with the file in content as base64 instead (up to about %d KB).",
-			args.Path, space, now.Add(uploadTicketLife).UTC().Format(time.RFC3339), h.publicOrigin, repo.limits.MaxRequestBytes*3/4>>10),
+			"A cloud sandbox often can't reach %s: if the PUT can't connect, run it on the person's own computer, "+
+			"or for a small file (up to about %d KB) call upload again with the file in content as base64 instead.",
+			h.publicOrigin, args.Path, space, now.Add(uploadTicketLife).UTC().Format(time.RFC3339), h.publicOrigin, practicalInlineBytes(repo.limits.MaxRequestBytes)>>10),
 	}
 	return mcpValue(answer, nil)
 }
@@ -290,4 +291,17 @@ func (s *Service) grantLive(ctx context.Context, id oauthIdentity) bool {
 	var one int
 	err := s.ownedDB.db.QueryRowContext(lookup, `SELECT 1 FROM metatrash_oauth_grants WHERE grant_id = ? AND user_id = ? AND expires_at > ?`, id.GrantID, id.UserID, time.Now().Unix()).Scan(&one)
 	return err == nil
+}
+
+// practicalInlineCap bounds the size the upload answer suggests sending as
+// base64 in content (0.119.2). The space's request limit allows far more, but
+// an agent has to write every base64 character into its own tool call, so a
+// few hundred KB is what works in practice.
+const practicalInlineCap = 300 << 10
+
+func practicalInlineBytes(maxRequest int64) int64 {
+	if n := maxRequest * 3 / 4; n < practicalInlineCap {
+		return n
+	}
+	return practicalInlineCap
 }

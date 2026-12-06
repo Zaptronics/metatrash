@@ -57,7 +57,9 @@ func (s *syncer) loop(ctx context.Context, interval time.Duration, once bool) er
 				failures = 0
 				// A pass that left something for later keeps State empty.
 				dirty = s.st.State == ""
-				lastScan, _, _ = s.scan()
+				// What the pass saw and wrote, not a fresh scan: a save made
+				// while it ran must still count as a change (0.119.2).
+				lastScan = s.seen
 			}
 		}
 		select {
