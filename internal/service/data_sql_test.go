@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -187,5 +188,52 @@ func TestExecuteSQLPinnedAgent(t *testing.T) {
 	}
 	if text, isError := call("SELECT * FROM finance_pay"); !isError || strings.Contains(text, "100") {
 		t.Fatalf("pinned agent read another folder: %s", text)
+	}
+}
+
+// TestExecuteSQLDotLines: a line of query text starting with "." is refused
+// before DuckDB runs, and every run that holds query text is in safe mode,
+// where the program's own commands are off (0.121.0, security sweep S-01).
+func TestExecuteSQLDotLines(t *testing.T) {
+	s := openPublicTestService(t)
+	ctx := context.Background()
+	r := s.repos["public"]
+	s.sql = testSQLEngine(t)
+	for _, bad := range []string{
+		"SELECT 1\n.read x.sql",
+		"SELECT 1\n   .output out.txt",
+		"SELECT 1\n\t.shell true",
+		".tables",
+		"SELECT 'a\n.read x' AS v",
+		"SELECT 1 -- note\n.system true",
+		"SELECT 1 /* \n.once x */",
+		"SELECT 1\r\n.read x",
+	} {
+		v, err := s.executeSQL(ctx, r, "public", "", "", bad)
+		var p *Error
+		if !errors.As(err, &p) || p.Code != "sql_error" || !strings.Contains(p.Message, `start with "."`) {
+			t.Errorf("%q: %v %v", bad, v, err)
+		}
+		if _, err := s.executeSQLPage(ctx, r, "public", bad, &sqlPage{Size: 10}); err == nil {
+			t.Errorf("page %q accepted", bad)
+		}
+	}
+	// A page's search text can't bring one in either.
+	if _, err := s.executeSQLPage(ctx, r, "public", "SELECT 1 AS n", &sqlPage{Size: 10, Search: "x\n.read y", Columns: []string{"n"}}); err == nil {
+		t.Error("page search with a dot line accepted")
+	}
+	// A dot later in a line is SQL as usual.
+	if _, err := s.executeSQL(ctx, r, "public", "", "", "SELECT 1.5 AS n,\n  2 AS m"); err != nil {
+		t.Fatal(err)
+	}
+	// The runs that hold query text are in safe mode.
+	dir := t.TempDir()
+	for _, cmd := range []string{".read " + dir + "/x.sql", ".output " + dir + "/o.txt", ".shell true", ".system true"} {
+		if _, err := s.sql.run(ctx, dir, sqlMemory, cmd+"\nSELECT 1 AS n;\n"); err == nil {
+			t.Errorf("%s ran outside safe mode", cmd)
+		}
+	}
+	if entries, _ := os.ReadDir(dir); len(entries) != 0 {
+		t.Errorf("safe-mode run left files: %v", entries)
 	}
 }

@@ -179,10 +179,15 @@ path or an older DuckDB. Without `sql`, nothing changes.
 What each query is allowed: DuckDB on its own is not a sandbox, so every run
 is locked down before the query starts. The sources the query names are
 written as CSV files into a new folder (from the files at head, only sources
-the caller may read) and become views; DuckDB may touch files only in that
-folder, can't install or load extensions, has its memory and threads capped,
-and can't change those settings (`lock_configuration`). DuckDB's own parser
-checks, in a run of its own, that the SQL is one SELECT. The process gets an
+the caller may read) and loaded into a database file there, by a run that
+holds no query text and may touch files only in that folder. The query then
+runs on that database file alone, read-only, in DuckDB's safe mode
+(`-safe`, 0.121.0): no file or shell access, and none of the program's own
+dot-commands (`.read`, `.output`, `.shell` ...). Query text with a line that
+starts with `.` is refused before anything runs. DuckDB can't install or
+load extensions, has its memory and threads capped, and can't change those
+settings (`lock_configuration`). DuckDB's own parser checks, in a safe-mode
+run of its own, that the SQL is one SELECT. The process gets an
 empty environment and a time limit, its output is capped, and the folder is
 removed afterwards. Nothing a SELECT does changes the space. DuckDB never
 opens the space's database: Go copies the tables a query names into the

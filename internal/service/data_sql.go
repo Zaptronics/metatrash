@@ -25,12 +25,17 @@ import (
 // sandbox by itself; each run is locked down before the query starts:
 //
 //   - the sources the query names are written as CSV files into a new
-//     folder, from the files at head, and become views by their logical
-//     names; nothing else of the space is on disk there;
-//   - file access is limited to that folder (allowed_directories,
-//     enable_external_access false), extensions can't be installed or
-//     loaded, memory and threads are capped, and lock_configuration stops
-//     the query changing any of it;
+//     folder, from the files at head, and loaded (by a run with no query
+//     text in it, file access limited to that folder) into a database
+//     file in the same folder, as tables by their logical names; nothing
+//     else of the space is on disk there;
+//   - the query itself runs in DuckDB's safe mode (-safe, 0.121.0) on
+//     that database file, read-only: no file or shell access at all, and
+//     none of the program's dot-commands (.read, .output, .shell ...).
+//     Query text with a line starting with "." is refused before anything
+//     runs. Extensions can't be installed or loaded, memory and threads
+//     are capped, and lock_configuration stops the query changing any of
+//     it;
 //   - the SQL must be one SELECT (or WITH ... SELECT), checked by DuckDB's
 //     own parser in a run of its own, before the real run;
 //   - the process gets an empty environment, a time limit, and a cap on
@@ -249,6 +254,20 @@ func sqlQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") +
 // sqlIdent is a quoted SQL identifier.
 func sqlIdent(s string) string { return `"` + strings.ReplaceAll(s, `"`, `""`) + `"` }
 
+// dotLine reports query text with a line whose first non-blank character
+// is ".": the DuckDB program would read such a line as one of its own
+// commands, not as SQL, so it is refused before anything runs (0.121.0).
+func dotLine(sql string) bool {
+	for _, line := range strings.Split(sql, "\n") {
+		if strings.HasPrefix(strings.TrimLeft(line, " \t\r\f\v"), ".") {
+			return true
+		}
+	}
+	return false
+}
+
+const dotLineRefusal = "SQL: a line can't start with \".\"; join it to the line before."
+
 func sqlUnavailable() *Error {
 	return problem(503, "sql_unavailable", "SQL is not turned on for this server (global.sql in the spaces configuration). The query tool reads the same sources.")
 }
@@ -276,6 +295,9 @@ func (s *Service) executeSQL(ctx context.Context, r *repository, space, scope, d
 	if strings.ContainsRune(sql, 0) {
 		return nil, invalid("sql can't hold a NUL character.")
 	}
+	if dotLine(sql) {
+		return nil, problem(400, "sql_error", dotLineRefusal)
+	}
 	st := sortSQL(sql)
 	if st.write {
 		if scope != "" {
@@ -301,6 +323,9 @@ func (s *Service) executeSQLPage(ctx context.Context, r *repository, space, sql 
 	}
 	if sql == "" || len(sql) > maxSQLText || strings.ContainsRune(sql, 0) {
 		return SQLResult{}, invalid(fmt.Sprintf("sql is one SELECT of at most %d characters.", maxSQLText))
+	}
+	if dotLine(sql) {
+		return SQLResult{}, problem(400, "sql_error", dotLineRefusal)
 	}
 	if sortSQL(sql).write {
 		return SQLResult{}, problem(400, "sql_error", "SQL: a dashboard card only reads; send one SELECT.")
@@ -352,6 +377,10 @@ func (s *Service) readSQL(ctx context.Context, r *repository, space, scope, sql 
 	if page != nil {
 		wrapped = page.wrap(sql)
 	}
+	if dotLine(wrapped) {
+		// A page's search or filter text with a line break in it.
+		return SQLResult{}, problem(400, "sql_error", dotLineRefusal)
+	}
 
 	select {
 	case s.sql.running <- struct{}{}:
@@ -376,8 +405,8 @@ func (s *Service) readSQL(ctx context.Context, r *repository, space, scope, sql 
 		return SQLResult{}, err
 	}
 
-	// One SELECT, by DuckDB's parser, with no files and nothing turned on.
-	check, err := s.sql.run(ctx, dir, s.sql.lockdown(sources)+"SELECT json_serialize_sql("+sqlQuote(wrapped)+")::VARCHAR AS j;\n")
+	// One SELECT, by DuckDB's parser, in safe mode with no files.
+	check, err := s.sql.run(ctx, dir, sqlMemory, s.sql.limits()+"SELECT json_serialize_sql("+sqlQuote(wrapped)+")::VARCHAR AS j;\n")
 	if err != nil {
 		return SQLResult{}, err
 	}
@@ -431,7 +460,7 @@ func (s *Service) readSQL(ctx context.Context, r *repository, space, scope, sql 
 				fmt.Fprintf(&script, "CREATE SCHEMA IF NOT EXISTS %s;\n", sqlIdent(src.Database))
 				view = sqlIdent(src.Database) + "." + view
 			}
-			fmt.Fprintf(&script, "CREATE VIEW %s AS SELECT * FROM read_csv(%s, header = true, auto_detect = false, delim = ',', quote = '\"', escape = '\"', new_line = '\\n', nullstr = '\\N', allow_quoted_nulls = false, columns = {%s});\n", view, sqlQuote(file), strings.Join(cols, ", "))
+			fmt.Fprintf(&script, "CREATE TABLE %s AS SELECT * FROM read_csv(%s, header = true, auto_detect = false, delim = ',', quote = '\"', escape = '\"', new_line = '\\n', nullstr = '\\N', allow_quoted_nulls = false, columns = {%s});\n", view, sqlQuote(file), strings.Join(cols, ", "))
 			result.Sources = append(result.Sources, src.Name)
 			continue
 		}
@@ -448,16 +477,27 @@ func (s *Service) readSQL(ctx context.Context, r *repository, space, scope, sql 
 			return SQLResult{}, err
 		}
 		if len(rows.fields) == 0 {
-			fmt.Fprintf(&script, "CREATE VIEW %s AS SELECT NULL AS empty WHERE false;\n", sqlIdent(src.Name))
+			fmt.Fprintf(&script, "CREATE TABLE %s AS SELECT NULL AS empty WHERE false;\n", sqlIdent(src.Name))
 		} else {
-			fmt.Fprintf(&script, "CREATE VIEW %s AS SELECT * FROM read_csv(%s, header = true, auto_detect = true, sample_size = -1);\n", sqlIdent(src.Name), sqlQuote(file))
+			fmt.Fprintf(&script, "CREATE TABLE %s AS SELECT * FROM read_csv(%s, header = true, auto_detect = true, sample_size = -1);\n", sqlIdent(src.Name), sqlQuote(file))
 		}
 		result.Sources = append(result.Sources, src.Name)
 	}
 	sort.Strings(result.Sources)
-	// Views are bound when created, before the lockdown; they read their
-	// files, inside the allowed folder, when the query runs.
-	out, err := s.sql.run(ctx, dir, script.String()+s.sql.lockdown(sources)+"DESCRIBE "+wrapped+";\n"+wrapped+";\n")
+	// The sources go into a database file by a run that holds no query
+	// text, file access limited to the sources folder; the query then runs
+	// in safe mode on that file alone, read-only.
+	db := filepath.Join(dir, "query.duckdb")
+	load := s.sql.lockdown(sources) + script.String() + "CHECKPOINT;\n"
+	if dotLine(load) {
+		// Only a name (a table's, a column's) with a line break in it can
+		// put a line starting with "." here.
+		return SQLResult{}, problem(400, "sql_error", "SQL: a source's or column's name holds a line break; rename it.")
+	}
+	if _, err := s.sql.run(ctx, dir, db, load); err != nil {
+		return SQLResult{}, err
+	}
+	out, err := s.sql.run(ctx, dir, db+sqlReadOnly, s.sql.limits()+"DESCRIBE "+wrapped+";\n"+wrapped+";\n")
 	if err != nil {
 		return SQLResult{}, err
 	}
@@ -508,7 +548,8 @@ func (s *Service) readSQL(ctx context.Context, r *repository, space, scope, sql 
 	return result, nil
 }
 
-// lockdown is the settings every run starts its query with.
+// lockdown is the settings the run that loads the sources starts with: file
+// access only to the sources folder.
 func (e *sqlEngine) lockdown(sources string) string {
 	return "SET autoinstall_known_extensions = false;\n" +
 		"SET autoload_known_extensions = false;\n" +
@@ -520,10 +561,38 @@ func (e *sqlEngine) lockdown(sources string) string {
 		"SET lock_configuration = true;\n"
 }
 
+// limits is the settings a safe-mode run starts with: safe mode has already
+// turned off file access.
+func (e *sqlEngine) limits() string {
+	return "SET autoinstall_known_extensions = false;\n" +
+		"SET autoload_known_extensions = false;\n" +
+		"SET memory_limit = '" + fmt.Sprint(e.cfg.MemoryMB) + "MB';\n" +
+		"SET threads = 1;\n" +
+		"SET lock_configuration = true;\n"
+}
+
+// What run opens: sqlMemory is an in-memory database in safe mode; a path
+// ending in sqlReadOnly is that database file in safe mode, read-only; any
+// other path is that file, read-write and not in safe mode, for loading the
+// sources only (its script never holds query text).
+const (
+	sqlMemory   = ":memory:"
+	sqlReadOnly = "?readonly"
+)
+
 // run runs one script and returns what it printed. A script stops at its
 // first error, which comes back as sql_error without the folder's path.
-func (e *sqlEngine) run(ctx context.Context, dir, script string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, e.cfg.DuckDB, "-json", "-bail", ":memory:")
+func (e *sqlEngine) run(ctx context.Context, dir, database, script string) ([]byte, error) {
+	args := []string{"-json", "-bail"}
+	switch {
+	case database == sqlMemory:
+		args = append(args, "-safe", sqlMemory)
+	case strings.HasSuffix(database, sqlReadOnly):
+		args = append(args, "-safe", "-readonly", strings.TrimSuffix(database, sqlReadOnly))
+	default:
+		args = append(args, database)
+	}
+	cmd := exec.CommandContext(ctx, e.cfg.DuckDB, args...)
 	cmd.Dir = dir
 	cmd.Env = []string{"HOME=" + dir}
 	cmd.Stdin = strings.NewReader(script)
