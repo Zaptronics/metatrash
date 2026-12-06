@@ -324,6 +324,16 @@ func (s *Service) siteSpaceLevel(ctx context.Context, user userAccount, signedIn
 		if sc.Visibility != "public" {
 			return nil, "", notFound
 		}
+		if level != nil {
+			// Anyone signed in may change the public space (0.119.1: the
+			// working files routes ask for the level and got none, so
+			// autosave was refused there).
+			*level = "read_only"
+			if signedIn {
+				*level = "read_write"
+			}
+			return s.repos[space], space, nil
+		}
 		if err := s.Access(space, "", client, write); err != nil {
 			return nil, "", err
 		}

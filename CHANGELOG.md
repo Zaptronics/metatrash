@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.119.1 - Autosave works in the public space (2026-12-06)
+
+- **Working files in the public space** (`site_api.go` `siteSpaceLevel`): a spaces.json space such as the public one answered no access level to the working files routes, so every keep was refused as "You can read this space but not change it". The website's dot turned red and leaving the file asked to save. Anyone signed in now gets `read_write` there, as for the site's other writes; signed out stays `read_only`. Found by Dave on collumii.com, 2026-12-06.
+- Tests: `TestWorkingFilesAgainstDatabase` keeps and commits a working file in the public space, and refuses it signed out.
+
 ## 0.119.0 - Autosave and private drafts on the website (2026-12-06)
 
 Step 1 of the Collumii autosave and live editing design (Company docs/collumii-autosave-live-editing.md, sections 2a and 14), agreed with Dave on 2026-12-06. Tier: Core (one person on their own instance wants their changes safe and committed without remembering to save). With Slate Viewer 0.68.0. Built on 0.118.1 (the demo space reset and its -accounts-config fix).

@@ -219,4 +219,24 @@ func TestWorkingFilesAgainstDatabase(t *testing.T) {
 	if res := siteCall(w, "PUT", owned+"/working?path=other.md", `{"text": "x", "mode": "draft", "ifInState": "`+state5+`"}`, ownerSession, csrf); res.Code != 409 || !strings.Contains(res.Body.String(), "limit_reached") {
 		t.Fatalf("over the limit: %d %s", res.Code, res.Body)
 	}
+
+	// The public space (a spaces.json space) keeps and commits working files
+	// too (0.119.1: it was refused as read only).
+	pub := "/api/v1/site/spaces/public"
+	ps := siteJSON(t, siteCall(w, "GET", pub+"/file?path=AGENTS.md", "", strangerSession, ""))
+	pstate, ptext := ps["state"].(string), ps["file"].(map[string]any)["text"].(string)
+	pbody, _ := json.Marshal(map[string]any{"text": ptext + "\nautosaved in public\n", "mode": "draft", "ifInState": pstate})
+	if res := siteCall(w, "PUT", pub+"/working?path=AGENTS.md", string(pbody), strangerSession, strangerCSRF); res.Code != 200 {
+		t.Fatalf("public put: %d %s", res.Code, res.Body)
+	}
+	if res := siteCall(w, "POST", pub+"/working?path=AGENTS.md", `{"commit": true}`, strangerSession, strangerCSRF); res.Code != 200 {
+		t.Fatalf("public commit: %d %s", res.Code, res.Body)
+	}
+	after := siteJSON(t, siteCall(w, "GET", pub+"/file?path=AGENTS.md", "", strangerSession, ""))
+	if !strings.Contains(after["file"].(map[string]any)["text"].(string), "autosaved in public") {
+		t.Fatal("public commit did not write the file")
+	}
+	if res := siteCall(w, "PUT", pub+"/working?path=AGENTS.md", string(pbody), nil, ""); res.Code != 401 {
+		t.Fatalf("signed-out public put: %d", res.Code)
+	}
 }
