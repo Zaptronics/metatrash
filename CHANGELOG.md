@@ -19,7 +19,7 @@ Dave, 2026-12-07, after the outside-adversary sweep (thread "Adversary data-exfi
 - **What visitors see** (`public_access.go`, new; S-02, S-03): someone reading a space only because it is shared on the web, and everyone in a spaces.json public space, sees tables and History only as the space root's `.metatrash.json` `"public"` allows: `{"history": true, "tables": {"visits": "read", "sales.orders": "write"}}`. Tables are hidden by default (they don't show in `databases`, data sources or SQL); `write` lets signed-in visitors change rows where they may change files (the public space) and nothing more. History hidden: 403 `history_hidden` on history and `revision=`, and the file list says `"history": false`. Only a person who is a member changes `public` (`locks.go`), on the root only.
 - **Share on the web summary** (`GET`/`POST .../publishing`, the website, the owner): counts files, uploaded files and saved versions, lists tables with rows and level, and writes `public`.
 - **Activity** (`activity.go`, S-04): visitors of a web space don't see who is reading or the agents' jobs, and aren't shown as reading.
-- Tests: `TestExecuteSQLDotLines`, `TestPublicConfig`, `TestPublicTablesForOutsiders`, `TestPublicAccessAgainstDatabase`. No database, grant or config change. See docs/release-0.121.0.md.
+- Tests: `TestExecuteSQLDotLines`, `TestPublicConfig`, `TestPublicTablesForOutsiders`, `TestPublicAccessAgainstDatabase`. No database, grant or config change. See docs/released/release-0.121.0.md.
 
 ## 0.120.1 - History of a file no commit names answers empty, not 404 (2026-12-06)
 

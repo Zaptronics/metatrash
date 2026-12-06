@@ -2,7 +2,7 @@
 
 Prepared 2026-12-07 by Claude (thread "Adversary data-exfiltration sweep"). Tier: Core (anyone running their own
 instance who connects an AI assistant needs to limit what it can do; an organisation-wide ceiling set by an admin would
-be Enterprise, later). Built on Core 0.121.0 (branch security-sweep); goes out after Company 0.96.111, with Slate Viewer
+be Enterprise, later). Built on Core 0.121.0 (branch security-sweep); ships in Company 0.96.111 (folded in 2026-12-07), with Slate Viewer
 0.71.0. Design: docs/app-permissions.md.
 
 - **Switches** (`internal/service/app_abilities.go`, new): readFiles, writeFiles, deleteFiles, readTables, changeRows,
