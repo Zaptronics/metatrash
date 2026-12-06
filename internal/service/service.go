@@ -1001,8 +1001,10 @@ func (s *Service) page(ctx context.Context, r *repository, space, op string, in 
 		entries = append(entries, HistoryEntry{Revision: parts[0], Path: message[2], Operation: message[1], Timestamp: stamp.UTC().Format(time.RFC3339), By: parseAuthor(body)})
 	}
 	// Deleted files keep their history, ending with the delete entry; an ID
-	// that never appears in this snapshot's log is unknown.
-	if len(entries) == 0 && c.Offset == 0 {
+	// that never appears in this snapshot's log is unknown, unless the file
+	// is there: a reset or a wiped history (0.118.0, 0.120.0) leaves files
+	// whose commits don't name them, and they have no history yet (0.120.0).
+	if len(entries) == 0 && c.Offset == 0 && !hasFileID(files, in.ID) {
 		return nil, missing()
 	}
 	if err := r.markPublished(ctx, state, files, in.ID, entries); err != nil {
@@ -1033,4 +1035,14 @@ func (s *Service) reserveOwnedOperation(space, client string, write bool) error 
 		allowance{"owned:" + space + ":" + kind, spaceLimit, rates.WindowSeconds},
 		allowance{clientBucket, clientLimit, rates.WindowSeconds},
 	)
+}
+
+// hasFileID reports whether files holds a file with id.
+func hasFileID(files map[string]record, id string) bool {
+	for _, f := range files {
+		if f.ID == id {
+			return true
+		}
+	}
+	return false
 }

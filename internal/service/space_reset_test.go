@@ -286,6 +286,14 @@ func TestSpaceReset(t *testing.T) {
 			t.Errorf("%s changed in the fresh history", p)
 		}
 	}
+	// A file the wipe's one commit doesn't name has no history yet: an empty
+	// answer, not "File or revision not found" (0.120.0).
+	if hist, err := s.dispatchRepository(ctx, src, "owner/space", "history", Input{ID: freshFiles["about.md"].ID}); err != nil || len(hist.(HistoryResult).Entries) != 0 {
+		t.Errorf("history after the wipe: %+v %v", hist, err)
+	}
+	if _, err := s.dispatchRepository(ctx, src, "owner/space", "history", Input{ID: strings.Repeat("f", len(freshFiles["about.md"].ID))}); err == nil {
+		t.Error("history of an unknown ID answered")
+	}
 	if out, err := git(ctx, backup, "", nil, "rev-parse", branch); err != nil || strings.TrimSpace(string(out)) != srcHead {
 		t.Errorf("backup head %q %v", out, err)
 	}
