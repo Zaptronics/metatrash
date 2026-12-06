@@ -185,6 +185,12 @@ func (h *httpAdapter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// payment provider's, still work).
 	w.Header().Set("Permissions-Policy", permissionsPolicy)
 	w.Header().Set("Cross-Origin-Opener-Policy", "same-origin-allow-popups")
+	// 0.122.0 (ZAP scan 2026-12-07): no other site may show our answers in a
+	// frame (pages that say DENY or frame-ancestors 'none' keep that), and
+	// browsers keep to HTTPS for a year. The site is always served over HTTPS
+	// (publicOrigin); a browser ignores the header on plain HTTP.
+	w.Header().Set("X-Frame-Options", "SAMEORIGIN")
+	w.Header().Set("Strict-Transport-Security", "max-age=31536000")
 	client := h.client(r)
 	// A separate ingress ceiling covers discovery, malformed routes, and authentication attempts.
 	if err := h.service.rates.reserve(allowance{"ingress", h.ingress.GlobalPerMinute, 60}, allowance{"ingress:" + client, h.ingress.ClientPerMinute, 60}); err != nil {

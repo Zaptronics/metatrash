@@ -22,6 +22,9 @@ be Enterprise, later). Built on Core 0.121.0 (branch security-sweep); ships in C
   `step_up_needed` otherwise); turning on spaceSettings or appPermissions emails the person.
 - **Keeping switches**: Change spaces keeps them while the access stays, narrows them when it drops to read only,
   defaults when it rises; connecting the app again keeps the ordinary ones and drops the privileged ones.
+- **Security headers on every answer** (`http.go`, from the ZAP scan of 2026-12-07): `X-Frame-Options: SAMEORIGIN`
+  (answers that set DENY or `frame-ancestors 'none'` keep them) and `Strict-Transport-Security: max-age=31536000` (no
+  includeSubDomains, no preload).
 - A read-only app can still send forms (readFiles; the `fillForms` lock decides), as before.
 
 **Database** (production, before starting the new binary; additive, the old binary runs with it):

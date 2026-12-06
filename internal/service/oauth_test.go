@@ -229,6 +229,10 @@ func TestOAuthDiscovery(t *testing.T) {
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &meta) != nil || meta["issuer"] != "https://metatrash.com" || meta["client_id_metadata_document_supported"] != true || meta["token_endpoint"] != "https://metatrash.com/oauth/token" || fmt.Sprint(meta["code_challenge_methods_supported"]) != "[S256]" || fmt.Sprint(meta["token_endpoint_auth_methods_supported"]) != "[none]" || meta["authorization_response_iss_parameter_supported"] != true {
 		t.Fatalf("authorization server metadata: %d %s", w.Code, w.Body)
 	}
+	// Every answer (0.122.0): HTTPS for a year; no framing (SAMEORIGIN by default, DENY here).
+	if w.Header().Get("X-Frame-Options") != "DENY" || w.Header().Get("Strict-Transport-Security") != "max-age=31536000" {
+		t.Fatalf("security headers: %v", w.Header())
+	}
 	w = oauthCall(h, "GET", "/.well-known/oauth-protected-resource/mcp/account", nil)
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"resource":"https://metatrash.com/mcp/account"`) || w.Header().Get("Access-Control-Allow-Origin") != "*" {
 		t.Fatalf("protected resource metadata: %s", w.Body)
@@ -236,6 +240,9 @@ func TestOAuthDiscovery(t *testing.T) {
 	// Disabled OAuth exposes none of these routes.
 	s, _, _ := testAccounts(t)
 	plain, _ := s.Handler([]byte(`{"tools":[]}`), nil, "https://metatrash.com")
+	if w := oauthCall(plain, "GET", "/robots.txt", nil); w.Header().Get("X-Frame-Options") != "SAMEORIGIN" || w.Header().Get("Strict-Transport-Security") == "" {
+		t.Fatalf("default security headers: %v", w.Header())
+	}
 	if w := oauthCall(plain, "GET", "/.well-known/oauth-authorization-server", nil); w.Code != 404 {
 		t.Fatal("metadata served while OAuth disabled")
 	}

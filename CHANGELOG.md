@@ -9,6 +9,7 @@ Dave, 2026-12-07 (thread "Adversary data-exfiltration sweep"): connected apps ne
 - **appPermissions**: the new `app_permissions` tool lists the person's apps on a space and sets another app's ordinary switches; never its own, never the privileged ones.
 - **Settings → Services** (`site_services.go`, `account_apps.go`): each app's spaces carry `id`, `permissions` and `allowed`; `POST .../services/apps/{id}/permissions {space, permissions}` sets them. Turning on needs a sign-in within 10 minutes; privileged switches email the person.
 - **Database**: `deploy/account-app-permissions.sql` (additive column) and `deploy/account-grants.sql` (UPDATE (permission, abilities)). Without them the switches stay at their defaults.
+- **Security headers on every answer** (`http.go`, ZAP scan 2026-12-07): `X-Frame-Options: SAMEORIGIN` (pages that say DENY or `frame-ancestors 'none'` keep that) and `Strict-Transport-Security: max-age=31536000`.
 - Tests: `TestAbilityBasics`, `TestAppPermissionsAgainstDatabase`. See docs/release-0.122.0.md.
 
 ## 0.121.0 - Security sweep: SQL in safe mode, what a space shared on the web shows (2026-12-07)
