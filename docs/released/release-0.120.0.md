@@ -6,8 +6,6 @@ Prepared 2026-12-06 by Claude (thread "Reset the public demo space nightly"). Ti
 - `metatrash spaces wipe-history <space> [-before TIME] [-timezone ZONE] [-files PATTERN]` (`mt spaces ...` on the
   server): the running service rewrites the space's history within a minute, keeping its files as they are now.
   The old repository goes to `/var/lib/metatrash/history-backups/`. Guide: docs/space-reset.md "Wiping history".
-- History of a file that no commit names (after a reset or a wipe) answers an empty list, not 404
-  (`service.go`, Dave 2026-12-06; the public space showed "File or revision not found").
 - spaces.json `reset` takes `"history": true`: the reset copies the source's commits, with its own on top.
 
 **After install, on ip-172-31-16-53 only** (the public demo; not needed on testserver):

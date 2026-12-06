@@ -1,13 +1,19 @@
 # Changelog
 
+## 0.120.1 - History of a file no commit names answers empty, not 404 (2026-12-06)
+
+Dave, 2026-12-06, after the public space's history was wiped with 0.120.0 (Company 0.96.109): History showed "File or revision not found". Tier: Core. With Slate Viewer 0.68.2, in Company 0.96.110.
+
+- **History of a file no commit names** (`service.go` history, `hasFileID`): a file's history is found from the commits that name its ID, and a reset's or a wipe's one commit names none, so every file not changed since answered 404 "File or revision not found", which the website showed as an error (in the public space since the nightly resets of 0.118.0). A file that is in the space now answers an empty history; an ID not in the space is still 404.
+- Tests: `TestSpaceReset` asks the history of a file after the wipe (empty) and of an unknown ID (404); it failed before the fix.
+
 ## 0.120.0 - Wipe a space's history; the public demo keeps its source's history (2026-12-06)
 
 Dave, 2026-12-06: the public space's nightly copy of dave-zap/grandiose-bridges should keep history, so visitors can compare versions of files (mock histories to be added later), and the working history in grandiose-bridges must go first. He asked for a generic console command: any space, a date, a selection of files. Tier: Core (one person running their own instance may want to tidy or drop a space's history the same way; no billing, organisation or sign-in provider involved).
 
 - **Resets can keep the source's history** (`space_reset.go` `SpaceReset.History`, `onSourceHistory`): `"history": true` in a spaces.json `reset` copies the source's commits and puts the reset's commit on top. Default unchanged: one commit.
 - **`metatrash spaces wipe-history <space> [-before TIME] [-timezone ZONE] [-files PATTERN]`** (`wipe_history.go`, new; `console`): for an owned space (owner/slug) or a spaces.json space, the running service rewrites the history and keeps the files, IDs and text as they are now. No options: one commit. `-before`: earlier commits squashed into one, later ones kept with their authors, times and messages. `-files` (comma-separated folders, path globs or name globs): only those files' earlier versions go (they hold their version at the cut), and commits left with nothing else are dropped. The old repository is kept in `<data>/history-backups/`. Asked through `<data>/resets/*.wipe`; logged as `wipe history: ...`.
-- **History of a file no commit names** (`service.go` history, Dave 2026-12-06): after a reset or a wiped history, a file whose only commit doesn't list it answered 404 "File or revision not found", which the website showed as an error. It now answers an empty history; an ID not in the space is still 404.
-- Tests: `TestWipeHistory`, `TestSpaceReset` (history reset, wipe of the source, empty history after the wipe), `TestSpacesWipeHistoryAsks`. Guide: docs/space-reset.md. No database or grant change; spaces.json `reset` gains an optional `history` (add it only after the new binary is installed). See docs/release-0.120.0.md.
+- Tests: `TestWipeHistory`, `TestSpaceReset` (history reset, wipe of the source), `TestSpacesWipeHistoryAsks`. Guide: docs/space-reset.md. No database or grant change; spaces.json `reset` gains an optional `history` (add it only after the new binary is installed). See docs/released/release-0.120.0.md.
 
 ## 0.119.2 - Small bugs: moves answer the file as it is, agents told where uploads work, links ready sooner, mtsync keeps saves made during a pass (2026-12-06)
 
