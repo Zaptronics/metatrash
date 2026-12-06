@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -85,7 +86,7 @@ func TestSpaceReset(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	result, err := s.resetFrom(ctx, pub, src, "dave/hr")
+	result, err := s.resetFrom(ctx, pub, src, "dave/hr", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +124,7 @@ func TestSpaceReset(t *testing.T) {
 	if got := pubDo("read", Input{Path: "Marketing/logo.png", Images: true}, "").(ReadResult); got.image == nil {
 		t.Errorf("picture read %+v", got)
 	}
-	// The public space's web addresses send the copies (0.118.1): ?raw for
+	// The public space's web addresses send the copies (0.120.0): ?raw for
 	// a page's pictures, ?download, and the Word file's text as Markdown.
 	h := &httpAdapter{service: s}
 	web := func(target string) *httptest.ResponseRecorder {
@@ -155,7 +156,7 @@ func TestSpaceReset(t *testing.T) {
 	}
 
 	// Notices and forms show there as not done yet; acknowledging and
-	// sending are refused with a reason (0.118.1).
+	// sending are refused with a reason (0.120.0).
 	call := func(method, target, body string, serve func(http.ResponseWriter, *http.Request)) *httptest.ResponseRecorder {
 		t.Helper()
 		r := httptest.NewRequest(method, target, strings.NewReader(body))
@@ -209,7 +210,7 @@ func TestSpaceReset(t *testing.T) {
 
 	// The next reset puts it all back and copies nothing again.
 	puts := objects.puts
-	again, err := s.resetFrom(ctx, pub, src, "dave/hr")
+	again, err := s.resetFrom(ctx, pub, src, "dave/hr", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -238,8 +239,66 @@ func TestSpaceReset(t *testing.T) {
 		t.Error("the sweep removed content the space names")
 	}
 
+	// With history (0.120.0): the source's commits, then the reset's.
+	count := func(repo *repository) int {
+		t.Helper()
+		out, err := git(ctx, repo.path, "", nil, "rev-list", "--count", branch)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n, _ := strconv.Atoi(strings.TrimSpace(string(out)))
+		return n
+	}
+	srcHead, _ := src.head(ctx)
+	if _, err := s.resetFrom(ctx, pub, src, "dave/hr", true); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := count(pub), count(src)+1; got != want || want < 4 {
+		t.Errorf("history reset has %d commits, want %d", got, want)
+	}
+	if out, err := git(ctx, pub.path, "", nil, "rev-parse", branch+"^"); err != nil || strings.TrimSpace(string(out)) != srcHead {
+		t.Errorf("reset commit's parent %q %v, want %s", out, err, srcHead)
+	}
+	if got := pubDo("read", Input{Path: ".metatrash.json"}, "").(ReadResult).File.Text; got != root {
+		t.Errorf("history reset settings %q", got)
+	}
+	if res := web("/spaces/public/Marketing/logo.png?raw"); res.Code != 200 {
+		t.Errorf("picture after history reset %d", res.Code)
+	}
+
+	// A fresh history for the source: one commit, the same files and IDs,
+	// the old repository kept.
+	s.resets.dir = filepath.Join(t.TempDir(), "resets")
+	wiped, err := s.wipeHistory(ctx, src, time.Time{}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	backup := wiped.Backup
+	if count(src) != 1 || wiped.After != 1 || wiped.Before < 4 {
+		t.Errorf("fresh history: %d commits, %+v", count(src), wiped)
+	}
+	_, freshFiles, err := src.snapshot(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for p, f := range srcFiles {
+		if g, ok := freshFiles[p]; !ok || g.ID != f.ID || g.Blob != f.Blob {
+			t.Errorf("%s changed in the fresh history", p)
+		}
+	}
+	if out, err := git(ctx, backup, "", nil, "rev-parse", branch); err != nil || strings.TrimSpace(string(out)) != srcHead {
+		t.Errorf("backup head %q %v", out, err)
+	}
+	if got := w.read("about.md"); got != "# Grandiose Bridges\n" {
+		t.Errorf("about.md after fresh history %q", got)
+	}
+	w.write("about.md", "# Grandiose Bridges Ltd\n")
+	if count(src) != 2 {
+		t.Errorf("a write after the fresh history: %d commits", count(src))
+	}
+
 	// Only an owned space into a spaces.json space.
-	if _, err := s.resetFrom(ctx, src, pub, "public"); err == nil {
+	if _, err := s.resetFrom(ctx, src, pub, "public", false); err == nil {
 		t.Error("reset into an owned space")
 	}
 }

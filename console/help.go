@@ -109,6 +109,13 @@ var helpGroups = []HelpGroup{
                                 spaces.json (such as public) now, instead of at
                                 its next time; the running service does it
                                 within a minute
+  spaces wipe-history <space> [-before TIME] [-timezone ZONE] [-files PATTERN]
+                                wipe a space's history, keeping its files as they
+                                are now: all of it, only commits before TIME
+                                (2026-12-01 or 2026-12-01 15:30, in ZONE, UTC by
+                                default), and/or only files matching PATTERN
+                                (Board/*.md, a folder, or *.md); the old
+                                repository is kept in <data>/history-backups
   <space> is owner/slug or a space ID, or a spaces.json name such as public.
   <who> is an email address, username or user ID. -data defaults to
   /var/lib/metatrash.`},

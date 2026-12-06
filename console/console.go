@@ -41,6 +41,7 @@ var commandUsage = map[string]string{
 	"spaces restore":       "spaces restore <owner/slug|id>",
 	"spaces rename":        "spaces rename <owner/slug|id> <new name> [-slug NEW-SLUG]",
 	"spaces reset":         "spaces reset <name> [-data DIR]",
+	"spaces wipe-history":  "spaces wipe-history <space> [-before TIME] [-timezone ZONE] [-files PATTERN] [-data DIR]",
 	"search-index status":  "search-index status [<space>] [-json] [-config FILE] [-data DIR]",
 	"search-index rebuild": "search-index rebuild <space>|-all [-config FILE] [-data DIR]",
 	"virtual-files check":  "virtual-files check [<space>] [-json] [-data DIR]",
@@ -292,6 +293,9 @@ func spacesCommand(args []string) error {
 	if len(args) > 0 && args[0] == "reset" {
 		return spacesReset(args[1:])
 	}
+	if len(args) > 0 && args[0] == "wipe-history" {
+		return spacesWipeHistory(args[1:])
+	}
 	if len(args) == 0 || args[0] != "list" {
 		printCommandHelp(os.Stderr, "spaces")
 		return fmt.Errorf("spaces needs a subcommand")
@@ -354,6 +358,60 @@ func spacesReset(args []string) error {
 	}
 	fmt.Printf("Asked for a reset of %s: the running service starts it within a minute (journalctl -u metatrash shows \"space reset: %s\").\n", rest[0], rest[0])
 	return nil
+}
+
+// spacesWipeHistory asks the running service to wipe a space's history
+// (0.120.0): all of it, what came before a time, or only some files'. The
+// old repository is kept in <data>/history-backups/.
+func spacesWipeHistory(args []string) error {
+	flags := flag.NewFlagSet("spaces wipe-history", flag.ContinueOnError)
+	_ = accountsConfigFlag(flags)
+	data := flags.String("data", "/var/lib/metatrash", "Persistent data directory")
+	before := flags.String("before", "", "Wipe only commits before this time: 2026-12-01, 2026-12-01 15:30 or RFC 3339")
+	zone := flags.String("timezone", "UTC", "IANA time zone of -before when it has no offset, such as Pacific/Auckland")
+	files := flags.String("files", "", "Wipe only these files' history: comma-separated paths, folders or globs such as Board/*.md or *.md")
+	rest, err := parseArgs(flags, args)
+	if err != nil {
+		return err
+	}
+	if len(rest) != 1 {
+		return fmt.Errorf("usage: metatrash %s", commandUsage["spaces wipe-history"])
+	}
+	q := service.WipeRequest{Space: rest[0], Files: *files}
+	if *before != "" {
+		if q.Before, err = parseWipeTime(*before, *zone); err != nil {
+			return err
+		}
+	}
+	if err := service.RequestWipeHistory(*data, q); err != nil {
+		return err
+	}
+	what := "all of its history"
+	if q.Files != "" {
+		what = "the history of " + q.Files
+	}
+	if !q.Before.IsZero() {
+		what += " before " + q.Before.Format(time.RFC3339)
+	}
+	fmt.Printf("Asked to wipe %s in %s: the running service does it within a minute (journalctl -u 'metatrash*' | grep 'wipe history'). The old repository is kept in %s.\n", what, rest[0], *data+"/history-backups")
+	return nil
+}
+
+// parseWipeTime reads -before: a date, a date and time, or RFC 3339.
+func parseWipeTime(value, zone string) (time.Time, error) {
+	if t, err := time.Parse(time.RFC3339, value); err == nil {
+		return t, nil
+	}
+	loc, err := time.LoadLocation(zone)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("-timezone must be an IANA time zone such as Pacific/Auckland")
+	}
+	for _, layout := range []string{"2006-01-02", "2006-01-02 15:04", "2006-01-02T15:04", "2006-01-02 15:04:05", "2006-01-02T15:04:05"} {
+		if t, err := time.ParseInLocation(layout, value, loc); err == nil {
+			return t, nil
+		}
+	}
+	return time.Time{}, fmt.Errorf("-before %q: use 2026-12-01, 2026-12-01 15:30 or RFC 3339", value)
 }
 
 // spacesRestore makes a space its owner deleted ready again, while it is

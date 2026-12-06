@@ -58,6 +58,10 @@ type SpaceReset struct {
 	Every string `json:"every"`
 	// Timezone is the IANA time zone of Every; UTC when empty.
 	Timezone string `json:"timezone,omitempty"`
+	// History copies the source's history too (0.120.0), so visitors see
+	// how its files came to be and can compare versions. The reset's own
+	// commit goes on top. Without it the space gets one commit.
+	History bool `json:"history,omitempty"`
 }
 
 func (c *SpaceReset) check() error {
@@ -114,6 +118,11 @@ type spaceResets struct {
 // startResets starts a loop for each spaces.json space with a reset.
 func (s *Service) startResets(dataDir string) {
 	s.resets.dir = filepath.Join(dataDir, "resets")
+	s.resets.wg.Add(1)
+	go func() {
+		defer s.resets.wg.Done()
+		s.wipeLoop()
+	}()
 	for name, sc := range s.config.Spaces {
 		if sc.Reset == nil || s.repos[name] == nil {
 			continue
@@ -227,7 +236,7 @@ func (s *Service) resetSpace(ctx context.Context, name string) (resetResult, err
 	if err != nil {
 		return resetResult{}, err
 	}
-	return s.resetFrom(ctx, r, src, sc.Reset.From)
+	return s.resetFrom(ctx, r, src, sc.Reset.From, sc.Reset.History)
 }
 
 // resetSource is the owned space named owner/slug.
@@ -257,7 +266,7 @@ func (s *Service) resetSource(ctx context.Context, from string) (*repository, er
 }
 
 // resetFrom makes r a copy of src as it is now (see the top of this file).
-func (s *Service) resetFrom(ctx context.Context, r, src *repository, from string) (resetResult, error) {
+func (s *Service) resetFrom(ctx context.Context, r, src *repository, from string, history bool) (resetResult, error) {
 	var result resetResult
 	if r.owned || !src.owned || !idPattern.MatchString(src.id) {
 		return result, fmt.Errorf("a reset copies an owned space into a spaces.json space")
@@ -338,8 +347,14 @@ func (s *Service) resetFrom(ctx context.Context, r, src *repository, from string
 	}
 	service := map[string][]byte{defaultLocksPath: locks, resetStatePath: append(rec, '\n')}
 	staged := &repository{path: temp, limits: r.limits}
-	if _, err = staged.commitFiles(ctx, "", copied, texts, service, nil, "Reset from "+from+" at "+short(state)); err != nil {
+	commit, err := staged.commitFiles(ctx, "", copied, texts, service, nil, "Reset from "+from+" at "+short(state))
+	if err != nil {
 		return result, err
+	}
+	if history {
+		if err := onSourceHistory(ctx, temp, src.path, state, commit); err != nil {
+			return result, err
+		}
 	}
 	_, err = s.queued(ctx, r, func() (any, error) {
 		if err := swapRepository(r, temp); err != nil {
@@ -352,6 +367,34 @@ func (s *Service) resetFrom(ctx context.Context, r, src *repository, from string
 	}
 	r.notify()
 	return result, nil
+}
+
+// onSourceHistory puts the reset's commit (in the new repository at temp)
+// on top of the source's history up to state: the same tree and message,
+// with state as its parent.
+func onSourceHistory(ctx context.Context, temp, source, state, commit string) error {
+	const fetched = "refs/heads/reset-source"
+	if _, err := git(ctx, temp, "", nil, "fetch", "--no-tags", "--quiet", source, "+"+branch+":"+fetched); err != nil {
+		return err
+	}
+	defer git(ctx, temp, "", nil, "update-ref", "-d", fetched)
+	if _, err := git(ctx, temp, "", nil, "cat-file", "-e", state+"^{commit}"); err != nil {
+		return fmt.Errorf("the source's state %s is not in its history: %w", short(state), err)
+	}
+	tree, err := git(ctx, temp, "", nil, "rev-parse", commit+"^{tree}")
+	if err != nil {
+		return err
+	}
+	message, err := git(ctx, temp, "", nil, "log", "-1", "--format=%B", commit)
+	if err != nil {
+		return err
+	}
+	b, err := git(ctx, temp, "", message, "commit-tree", strings.TrimSpace(string(tree)), "-p", state)
+	if err != nil {
+		return err
+	}
+	_, err = git(ctx, temp, "", nil, "update-ref", branch, strings.TrimSpace(string(b)), commit)
+	return err
 }
 
 // swapRepository puts the repository at temp in r's place. Called in r's
