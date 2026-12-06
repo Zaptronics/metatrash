@@ -102,6 +102,9 @@ type ListResult struct {
 	// RetryAfterSeconds advises an unchanged after= caller when the server could
 	// not hold its request. The listing remains authoritative and successful.
 	RetryAfterSeconds int `json:"retryAfterSeconds,omitempty"`
+	// History is false when the caller reads the space from the web and
+	// its History is kept to members (0.121.0, public_access.go).
+	History *bool `json:"history,omitempty"`
 }
 
 type Mutation struct {

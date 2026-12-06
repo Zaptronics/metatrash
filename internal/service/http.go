@@ -449,6 +449,17 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 		} else if r.Method == "GET" {
 			op = "convertStatus"
 		}
+	case "publishing":
+		// What sharing the space on the web shows (0.121.0,
+		// public_access.go): the website, for the space's owner.
+		if !siteRequest(r.Context()) {
+			sendError(w, missing())
+			return
+		}
+		allow = "GET, POST"
+		if r.Method == "GET" || r.Method == "POST" {
+			op = "publishing"
+		}
 	case "rerun":
 		// Run a folder action again on its files (0.101.0, rerun.go): the
 		// website only.
@@ -535,7 +546,7 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 			return
 		}
 	}
-	write := op == "write" || op == "edit" || op == "append" || op == "move" || op == "delete" || op == "deleteFolder" || op == "pull" || op == "push" || op == "reviews" || op == "upload" || op == "configure" || op == "rerun" || op == "fromTemplate" || op == "convert" || op == "table_lock" || op == "manage_database" || op == "execute_sql" && sqlNeedsWrite(sqlText)
+	write := op == "write" || op == "edit" || op == "append" || op == "move" || op == "delete" || op == "deleteFolder" || op == "pull" || op == "push" || op == "reviews" || op == "upload" || op == "configure" || op == "rerun" || op == "fromTemplate" || op == "convert" || op == "table_lock" || op == "manage_database" || op == "execute_sql" && sqlNeedsWrite(sqlText) || op == "publishing" && r.Method == "POST"
 	repo, space, err := access(write)
 	if err != nil {
 		var p *Error
@@ -546,7 +557,22 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 		sendError(w, err)
 		return
 	}
+	if isOutsider(r.Context()) && (op == "history" || r.URL.Query().Has("revision")) {
+		// History is the members' unless the space opens it (public_access.go).
+		p, err := h.service.publicSettings(r.Context(), repo)
+		if err != nil {
+			sendError(w, err)
+			return
+		}
+		if !p.historyOpen() {
+			sendError(w, historyRefused())
+			return
+		}
+	}
 	switch op {
+	case "publishing":
+		h.servePublishing(w, r, repo, space)
+		return
 	case "query":
 		h.serveQuery(w, r, repo, space)
 		return
@@ -637,6 +663,14 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 	if err != nil {
 		sendError(w, err)
 		return
+	}
+	if list, ok := value.(ListResult); ok && isOutsider(r.Context()) {
+		// Tells the site app whether to offer History (public_access.go).
+		if p, err := h.service.publicSettings(r.Context(), repo); err == nil && !p.historyOpen() {
+			no := false
+			list.History = &no
+			value = list
+		}
 	}
 	status := 200
 	if result, ok := value.(WriteResult); ok && result.Created {

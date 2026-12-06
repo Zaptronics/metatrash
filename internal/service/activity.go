@@ -357,7 +357,11 @@ func (h *httpAdapter) serveActivity(w http.ResponseWriter, r *http.Request, repo
 		return
 	}
 	var viewer *presenceEntry
-	if _, ok := q["viewing"]; ok && siteRequest(r.Context()) {
+	// Outsiders (a space shared on the web) see conversions only: not who
+	// else is reading, nor the agents' jobs (0.121.0, security sweep S-04),
+	// and they aren't shown to others either.
+	outsider := isOutsider(r.Context())
+	if _, ok := q["viewing"]; ok && siteRequest(r.Context()) && !outsider {
 		viewing := q.Get("viewing")
 		if viewing != "" && !validPath(viewing) {
 			sendError(w, invalid("viewing must be a file's path, or empty."))
@@ -372,6 +376,15 @@ func (h *httpAdapter) serveActivity(w http.ResponseWriter, r *http.Request, repo
 	if err != nil {
 		sendError(w, err)
 		return
+	}
+	if outsider {
+		kept := value.Items[:0]
+		for _, item := range value.Items {
+			if item.Kind != "presence" && item.Kind != "agent" {
+				kept = append(kept, item)
+			}
+		}
+		value.Items = kept
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	sendJSON(w, 200, value)

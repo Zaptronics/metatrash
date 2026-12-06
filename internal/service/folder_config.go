@@ -92,6 +92,10 @@ type folderConfig struct {
 	// "folder" the folder itself, "all" everything in it too. Never
 	// inherited; only people set or lift it.
 	DeleteLock string `json:"deleteLock,omitempty"`
+	// Public is what outsiders of a space shared on the web may see beyond
+	// its current files (0.121.0, public_access.go): its History and its
+	// tables. The space root only; never inherited; only people change it.
+	Public *publicConfig `json:"public,omitempty"`
 }
 
 // Folder orders (sort).
@@ -259,6 +263,11 @@ func parseFolderConfig(text string) (folderConfig, error) {
 			return c, err
 		}
 	}
+	if c.Public != nil {
+		if err := c.Public.check(); err != nil {
+			return c, err
+		}
+	}
 	if c.DeleteLock != "" && c.DeleteLock != deleteLockFolder && c.DeleteLock != deleteLockAll {
 		return c, folderConfigError(fmt.Sprintf("deleteLock must be \"folder\" (the folder itself can't be deleted) or \"all\" (nothing in it can be deleted either), not %q.", c.DeleteLock))
 	}
@@ -408,6 +417,9 @@ func (r *repository) checkFolderConfig(ctx context.Context, files map[string]rec
 	folder := configFolder(path)
 	if folder == "" && c.Inherit != nil && *c.Inherit {
 		return folderConfigError("the space root has no parent folder to inherit from.")
+	}
+	if folder != "" && c.Public != nil {
+		return folderConfigError("public belongs in the space root's settings: it says what a space shared on the web shows beyond its files.")
 	}
 	if f, ok := files[path]; ok && c.PublishedVersion != nil {
 		old, err := r.cachedConfig(ctx, f.Blob)
@@ -610,7 +622,7 @@ func parentFolder(folder string) string {
 // effectiveSettings returns folder's settings with inherited ones filled in,
 // as top-level keys like configKeys. text, when set, stands for the folder's
 // own file. Services, readOnly, publishedVersion, actions, home, sort,
-// deleteLock and inherit itself are never inherited.
+// deleteLock, public and inherit itself are never inherited.
 func (r *repository) effectiveSettings(ctx context.Context, files map[string]record, folder string, text *string) (map[string]string, error) {
 	own := ""
 	if text != nil {
@@ -630,7 +642,7 @@ func (r *repository) effectiveSettings(ctx context.Context, files map[string]rec
 		return nil, err
 	}
 	for k, v := range parent {
-		if _, set := keys[k]; !set && k != "services" && k != "readOnly" && k != "publishedVersion" && k != "actions" && k != "inherit" && k != "home" && k != "sort" && k != "deleteLock" {
+		if _, set := keys[k]; !set && k != "services" && k != "readOnly" && k != "publishedVersion" && k != "actions" && k != "inherit" && k != "home" && k != "sort" && k != "deleteLock" && k != "public" {
 			keys[k] = v
 		}
 	}

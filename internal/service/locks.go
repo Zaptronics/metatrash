@@ -260,9 +260,17 @@ func (r *repository) checkLocks(ctx context.Context, files map[string]record, pa
 		levels["inherit"] = stronger(levels["inherit"], lockAgents)
 	}
 	// A person can always lift locks, and only a person sets or lifts a
-	// delete lock (0.108.0).
+	// delete lock (0.108.0) or changes public (0.121.0).
 	levels["locked"] = lockAgents
 	levels["deleteLock"] = lockAgents
+	// What a space shared on the web shows (0.121.0): people only, so an
+	// agent can't open a table or the History to everyone.
+	levels["public"] = lockAgents
+	if isOutsider(ctx) && before["public"] != after["public"] {
+		// Someone changing the public space as a visitor can't open its
+		// tables or History to everyone, themselves included.
+		return problem(403, "locked_setting", fmt.Sprintf("%s: only the space's owner and members decide what %q opens to visitors.", path, "public"))
+	}
 	for key, level := range levels {
 		if blocks(level, w) && before[key] != after[key] {
 			if level == lockEveryone {

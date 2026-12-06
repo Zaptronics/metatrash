@@ -60,6 +60,7 @@ var siteResources = map[string]string{
 	"activity": "GET", "email": "GET", "query": "POST", "notices": "GET, POST",
 	"data-sources": "GET", "schema": "GET", "sql": "POST", "table-lock": "POST", "databases": "GET, POST",
 	"rerun": "POST", "from-template": "POST", "folder": "DELETE", "convert": "GET, POST",
+	"publishing": "GET, POST",
 }
 
 // siteSpace is one space in the session answer.
@@ -241,7 +242,7 @@ func (h *httpAdapter) serveSiteAPI(w http.ResponseWriter, r *http.Request, clien
 		return
 	}
 
-	ctx := context.WithValue(r.Context(), siteRequestKey{}, true)
+	ctx := withAccessNote(context.WithValue(r.Context(), siteRequestKey{}, true))
 	if signedIn {
 		ctx = h.service.siteUserContext(ctx, user, space, client)
 	}
@@ -324,6 +325,8 @@ func (s *Service) siteSpaceLevel(ctx context.Context, user userAccount, signedIn
 		if sc.Visibility != "public" {
 			return nil, "", notFound
 		}
+		// Everyone in the public space is an outsider (public_access.go).
+		noteOutsider(ctx)
 		if level != nil {
 			// Anyone signed in may change the public space (0.119.1: the
 			// working files routes ask for the level and got none, so
@@ -397,6 +400,7 @@ func (s *Service) siteSpaceLevel(ctx context.Context, user userAccount, signedIn
 		}
 	case visibility == spaceWeb:
 		access = "read_only"
+		noteOutsider(ctx)
 	default:
 		return nil, "", notFound
 	}
@@ -408,6 +412,7 @@ func (s *Service) siteSpaceLevel(ctx context.Context, user userAccount, signedIn
 				return nil, "", err
 			}
 			access = "read_only"
+			noteOutsider(ctx)
 		}
 	}
 	repo := s.ownedRepository(spaceID)

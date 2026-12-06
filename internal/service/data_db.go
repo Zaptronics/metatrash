@@ -340,7 +340,7 @@ func (s *Service) databaseTables(ctx context.Context, r *repository) ([]Database
 		}
 		out = append(out, tables...)
 	}
-	return out, nil
+	return s.visibleTables(ctx, r, out)
 }
 
 func listTables(ctx context.Context, db *sql.DB, database string) ([]DatabaseTable, error) {
@@ -632,6 +632,9 @@ func (s *Service) writeSQL(ctx context.Context, r *repository, space, database s
 	if db == nil {
 		return SQLWriteResult{}, problem(404, "not_found", "This space has no database named "+database+"; its owner adds databases in the space's settings.")
 	}
+	if err := s.checkOutsiderWrite(ctx, r, db, database, stmt); err != nil {
+		return SQLWriteResult{}, err
+	}
 	m := s.databases.writeLock(key + "/" + database)
 	m.Lock()
 	defer m.Unlock()
@@ -794,6 +797,9 @@ func (s *Service) setTableLock(ctx context.Context, r *repository, database, tab
 	if kind, _ := callerKind(ctx); kind != "person" {
 		return DatabaseTable{}, problem(403, "forbidden", "Only a person can lock or release a table.")
 	}
+	if isOutsider(ctx) {
+		return DatabaseTable{}, problem(403, "forbidden", "Only the space's members lock and release tables.")
+	}
 	if hiddenTable(table) {
 		return DatabaseTable{}, missing()
 	}
@@ -883,6 +889,9 @@ func (s *Service) listSpaceDatabases(ctx context.Context, r *repository, space s
 			if d.Tables, err = listTables(ctx, db, name); err != nil {
 				return out, err
 			}
+			if d.Tables, err = s.visibleTables(ctx, r, d.Tables); err != nil {
+				return out, err
+			}
 			if d.Tables == nil {
 				d.Tables = []DatabaseTable{}
 			}
@@ -892,6 +901,12 @@ func (s *Service) listSpaceDatabases(ctx context.Context, r *repository, space s
 					d.Bytes += info.Size()
 				}
 			}
+		}
+		if isOutsider(ctx) && name != spaceDatabaseName && len(d.Tables) == 0 {
+			continue // nothing in it is open to outsiders: not shown
+		}
+		if isOutsider(ctx) {
+			d.Bytes = 0
 		}
 		out.Databases = append(out.Databases, d)
 	}

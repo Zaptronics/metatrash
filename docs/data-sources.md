@@ -77,7 +77,8 @@ REST, on a space's API (key, OAuth or site session):
   a filter's choices. Column names are quoted as names and values as text,
   so a page can't change the query, which runs as any other read.
   Signed out, the site API runs a read on a space shared on the web, as a
-  query card's (0.114.0); a change still needs signing in.
+  query card's (0.114.0); a change still needs signing in. Visitors see only
+  the tables the space opens to them (below, 0.121.0).
 - `POST .../table-lock` with `{"table": "visits", "locked": false}` (people
   only; `"database"` for a database other than main)
 - `GET .../databases`: the space's databases and their tables; `POST
@@ -154,6 +155,27 @@ dropping tables (`agent_no_schema`), or stop agents changing the databases
 at all (`agent_read_only`). People keep Core's rules. `GET .../databases`
 answers the space's current `max`, `maxBytes`, `off`, `agentNoSchema` and
 `agentReadOnly`.
+
+## Spaces shared on the web (0.121.0)
+
+Someone who reads a space only because it is shared on the web (not its
+owner or a member), and everyone in a spaces.json public space, sees a
+table only when the space root's `.metatrash.json` opens it:
+
+```json
+"public": {"history": false, "tables": {"visits": "read", "sales.orders": "write"}}
+```
+
+Tables are named as in SQL (`table` for main's, `database.table` for the
+others). `hidden`, the default for any table not named, means visitors can't
+see it exists: it isn't in `databases`, data sources or SQL. `read` lets
+anyone read its rows. `write` also lets signed-in visitors add, change and
+delete its rows where they may change files (only the public space lets
+them); a write naming a hidden table, or changing a `read` one, is refused,
+and visitors never create, change, drop or lock tables. `history` does the
+same for History (see the space settings). Only a person who is a member
+changes `public`; the website's Settings > Spaces > a space > Share on the
+web shows what is shared and sets it.
 
 ## Turning on SQL
 
