@@ -111,6 +111,7 @@ type Service struct {
 	resets spaceResets
 	// working commits people's autosaved files (working_files.go).
 	working workingTimers
+	live    liveDocuments
 }
 
 // Open provisions missing configured spaces and locks the data directory to one process.
@@ -214,6 +215,7 @@ func (s *Service) Close() {
 	// Autosave commits under way finish (or fail); waiting rows stay in the
 	// database for the next start.
 	s.stopWorking()
+	s.stopLive()
 	// The search index worker stops between batches.
 	s.searchIdx.close()
 	// Automatic pulls see the stop and give up.

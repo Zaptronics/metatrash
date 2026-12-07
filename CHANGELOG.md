@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.123.0 - Live editing on the website; agents see live text (2026-12-07)
+
+Steps 3 to 5 of the Collumii autosave and live editing design (Company docs/collumii-autosave-live-editing.md), Dave 2026-12-07: build the rest to clear the decks. Tier: Core. With Slate 0.32.0 and the Slate Viewer release that turns live mode on.
+
+- **Live documents** (`live_documents.go`, `live_text.go`, new): people with autosave on edit one shared copy of a file and see each other's changes and cursors as they type. The service orders the changes (CodeMirror's collab protocol: changes on an old version are refused, the editor catches up and resends), stores each in the account database before it answers, keeps the text every 100 changes, and commits on the autosave timer as the first person who changed it, with the others in `Co-authored-by:` trailers (history: `with`). Ctrl+S commits at once.
+- **Changes from outside** (agents, mtsync, a draft saved over it) are merged into the live text and sent to the editors; a clash holds the commits until someone keeps the live text or takes the file's. A move or delete ends the document.
+- **Agents see live text**: an agent's read, and any change to a file with uncommitted live changes, commits them first (`liveFlush`); a GitHub push and a folder delete commit the space's.
+- **Site API**: `GET/POST/DELETE /api/v1/site/spaces/{space}/live?path=P` (join, changes after a version with a 25-second wait, send changes and cursor, commit, resolve, leave).
+- **Limits**: 20 editors a file, 2,000 documents a server, 1 MB a request, 2,000 recent changes in memory (an editor further behind opens the file again); an hourly log line with counts.
+- **Database**: `deploy/account-live-documents.sql` (two new tables, additive, schema stays v25; also in `deploy/account-schema.sql`) and `deploy/account-grants.sql`. Until both are applied the routes answer 404 `live_unavailable` and the website autosaves as before.
+- Tests: `TestLiveChanges`, `TestLiveDocumentsAgainstDatabase`. Full suite passes against MariaDB 10.11. See docs/release-0.123.0.md.
+
 ## 0.122.0 - App permissions: what each connected app may do in each space (2026-12-07)
 
 Dave, 2026-12-07 (thread "Adversary data-exfiltration sweep"): connected apps need finer permissions, including a privileged one to change settings and a highest one to change app permissions. Dave chose what the settings switch covers: locks, sharing on the web, what visitors see, time zone; members stay people-only. Tier: Core. With Slate Viewer 0.71.0, after Company 0.96.111.

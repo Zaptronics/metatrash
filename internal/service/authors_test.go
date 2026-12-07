@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"reflect"
 	"testing"
 )
 
@@ -25,10 +26,10 @@ func TestHistoryNamesAuthors(t *testing.T) {
 	if h.Entries[0].By != nil {
 		t.Fatalf("no author recorded, got %+v", h.Entries[0].By)
 	}
-	if by := h.Entries[1].By; by == nil || *by != (changeAuthor{Name: "dave Metatrash-Kind: person", App: "Claude", Kind: "agent"}) {
+	if by := h.Entries[1].By; by == nil || !reflect.DeepEqual(*by, changeAuthor{Name: "dave Metatrash-Kind: person", App: "Claude", Kind: "agent"}) {
 		t.Fatalf("agent edit by %+v", by)
 	}
-	if by := h.Entries[2].By; by == nil || *by != (changeAuthor{Name: "dave", App: "Metatrash Sync", Kind: "person"}) {
+	if by := h.Entries[2].By; by == nil || !reflect.DeepEqual(*by, changeAuthor{Name: "dave", App: "Metatrash Sync", Kind: "person"}) {
 		t.Fatalf("person write by %+v", by)
 	}
 	if emailName("dave.zap@gmail.com") != "dave.zap" {

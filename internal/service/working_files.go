@@ -329,6 +329,13 @@ func (s *Service) scheduleWorking(k workingKey, dirtySince int64) {
 }
 
 func (s *Service) scheduleWorkingAfter(k workingKey, delay time.Duration) {
+	s.scheduleTimer(k, delay, func() { s.fireWorking(k) })
+}
+
+// scheduleTimer (re)starts the timer under k, which runs fire unless the
+// service is stopping; stopWorking waits for fires under way. Live documents
+// (live_documents.go) keep their timers here too.
+func (s *Service) scheduleTimer(k workingKey, delay time.Duration, fire func()) {
 	t := &s.working
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -343,7 +350,24 @@ func (s *Service) scheduleWorkingAfter(k workingKey, delay time.Duration) {
 	if old := t.timers[k]; old != nil {
 		old.Stop()
 	}
-	t.timers[k] = time.AfterFunc(delay, func() { s.fireWorking(k) })
+	var timer *time.Timer
+	timer = time.AfterFunc(delay, func() {
+		t.mu.Lock()
+		select {
+		case <-s.stop:
+			t.mu.Unlock()
+			return
+		default:
+		}
+		if t.timers[k] == timer {
+			delete(t.timers, k)
+		}
+		t.wg.Add(1)
+		t.mu.Unlock()
+		defer t.wg.Done()
+		fire()
+	})
+	t.timers[k] = timer
 }
 
 func (s *Service) cancelWorkingTimer(k workingKey) {
@@ -373,18 +397,6 @@ func (s *Service) workingLock(k workingKey) *sync.Mutex {
 }
 
 func (s *Service) fireWorking(k workingKey) {
-	t := &s.working
-	t.mu.Lock()
-	select {
-	case <-s.stop:
-		t.mu.Unlock()
-		return
-	default:
-	}
-	delete(t.timers, k)
-	t.wg.Add(1)
-	t.mu.Unlock()
-	defer t.wg.Done()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	_, err := s.commitWorking(ctx, k, false)

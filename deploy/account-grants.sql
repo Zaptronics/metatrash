@@ -72,3 +72,8 @@ GRANT UPDATE (mode, base_state, base_text, text, pending, conflict, note, dirty_
 GRANT SELECT ON metatrash.metatrash_schema_components TO 'metatrash_accounts'@'localhost';
 -- 0.122.0: app permission switches (deploy/account-app-permissions.sql first).
 GRANT UPDATE (permission, abilities) ON metatrash.metatrash_oauth_grant_spaces TO 'metatrash_accounts'@'localhost';
+-- 0.123.0: live editing (after deploy/account-live-documents.sql adds the tables).
+GRANT SELECT, INSERT, DELETE ON metatrash.metatrash_live_documents TO 'metatrash_accounts'@'localhost';
+GRANT UPDATE (space_ref, crlf, base_state, base_text, text, text_version, version, pending, conflict, note, authors, dirty_since, updated_at)
+    ON metatrash.metatrash_live_documents TO 'metatrash_accounts'@'localhost';
+GRANT SELECT, INSERT, DELETE ON metatrash.metatrash_live_updates TO 'metatrash_accounts'@'localhost';

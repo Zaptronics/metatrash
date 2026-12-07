@@ -256,6 +256,7 @@ func (h *httpAdapter) mcpHandler(schema []byte, account bool) (http.Handler, err
 				// configure may fetch, so it runs outside the write queue.
 				value, err = h.service.configureVirtual(ctx, repo, space, in)
 			} else {
+				h.service.liveFlush(ctx, repo, space, op, in)
 				value, err = h.service.dispatchRepository(ctx, repo, space, op, in)
 			}
 			if err != nil {

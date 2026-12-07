@@ -670,6 +670,7 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 			return
 		}
 	}
+	h.service.liveFlush(r.Context(), repo, space, op, in)
 	value, err := h.service.dispatchRepository(r.Context(), repo, space, op, in)
 	if err != nil {
 		sendError(w, err)

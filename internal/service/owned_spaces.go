@@ -382,6 +382,7 @@ func (s *Service) loadOwnedSpaces(ctx context.Context, db *accountDatabase) erro
 	}
 	s.startStorageMeter(ctx)
 	s.startWorking(ctx)
+	s.startLive(ctx)
 	return nil
 }
 

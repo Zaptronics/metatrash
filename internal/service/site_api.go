@@ -231,6 +231,11 @@ func (h *httpAdapter) serveSiteAPI(w http.ResponseWriter, r *http.Request, clien
 		h.serveSpaceWorking(w, r, user, signedIn, space)
 		return
 	}
+	if resource == "live" && spaceRefPattern.MatchString(space) {
+		// Live editing (0.123.0, live_documents.go): checks its own access.
+		h.serveSpaceLive(w, r, user, signedIn, space)
+		return
+	}
 	allow, ok := siteResources[resource]
 	if !ok || !spaceRefPattern.MatchString(space) {
 		sendError(w, missing())

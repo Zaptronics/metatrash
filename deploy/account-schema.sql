@@ -501,6 +501,39 @@ CREATE TABLE IF NOT EXISTS metatrash_working_files (
         REFERENCES metatrash_users (user_id) ON DELETE RESTRICT ON UPDATE RESTRICT,
     CONSTRAINT metatrash_working_files_mode CHECK (mode IN ('autosave', 'draft'))
 ) ENGINE=InnoDB;
+-- 0.123.0: live editing (also deploy/account-live-documents.sql for existing databases;
+-- additive, so the schema version stays 25).
+CREATE TABLE IF NOT EXISTS metatrash_live_documents (
+    space VARCHAR(96) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    path VARCHAR(240) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+    space_ref VARCHAR(96) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    file_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    base_state VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    base_text MEDIUMTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+    text MEDIUMTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+    text_version BIGINT NOT NULL,
+    version BIGINT NOT NULL,
+    crlf TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    pending TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    conflict TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    note VARCHAR(300) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+    authors VARCHAR(1700) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT '',
+    dirty_since BIGINT NOT NULL,
+    created_at BIGINT NOT NULL,
+    updated_at BIGINT NOT NULL,
+    PRIMARY KEY (space, path),
+    KEY metatrash_live_documents_due (pending, conflict)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS metatrash_live_updates (
+    space VARCHAR(96) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    path VARCHAR(240) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+    version BIGINT NOT NULL,
+    client_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    user_id CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    changes MEDIUMTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+    created_at BIGINT NOT NULL,
+    PRIMARY KEY (space, path, version)
+) ENGINE=InnoDB;
 -- 0.122.0: each connected app's switches on each space (also deploy/account-app-permissions.sql
 -- for existing databases; additive, so the schema version stays 25).
 ALTER TABLE metatrash_oauth_grant_spaces

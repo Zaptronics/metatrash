@@ -330,6 +330,8 @@ func (s *Service) push(ctx context.Context, r *repository, space, folderArg, mes
 	if err != nil {
 		return nil, err
 	}
+	// Live edits go to GitHub with the rest (0.123.0).
+	s.liveFlushSpace(ctx, r, space, "")
 	msg, err := cleanPushMessage(message)
 	if err != nil {
 		return nil, err

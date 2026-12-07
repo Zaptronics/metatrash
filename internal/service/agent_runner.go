@@ -1309,6 +1309,7 @@ func (a *agentRunner) callTool(ctx context.Context, r *repository, space string,
 			return fail(err)
 		}
 	}
+	a.s.liveFlush(ctx, r, space, name, in)
 	value, err := a.s.dispatchRepository(ctx, r, space, name, in)
 	if err != nil {
 		return fail(err)

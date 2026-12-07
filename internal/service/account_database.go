@@ -64,6 +64,8 @@ type accountDatabase struct {
 	// looked up once.
 	workingOnce sync.Once
 	working     bool
+	liveOnce    sync.Once
+	live        bool
 }
 
 func readLimitedFile(path string, limit int64) ([]byte, error) {

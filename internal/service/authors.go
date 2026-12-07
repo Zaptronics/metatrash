@@ -15,6 +15,10 @@ import (
 //	Metatrash-App: Claude       the app the user connected (Metatrash Sync for
 //	                            mtsync and Slate Viewer), or "space key"
 //	Metatrash-Kind: agent       person (a Metatrash Sync write) or agent
+//	Co-authored-by: ann <ann@users.noreply.metatrash.com>
+//	                            others who changed a file edited live with
+//	                            the author (0.123.0); history returns them
+//	                            as with
 //
 // Usernames are public, so these show wherever history does. Commits made by
 // the service itself (new spaces, added folder files) carry none.
@@ -22,6 +26,8 @@ type changeAuthor struct {
 	Name string `json:"name,omitempty"`
 	App  string `json:"app,omitempty"`
 	Kind string `json:"kind"`
+	// With names the others who made a live edit (0.123.0).
+	With []string `json:"with,omitempty"`
 }
 
 type authorKey struct{}
@@ -56,7 +62,12 @@ func (a changeAuthor) trailers() string {
 	if a.App != "" {
 		lines += "Metatrash-App: " + trailerValue(a.App) + "\n"
 	}
-	return lines + "Metatrash-Kind: " + trailerValue(a.Kind) + "\n"
+	lines += "Metatrash-Kind: " + trailerValue(a.Kind) + "\n"
+	for _, name := range a.With {
+		value := trailerValue(name)
+		lines += "Co-authored-by: " + value + " <" + strings.ReplaceAll(value, " ", "-") + "@users.noreply.metatrash.com>\n"
+	}
+	return lines
 }
 
 // parseAuthor reads the author trailers from a commit message, or nil. The
@@ -75,6 +86,10 @@ func parseAuthor(body string) *changeAuthor {
 			a.App = value
 		case "Metatrash-Kind":
 			a.Kind = value
+		case "Co-authored-by":
+			if name, _, ok := strings.Cut(value, " <"); ok && name != "" {
+				a.With = append(a.With, name)
+			}
 		}
 	}
 	if a.Kind == "" {
