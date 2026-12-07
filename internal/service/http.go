@@ -223,7 +223,7 @@ func (h *httpAdapter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.serveMCPAccount(w, r)
 		return
 	}
-	if h.serveExtensionRoute(w, r, "public", r.URL.Path, userAccount{}, "") || h.serveOAuth(w, r, client) || h.serveGitHub(w, r, client) || h.serveEmailInbound(w, r, client) || h.serveAsset(w, r) || h.serveApp(w, r, client) || h.serveAccounts(w, r, client) || h.serveBrowser(w, r, client) || h.serveDocs(w, r, client) || h.serveOwnedBrowser(w, r, client) {
+	if h.serveExtensionRoute(w, r, "public", r.URL.Path, userAccount{}, "") || h.serveOAuth(w, r, client) || h.serveGitHub(w, r, client) || h.serveEmailInbound(w, r, client) || h.serveInstall(w, r) || h.serveAsset(w, r) || h.serveApp(w, r, client) || h.serveAccounts(w, r, client) || h.serveBrowser(w, r, client) || h.serveDocs(w, r, client) || h.serveOwnedBrowser(w, r, client) {
 		return
 	}
 	if r.URL.Path == "/api/v1/spaces/public/recent" {

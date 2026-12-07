@@ -28,6 +28,7 @@ func TestAppCSP(t *testing.T) {
 		"frame-ancestors": "'none'",
 		"form-action":     "'self'",
 		"connect-src":     "'self'",
+		"manifest-src":    "'self'",
 	}
 	for name, value := range want {
 		if directives[name] != value {
@@ -35,7 +36,7 @@ func TestAppCSP(t *testing.T) {
 		}
 	}
 	// Frames, plugins, workers and other scripts fall back to default-src 'none'.
-	for _, name := range []string{"script-src-elem", "script-src-attr", "frame-src", "child-src", "object-src", "worker-src", "manifest-src"} {
+	for _, name := range []string{"script-src-elem", "script-src-attr", "frame-src", "child-src", "object-src", "worker-src"} {
 		if v, ok := directives[name]; ok {
 			t.Errorf("%s must not be set (it would override default-src 'none'): %q", name, v)
 		}

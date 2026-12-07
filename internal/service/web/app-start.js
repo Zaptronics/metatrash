@@ -21,3 +21,15 @@ try {
     return element;
   };
 })();
+
+// The site's service worker (Core 0.123.0), so the browser offers to install
+// the site as an app. It stores nothing; see sw.js. It sits at the top of the
+// site, next to /assets/ where this script is.
+(() => {
+  const script = document.currentScript && document.currentScript.src;
+  if (!script || !('serviceWorker' in navigator)) return;
+  const base = new URL(script).pathname.replace(/\/assets\/app-start\.js$/, '');
+  addEventListener('load', () => {
+    navigator.serviceWorker.register(base + '/sw.js', { scope: base + '/' }).catch(() => {});
+  });
+})();

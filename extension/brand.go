@@ -37,4 +37,13 @@ type Brand struct {
 	// MailAccent and MailBackground are the HTML emails' link colour and
 	// page colour, as #rrggbb; empty uses Core's neutral ones.
 	MailAccent, MailBackground string
+	// AppIcon192 and AppIcon512 (PNG, 192 and 512 px square) are the icons
+	// of the site installed as an app (Core 0.123.0, /manifest.webmanifest);
+	// either empty keeps Core's. MaskableIcon (PNG, 512 px) is the same
+	// picture drawn to the edges with the mark inside the middle 80%, for
+	// phones that cut icons to their own shape; empty: none.
+	AppIcon192, AppIcon512, MaskableIcon []byte
+	// ThemeColor and BackgroundColor are the installed app's title bar and
+	// splash screen colours, as #rrggbb; empty uses Core's.
+	ThemeColor, BackgroundColor string
 }

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.125.0 - Install the site as an app (2026-12-07)
+
+Dave, 2026-12-07 (thread "Fix back button and make Collumii installable"): make the site installable (a PWA) now, with the browser Back/Forward fix in Slate Viewer 0.75.0; a store app comes later. Tier: Core (anyone running their own instance gets an installable site). In Company 0.96.112, after 0.123.0 (live editing) and 0.124.0 (rename release 1).
+
+- **Web app manifest** (`app_install.go`, new): `/manifest.webmanifest` names the site (the brand's name and description), opens at the home page full screen (`display: standalone`), scope the whole site, with 192 and 512 px icons and a maskable one when the brand has it. Every app page links it, with `theme-color` and the home-screen title (`app_http.go`); the app page's CSP adds `manifest-src 'self'` (TestAppCSP).
+- **Service worker** (`web/sw.js`, served at `/sw.js`, `Cache-Control: no-cache`; registered by `web/app-start.js`): stores nothing; it only answers a page that can't be opened offline with a short "You're offline" page. API calls, files and assets go to the network untouched.
+- **Brand** (`extension.Brand`): `AppIcon192`, `AppIcon512`, `MaskableIcon` (PNG, at most 256 KiB), `ThemeColor`, `BackgroundColor` (#rrggbb); empty keeps Core's (Slate Viewer's icon, white).
+- Tests: `TestInstallableApp`, `TestAppCSP`, `TestValidBrand`. No database or config change. See docs/release-0.125.0.md.
+
 ## 0.124.0 - Folder settings read as .mt.json too, .mt.assets/ counts as assets (2026-12-07)
 
 Dave, 2026-11-16 (thread "Tidy folder properties and hidden files"), built 2026-12-07 (thread "Rename to hidden .mt system files"): `.metatrash.json` becomes `.mt.json` and `assets/` becomes the hidden `.mt.assets/`, over two releases so a rollback never loses a folder's settings. This is release 1, in the same Company release as live editing (0.123.0): it reads the new names and still writes the old ones. Tier: Core. With Slate Viewer 0.76.0.

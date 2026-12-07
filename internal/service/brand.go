@@ -38,6 +38,16 @@ func validBrand(b extension.Brand) error {
 	if len(b.CSS) > 256<<10 || len(b.Favicon) > 256<<10 || len(b.TouchIcon) > 256<<10 {
 		return fmt.Errorf("css and icons are at most 256 KiB each")
 	}
+	for _, icon := range [][]byte{b.AppIcon192, b.AppIcon512, b.MaskableIcon} {
+		if len(icon) > 0 && (len(icon) > 256<<10 || !bytes.HasPrefix(icon, []byte("\x89PNG\r\n\x1a\n"))) {
+			return fmt.Errorf("app icons are PNGs of at most 256 KiB each")
+		}
+	}
+	for _, c := range []string{b.ThemeColor, b.BackgroundColor} {
+		if c != "" && !mailColour.MatchString(c) {
+			return fmt.Errorf("app colours are #rrggbb")
+		}
+	}
 	if len(b.ShareImage) > 0 && (len(b.ShareImage) > 1<<20 || !bytes.HasPrefix(b.ShareImage, []byte("\x89PNG\r\n\x1a\n"))) {
 		return fmt.Errorf("share image is a PNG of at most 1 MiB")
 	}

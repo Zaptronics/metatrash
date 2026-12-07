@@ -25,7 +25,9 @@ func TestBrandText(t *testing.T) {
 
 func TestValidBrand(t *testing.T) {
 	good := extension.Brand{Name: "Collumii", HomeTitle: "Collumii — make room", Wordmark: testWordmark,
-		ShareImage: []byte("\x89PNG\r\n\x1a\nrest"), MailHeader: testMailHeader, MailAccent: "#147D78", MailBackground: "#F7F4ED"}
+		ShareImage: []byte("\x89PNG\r\n\x1a\nrest"), MailHeader: testMailHeader, MailAccent: "#147D78", MailBackground: "#F7F4ED",
+		AppIcon192: []byte("\x89PNG\r\n\x1a\n192"), AppIcon512: []byte("\x89PNG\r\n\x1a\n512"), MaskableIcon: []byte("\x89PNG\r\n\x1a\nm"),
+		ThemeColor: "#147D78", BackgroundColor: "#F7F4ED"}
 	if err := validBrand(good); err != nil {
 		t.Fatal(err)
 	}
@@ -51,6 +53,11 @@ func TestValidBrand(t *testing.T) {
 		"mail css url":  {Name: "Collumii", MailHeader: `<b style="background:url(https://x)">x</b>`},
 		"mail template": {Name: "Collumii", MailHeader: `{{.X}}`},
 		"mail colour":   {Name: "Collumii", MailHeader: "<b>x</b>", MailAccent: "red"},
+		"icon not png":  {Name: "Collumii", AppIcon192: []byte("GIF89a")},
+		"maskable gif":  {Name: "Collumii", MaskableIcon: []byte("GIF89a")},
+		"icon too big":  {Name: "Collumii", AppIcon512: append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 256<<10)...)},
+		"theme colour":  {Name: "Collumii", ThemeColor: "teal"},
+		"splash colour": {Name: "Collumii", BackgroundColor: "#fff"},
 	} {
 		if validBrand(b) == nil {
 			t.Errorf("%s: accepted", name)

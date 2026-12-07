@@ -118,6 +118,11 @@ var appTemplate = template.Must(template.New("app").Parse(`<!doctype html>
 {{else}}<meta name="twitter:card" content="summary">
 {{end}}<link rel="icon" href="{{.BasePath}}/favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="{{.BasePath}}/apple-touch-icon.png">
+<link rel="manifest" href="{{.BasePath}}/manifest.webmanifest">
+<meta name="theme-color" content="{{.ThemeColor}}">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="{{.SiteName}}">
 {{if .Markdown}}<link rel="alternate" type="text/markdown" href="{{.BasePath}}{{.Markdown}}">
 {{end}}
 <script src="{{.BasePath}}/assets/app-start.js" nonce="{{.Nonce}}"></script>
@@ -137,8 +142,10 @@ var appTemplate = template.Must(template.New("app").Parse(`<!doctype html>
 // people wrote next to the account's settings, so it allows no inline script, no
 // eval, no plugins or frames and no other site's scripts: a document can't run
 // code even if Slate let markup through. TestAppCSP keeps it that way.
+// manifest-src lets the browser read the site's own web app manifest
+// (0.123.0, app_install.go); the service worker comes under script-src.
 func appCSP(nonce string) string {
-	return "default-src 'none'; style-src 'self' 'nonce-" + nonce + "'; style-src-attr 'unsafe-inline'; script-src 'self'; connect-src 'self'; img-src 'self' https: data: blob:; font-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+	return "default-src 'none'; style-src 'self' 'nonce-" + nonce + "'; style-src-attr 'unsafe-inline'; script-src 'self'; connect-src 'self'; img-src 'self' https: data: blob:; font-src 'self' data:; manifest-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
 }
 
 func (h *httpAdapter) serveApp(w http.ResponseWriter, r *http.Request, client string) bool {
@@ -220,11 +227,11 @@ func (h *httpAdapter) writeAppPage(w http.ResponseWriter, build *appBuild, page 
 		shareImage = h.publicOrigin + h.basePath + "/assets/share.png"
 	}
 	_ = appTemplate.Execute(w, struct {
-		Config, Title, BasePath, Nonce, Markdown, Description, SiteName, ShareImage string
-		SlateJS, SlateCSS                                                           string
-		Home, NoIndex                                                               bool
-		Build                                                                       *appBuild
-	}{string(encoded), page.Title, h.basePath, nonce, page.Markdown, h.homeDescription(), h.service.brandName(), shareImage,
+		Config, Title, BasePath, Nonce, Markdown, Description, SiteName, ShareImage, ThemeColor string
+		SlateJS, SlateCSS                                                                       string
+		Home, NoIndex                                                                           bool
+		Build                                                                                   *appBuild
+	}{string(encoded), page.Title, h.basePath, nonce, page.Markdown, h.homeDescription(), h.service.brandName(), shareImage, h.themeColor(),
 		editorVersion(h.editorAsset("slate.js", slateJS)), editorVersion(h.editorAsset("slate.css", slateCSS)), page.Home, page.NoIndex, build})
 }
 
