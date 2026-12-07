@@ -463,7 +463,7 @@ func (r *repository) homePage(ctx context.Context, files map[string]record) stri
 		}
 		return ""
 	}
-	if f, ok := files[folderConfigName]; ok {
+	if f, ok := files[configPath(files, "")]; ok {
 		if c, err := r.cachedConfig(ctx, f.Blob); err == nil && c.Home != nil {
 			if home := top(*c.Home); home != "" {
 				return home

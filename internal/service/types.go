@@ -231,11 +231,11 @@ type storedRecord struct {
 func validPath(path string) bool { return filenames.Path(path) }
 
 // hasDotName reports a path segment starting with a dot, other than a final
-// .metatrash.json (allowed in every folder).
+// folder settings file (allowed in every folder).
 func hasDotName(path string) bool {
 	segments := strings.Split(path, "/")
 	for i, segment := range segments {
-		if strings.HasPrefix(segment, ".") && !(i == len(segments)-1 && segment == folderConfigName) {
+		if strings.HasPrefix(segment, ".") && !(i == len(segments)-1 && isFolderConfigName(segment)) {
 			return true
 		}
 	}

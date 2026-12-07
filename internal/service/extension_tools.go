@@ -337,11 +337,12 @@ func (f *spaceFiles) Read(ctx context.Context, paths []string, maxFiles int, max
 			if !validPath(p) {
 				return "", nil, invalid(fmt.Sprintf("Invalid path %q.", p))
 			}
-			rec, ok := files[f.folder+p]
+			full := configAlias(files, f.folder+p) // either settings file name (0.123.0)
+			rec, ok := files[full]
 			if !ok {
 				return "", nil, problem(404, "not_found", p+" is not in the space.")
 			}
-			picked[f.folder+p] = rec
+			picked[full] = rec
 			continue
 		}
 		if p != "" && !validPath(strings.TrimSuffix(p, "/")) {

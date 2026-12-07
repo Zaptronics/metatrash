@@ -116,7 +116,7 @@ func (s *Service) publicSettings(ctx context.Context, r *repository) (publicConf
 }
 
 func (r *repository) publicSettingsIn(ctx context.Context, files map[string]record) (publicConfig, error) {
-	f, ok := files[folderConfigName]
+	f, ok := files[configPath(files, "")]
 	if !ok {
 		return publicConfig{}, nil
 	}
@@ -249,7 +249,7 @@ func (s *Service) publishingSummary(ctx context.Context, r *repository, space st
 	}
 	out := PublishingSummary{Space: space, State: state, History: p.historyOpen(), Databases: []string{}, Tables: []publishingTable{}}
 	for path, f := range files {
-		if strings.HasSuffix(path, "/"+folderConfigName) || path == folderConfigName {
+		if isFolderConfig(path) {
 			continue
 		}
 		out.Files++

@@ -28,7 +28,7 @@ type emailStored struct {
 // storeEmailFiles puts a message's attachments and the original message in
 // the bucket, under assets/<id>/ of the folder.
 func (s *Service) storeEmailFiles(ctx context.Context, target emailTarget, msg *emailMessage, raw []byte, id string) ([]emailStored, []string, error) {
-	dir := target.folder + "assets/" + id + "/"
+	dir := target.folder + assetsFolderName + "/" + id + "/"
 	var kept []emailStored
 	var notes []string
 	used := map[string]bool{"message.eml": true}

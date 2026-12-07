@@ -64,7 +64,7 @@ func (h *httpAdapter) actionOfferFor(ctx context.Context, user userAccount, jobI
 		return nil, err
 	}
 	var action *folderAction
-	if f, ok := files[j.Folder+folderConfigName]; ok {
+	if f, ok := files[configPath(files, j.Folder)]; ok {
 		if c, err := repo.cachedConfig(ctx, f.Blob); err == nil {
 			for i := range c.Actions {
 				if c.Actions[i].Name == j.Action {

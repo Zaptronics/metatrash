@@ -105,7 +105,7 @@ func (s *Service) rerunAction(ctx context.Context, r *repository, actorID string
 		return nil, err
 	}
 	var action *folderAction
-	if f, ok := files[folder+folderConfigName]; ok {
+	if f, ok := files[configPath(files, folder)]; ok {
 		c, err := r.cachedConfig(ctx, f.Blob)
 		if err != nil {
 			return nil, err

@@ -198,7 +198,7 @@ func (s *Service) moveFolder(ctx context.Context, r *repository, space string, i
 	if err != nil {
 		return nil, err
 	}
-	file, ok := moved[to+folderConfigName]
+	file, ok := moved[configPath(moved, to)]
 	if !ok {
 		file = moved[dests[0]]
 	}

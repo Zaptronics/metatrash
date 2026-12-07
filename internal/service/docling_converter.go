@@ -183,13 +183,13 @@ func textFigures(text string) []string {
 // pageFigures points a paired page's figure links at the folder its figures
 // are kept in: assets/<stem>/figure-0001.png beside <stem>.md.
 func pageFigures(text, stem string) string {
-	folder := "assets/" + url.PathEscape(stem) + "/"
+	folder := url.PathEscape(assetsFolderName) + "/" + url.PathEscape(stem) + "/"
 	return figureLinkPattern.ReplaceAllString(text, "]("+folder+"$1)")
 }
 
 // figureFolder is where a paired page's figures are kept.
 func figureFolder(dir, stem string) string {
-	return path.Join(dir, "assets", stem) + "/"
+	return path.Join(dir, assetsFolderName, stem) + "/"
 }
 
 // pairFigures keeps a paired page's figures as virtual files in folder, in

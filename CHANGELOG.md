@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.124.0 - Folder settings read as .mt.json too, .mt.assets/ counts as assets (2026-12-07)
+
+Dave, 2026-11-16 (thread "Tidy folder properties and hidden files"), built 2026-12-07 (thread "Rename to hidden .mt system files"): `.metatrash.json` becomes `.mt.json` and `assets/` becomes the hidden `.mt.assets/`, over two releases so a rollback never loses a folder's settings. This is release 1, in the same Company release as live editing (0.123.0): it reads the new names and still writes the old ones. Tier: Core. With Slate Viewer 0.76.0.
+
+- **Either settings name** (`folder_config.go`): a folder's settings file is `.mt.json` or `.metatrash.json`; where a folder has both, `.mt.json` is read. Every check that knew `.metatrash.json` (locks, delete locks, actions, schedules, services, GitHub folders, publishing, templates, the web sharing settings, the home page) knows both. Both are kept and can't be moved or deleted.
+- **One file per folder**: read, write, edit and append of either name reach the file the folder has (`configAlias`, in `dispatchRepository`, `mutate`, `edit`, `appendText` and module reads), so a client still sending `.metatrash.json` after the rename, or one sending `.mt.json` before it, never makes a second file. A folder without one still gets `.metatrash.json`.
+- **`.mt.assets/`** (`docling.go`, `docling_pair.go`): counts as an assets folder, as `assets/` does: an upload there is never paired or converted by itself. New pictures, attachments and originals still go to `assets/` in this release.
+- **GitHub folders**: a repository's `.mt.json` is skipped on pull, like `.metatrash.json`, and neither is pushed.
+- **mtsync**: knows both names as folder files (never deleted locally, restored when deleted) and doesn't start a folder that has either.
+- `renameFolderConfigs` (`folder_config_rename.go`, new) renames every folder's file to `.mt.json` in one commit; nothing calls it in this release (rename release 2, a later Core release, does at startup). Tests: `TestFolderConfigNames`, `TestRenamedFolderConfigs` (a renamed space keeps its locks under either name).
+- No database, grant or config change. See docs/release-0.124.0.md.
+
 ## 0.123.0 - Live editing on the website; agents see live text (2026-12-07)
 
 Steps 3 to 5 of the Collumii autosave and live editing design (Company docs/collumii-autosave-live-editing.md), Dave 2026-12-07: build the rest to clear the decks. Tier: Core. With Slate 0.32.0 and the Slate Viewer release that turns live mode on.

@@ -805,7 +805,7 @@ func (a *agentRunner) execute(ctx context.Context, j *agentJob) (jobOutcome, err
 		return out, err
 	}
 	var action *folderAction
-	if f, ok := files[j.Folder+folderConfigName]; ok {
+	if f, ok := files[configPath(files, j.Folder)]; ok {
 		c, err := r.cachedConfig(ctx, f.Blob)
 		if err != nil {
 			return out, err

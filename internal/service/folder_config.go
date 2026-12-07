@@ -21,7 +21,51 @@ import (
 // AGENTS.md). Every folder has one (see
 // folder_files.go). Agents read and write it; the service checks every write
 // so a mistake is reported instead of stored.
-const folderConfigName = ".metatrash.json"
+//
+// The file is being renamed to .mt.json (Dave, 2026-11-16), in two releases
+// so a rollback never loses settings. This release (Core 0.123.0) reads
+// either name, prefers .mt.json where a folder has both, and keeps writing
+// the name a folder already has; folders without one still get
+// .metatrash.json. The next release renames every folder's file at startup
+// and makes .mt.json the name new folders get.
+const (
+	folderConfigName       = ".metatrash.json" // the name new folders get
+	folderConfigNewName    = ".mt.json"
+	folderConfigLegacyName = ".metatrash.json"
+)
+
+// folderConfigNames lists the names a folder settings file may have, the one
+// read first where a folder has both coming first.
+var folderConfigNames = [...]string{folderConfigNewName, folderConfigLegacyName}
+
+// isFolderConfigName reports whether name (one path segment) is a folder
+// settings file name.
+func isFolderConfigName(name string) bool {
+	return name == folderConfigNewName || name == folderConfigLegacyName
+}
+
+// configPath returns the path of folder's settings file in files: the one it
+// has (.mt.json first), or the name a new one gets. folder is "" or ends in "/".
+func configPath[V any](files map[string]V, folder string) string {
+	for _, name := range folderConfigNames {
+		if _, ok := files[folder+name]; ok {
+			return folder + name
+		}
+	}
+	return folder + folderConfigName
+}
+
+// configAlias maps a path naming a folder settings file, under either name,
+// to the file the folder really has (or the name a new one gets), so a
+// client still writing .metatrash.json after the rename, or one already
+// writing .mt.json before it, reaches the same file and a folder never holds
+// two. Other paths come back unchanged.
+func configAlias[V any](files map[string]V, path string) string {
+	if !isFolderConfig(path) {
+		return path
+	}
+	return configPath(files, configFolder(path))
+}
 
 const (
 	maxFolderPurpose     = 2000
@@ -200,13 +244,13 @@ func checkAcknowledgeService(svc folderService) error {
 
 // isFolderConfig reports whether path names a folder configuration file.
 func isFolderConfig(path string) bool {
-	return path == folderConfigName || strings.HasSuffix(path, "/"+folderConfigName)
+	return isFolderConfigName(path[strings.LastIndex(path, "/")+1:])
 }
 
 // configFolder returns the folder a configuration file describes: "" for the
 // space root, otherwise a prefix ending in "/".
 func configFolder(path string) string {
-	return strings.TrimSuffix(path, folderConfigName)
+	return path[:strings.LastIndex(path, "/")+1]
 }
 
 func folderConfigError(message string) *Error {
@@ -603,7 +647,7 @@ func configKeys(text string) map[string]string {
 // configText returns the text of folder's .metatrash.json in files, or the
 // text a missing one would start with.
 func (r *repository) configText(ctx context.Context, files map[string]record, folder string) (string, error) {
-	f, ok := files[folder+folderConfigName]
+	f, ok := files[configPath(files, folder)]
 	if !ok {
 		if folder == "" {
 			return folderConfigEmpty, nil

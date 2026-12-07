@@ -376,7 +376,7 @@ func (s *Service) storeFormPhotos(ctx context.Context, target submitTarget, t fo
 			if p.media == "image/png" {
 				ext = ".png"
 			}
-			rel := "assets/" + id[:12] + "-" + strings.ToLower(f.Name) + "-" + strconv.Itoa(i+1) + ext
+			rel := assetsFolderName + "/" + id[:12] + "-" + strings.ToLower(f.Name) + "-" + strconv.Itoa(i+1) + ext
 			info, err := s.storeVirtual(ctx, target.repo, target.folder+rel, p.data, p.media, "")
 			if err != nil {
 				return nil, err

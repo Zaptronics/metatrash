@@ -205,13 +205,28 @@ func (s *syncer) save() error {
 	return writeFileAtomic(s.statePath, b, 0600)
 }
 
-// folderFile reports whether path is a folder's AGENTS.md or .metatrash.json,
+// A folder's settings file is being renamed from .metatrash.json to .mt.json
+// (Metatrash 0.123.0 reads both; the next release renames them). newConfigName
+// is the name mtsync gives a new folder's file; the space files it under the
+// name the folder already has either way.
+const (
+	newConfigName    = ".metatrash.json"
+	configNameNew    = ".mt.json"
+	configNameLegacy = ".metatrash.json"
+)
+
+// configName reports whether name is a folder settings file name.
+func configName(name string) bool {
+	return name == configNameNew || name == configNameLegacy
+}
+
+// folderFile reports whether path is a folder's AGENTS.md or settings file,
 // which the space keeps while the folder holds other files (Metatrash 0.45.0).
 // The space says so itself in a full listing; this covers files known from
 // the last agreed state.
 func folderFile(path string) bool {
 	name := path[strings.LastIndex(path, "/")+1:]
-	return name == ".metatrash.json" || strings.EqualFold(name, "AGENTS.md")
+	return configName(name) || strings.EqualFold(name, "AGENTS.md")
 }
 
 // ignored names are editor and system files that never belong in a space.
@@ -296,16 +311,16 @@ func (s *syncer) scan() (map[string]localFile, map[string]bool, error) {
 	return files, unstable, err
 }
 
-// newFolderConfig is the .metatrash.json mtsync puts in a new empty folder,
+// newFolderConfig is the settings file mtsync puts in a new empty folder,
 // as the space does for a folder's first file.
 const newFolderConfig = "{\"inherit\": true}\n"
 
-// startFolder gives a new empty local folder its .metatrash.json, so the
+// startFolder gives a new empty local folder its settings file, so the
 // folder reaches the space, which adds its AGENTS.md (0.66.0). A folder in a
 // GitHub folder, or with a name the space refuses, is left alone, and so is
 // every folder of a read-only space. It returns the file's path.
 func (s *syncer) startFolder(dir string) (string, bool) {
-	if !filenames.Path(dir+"/.metatrash.json") || s.readOnly || s.leftEmpty[dir] || strings.Count(dir, "/") > 6 || len(dir) > 200 {
+	if !filenames.Path(dir+"/"+newConfigName) || s.readOnly || s.leftEmpty[dir] || strings.Count(dir, "/") > 6 || len(dir) > 200 {
 		return "", false
 	}
 	for _, name := range strings.Split(dir, "/") {
@@ -317,14 +332,19 @@ func (s *syncer) startFolder(dir string) (string, bool) {
 		if parent == "." {
 			parent = ""
 		}
-		if githubConfig(s.full(path.Join(parent, ".metatrash.json"))) {
+		if githubConfig(s.full(path.Join(parent, configNameNew))) || githubConfig(s.full(path.Join(parent, configNameLegacy))) {
 			return "", false
 		}
 		if parent == "" {
 			break
 		}
 	}
-	p := dir + "/.metatrash.json"
+	for _, name := range []string{configNameNew, configNameLegacy} {
+		if _, err := os.Stat(s.full(dir + "/" + name)); err == nil {
+			return "", false
+		}
+	}
+	p := dir + "/" + newConfigName
 	b := []byte(newFolderConfig)
 	if err := writeFileAtomic(s.full(p), b, 0644); err != nil {
 		s.logf("cannot start folder %s: %v", dir, err)
@@ -335,11 +355,11 @@ func (s *syncer) startFolder(dir string) (string, bool) {
 		return "", false
 	}
 	s.cache[p] = localEntry{size: info.Size(), mtime: info.ModTime(), file: hashes(b)}
-	s.logf("new folder %s: added .metatrash.json", dir)
+	s.logf("new folder %s: added %s", dir, newConfigName)
 	return p, true
 }
 
-// githubConfig reports whether the .metatrash.json at full attaches a GitHub
+// githubConfig reports whether the settings file at full attaches a GitHub
 // repository.
 func githubConfig(full string) bool {
 	b, err := os.ReadFile(full)

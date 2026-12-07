@@ -532,9 +532,33 @@ func (q *doclingQueue) wantsAt(r *repository, path string, v VirtualInfo) bool {
 	return q.wants(r, v) && !inAssetsFolder(path)
 }
 
-// inAssetsFolder reports a path inside an assets/ folder, at any depth.
+// The folder beside a document that holds its pictures and attachments, email
+// attachments and converted originals is being renamed from assets/ to the
+// hidden .mt.assets/ (Dave, 2026-11-16 and 2026-12-07). Existing assets/
+// folders stay, since notes link into them. This release (Core 0.123.0)
+// treats both alike; the next one sends new files to .mt.assets/.
+const (
+	assetsFolderName       = "assets" // where new files go
+	assetsFolderNewName    = ".mt.assets"
+	assetsFolderLegacyName = "assets"
+)
+
+// isAssetsFolderName reports whether name (one path segment) names an
+// assets folder.
+func isAssetsFolderName(name string) bool {
+	return name == assetsFolderNewName || name == assetsFolderLegacyName
+}
+
+// inAssetsFolder reports a path inside an assets folder (assets/ or
+// .mt.assets/), at any depth.
 func inAssetsFolder(p string) bool {
-	return strings.HasPrefix(p, "assets/") || strings.Contains(p, "/assets/")
+	segments := strings.Split(p, "/")
+	for _, segment := range segments[:len(segments)-1] {
+		if isAssetsFolderName(segment) {
+			return true
+		}
+	}
+	return false
 }
 
 // handles reports a virtual file the converter can convert when asked,

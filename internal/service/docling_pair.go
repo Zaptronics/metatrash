@@ -133,7 +133,7 @@ func (q *doclingQueue) pair(ctx context.Context, r *repository, v VirtualInfo, p
 		dir, name := path.Split(p)
 		stem := strings.TrimSuffix(name, path.Ext(name))
 		page := dir + stem + ".md"
-		original := dir + "assets/" + name
+		original := dir + assetsFolderName + "/" + name
 		// A converter extension's figures go beside the page (docling_converter.go).
 		var figures []string
 		if q.settings.hook != nil {
@@ -146,7 +146,7 @@ func (q *doclingQueue) pair(ctx context.Context, r *repository, v VirtualInfo, p
 				taken = taken || strings.HasPrefix(f, folder)
 			}
 			if taken {
-				outcomes = append(outcomes, pairOutcome{path: p, why: "assets/" + stem + "/ already exists"})
+				outcomes = append(outcomes, pairOutcome{path: p, why: assetsFolderName + "/" + stem + "/ already exists"})
 				continue
 			}
 		}
@@ -155,7 +155,7 @@ func (q *doclingQueue) pair(ctx context.Context, r *repository, v VirtualInfo, p
 			continue
 		}
 		if _, exists := files[original]; exists {
-			outcomes = append(outcomes, pairOutcome{path: p, why: "assets/" + name + " already exists"})
+			outcomes = append(outcomes, pairOutcome{path: p, why: assetsFolderName + "/" + name + " already exists"})
 			continue
 		}
 		pageText := text
@@ -169,7 +169,7 @@ func (q *doclingQueue) pair(ctx context.Context, r *repository, v VirtualInfo, p
 		}
 		moved, err := q.s.dispatchRepository(ctx, r, r.id, "move", Input{From: p, To: original, IfInState: head})
 		if err != nil {
-			outcomes = append(outcomes, pairOutcome{path: p, why: "moving it into assets/ was refused (" + err.Error() + ")"})
+			outcomes = append(outcomes, pairOutcome{path: p, why: "moving it into " + assetsFolderName + "/ was refused (" + err.Error() + ")"})
 			return outcomes, err
 		}
 		head = moved.(Mutation).NewState
@@ -210,8 +210,8 @@ func pairWhy(p string, v VirtualInfo, github map[string]bool) string {
 	case !strings.EqualFold(path.Ext(p), "."+format.ext):
 		return "its name doesn't end in ." + format.ext
 	}
-	if path.Base(path.Dir(p)) == "assets" {
-		return "it is in an assets/ folder"
+	if isAssetsFolderName(path.Base(path.Dir(p))) {
+		return "it is in an " + path.Base(path.Dir(p)) + "/ folder"
 	}
 	for folder := range github {
 		if strings.HasPrefix(p, folder) {

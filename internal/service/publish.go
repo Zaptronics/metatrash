@@ -53,7 +53,7 @@ type settingsChange struct {
 // state, oldest first (at most maxPublishPoints). files is the snapshot at
 // state.
 func (r *repository) settingsHistory(ctx context.Context, state string, files map[string]record, folder string) ([]settingsChange, error) {
-	cfg, ok := files[folder+folderConfigName]
+	cfg, ok := files[configPath(files, folder)]
 	if !ok {
 		return nil, nil
 	}

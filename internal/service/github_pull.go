@@ -156,7 +156,7 @@ func githubFolderArg(arg string) (string, error) {
 
 // githubFolderService returns the folder's github service with defaults.
 func (r *repository) githubFolderService(ctx context.Context, files map[string]record, folder string) (folderService, error) {
-	f, ok := files[folder+folderConfigName]
+	f, ok := files[configPath(files, folder)]
 	if ok {
 		c, err := r.cachedConfig(ctx, f.Blob)
 		if err != nil {
@@ -213,8 +213,8 @@ func classifyRepoEntries(folder string, entries []githubTreeEntry, maxFileBytes,
 		}
 		segments := strings.Split(e.Path, "/")
 		switch {
-		case segments[len(segments)-1] == folderConfigName:
-			skip(e, "Metatrash folder settings file ("+folderConfigName+")")
+		case isFolderConfigName(segments[len(segments)-1]):
+			skip(e, "Metatrash folder settings file ("+segments[len(segments)-1]+")")
 		case !validPath(folder + e.Path):
 			skip(e, "name not allowed in Metatrash (use valid Unicode names without controls, backslashes or reserved paths; at most 8 levels and 240 UTF-8 bytes)")
 		case e.Size > maxFileBytes && maxVirtual > 0 && e.Size > maxVirtual:
@@ -229,7 +229,7 @@ func classifyRepoEntries(folder string, entries []githubTreeEntry, maxFileBytes,
 	// settings file through a repository file, cannot share the folder.
 	for p := range keep {
 		for _, segment := range strings.Split(p, "/") {
-			if segment == folderConfigName {
+			if isFolderConfigName(segment) {
 				e := keep[p]
 				delete(keep, p)
 				skip(e, "clashes with a Metatrash folder settings file")

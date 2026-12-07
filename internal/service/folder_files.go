@@ -101,7 +101,7 @@ func (r *repository) githubFolders(ctx context.Context, files map[string]record,
 	folders := map[string]bool{}
 	var hashes []string
 	for p, f := range files {
-		if _, ok := written[p]; !ok && isFolderConfig(p) && p != folderConfigName {
+		if _, ok := written[p]; !ok && isFolderConfig(p) && configFolder(p) != "" {
 			hashes = append(hashes, f.Blob)
 		}
 	}
@@ -110,7 +110,7 @@ func (r *repository) githubFolders(ctx context.Context, files map[string]record,
 		return nil, err
 	}
 	for p, f := range files {
-		if !isFolderConfig(p) || p == folderConfigName {
+		if !isFolderConfig(p) || configFolder(p) == "" {
 			continue
 		}
 		if _, ok := written[p]; ok {
@@ -122,7 +122,7 @@ func (r *repository) githubFolders(ctx context.Context, files map[string]record,
 		}
 	}
 	for p, text := range written {
-		if c, err := parseFolderConfig(text); err == nil && c.has("github") && p != folderConfigName {
+		if c, err := parseFolderConfig(text); err == nil && c.has("github") && configFolder(p) != "" {
 			folders[configFolder(p)] = true
 		}
 	}
@@ -209,7 +209,7 @@ func addFolderFiles(files map[string]record, texts map[string]string, github map
 			if githubFolderAround(github, folder) != "" {
 				break
 			}
-			if _, ok := files[folder+folderConfigName]; !ok {
+			if _, ok := files[configPath(files, folder)]; !ok {
 				text := folderConfigInherit
 				if folder == "" {
 					text = folderConfigEmpty

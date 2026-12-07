@@ -326,6 +326,7 @@ func (s *Service) dispatchRepository(ctx context.Context, r *repository, space, 
 		if err != nil {
 			return nil, err
 		}
+		in.Path = configAlias(files, in.Path)
 		f, ok := files[in.Path]
 		if !ok {
 			return nil, missing()
@@ -362,7 +363,7 @@ func (s *Service) dispatchRepository(ctx context.Context, r *repository, space, 
 		result.File.Text = string(b)
 		if isFolderConfig(in.Path) {
 			text := string(b)
-			if inherits := configKeys(text)["inherit"] == "true"; inherits && in.Path != folderConfigName {
+			if inherits := configKeys(text)["inherit"] == "true"; inherits && configFolder(in.Path) != "" {
 				settings, err := r.effectiveSettings(ctx, files, configFolder(in.Path), &text)
 				if err != nil {
 					return nil, err
@@ -472,6 +473,8 @@ func (s *Service) mutate(ctx context.Context, r *repository, space, op string, i
 	if err != nil {
 		return nil, err
 	}
+	// Either settings file name reaches the folder's one file (0.123.0).
+	in.Path = configAlias(files, in.Path)
 	// A folder's path: the folder as a whole (0.108.0).
 	if op == "move" && folderUnder(files, in.From) {
 		return s.moveFolder(ctx, r, space, in, head, files)
