@@ -208,6 +208,8 @@ type oauthConsentSpace struct {
 type oauthPage struct {
 	BasePath, Mode, Title, Message string
 	ContinueURL                    string
+	// HomeURL is the space home a "missing" page offers (0.125.1).
+	HomeURL string
 	ClientName, ClientHost, Email  string
 	CSRF, LogoutCSRF               string
 	WantWrite, Legal               bool

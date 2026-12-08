@@ -155,11 +155,19 @@ func (h *httpAdapter) serveSpacePage(w http.ResponseWriter, r *http.Request, cli
 	// (0.110.0): the Download item in the site app's Files menu.
 	download := r.URL.RawQuery == "download"
 	if r.URL.RawQuery != "" && !raw && !asked && !export && !download {
+		if browsing(r, false) {
+			h.leaveMissingPage(w, r, "")
+			return
+		}
 		sendError(w, missing())
 		return
 	}
 	markdown := asked || r.URL.RawQuery == "" && prefersMarkdown(r.Header.Get("Accept"))
 	if len(slug) > 48 || !usernamePattern.MatchString(slug) || len(owner) > 32 || !usernamePattern.MatchString(owner) {
+		if browsing(r, markdown || raw || export || download) {
+			h.leaveMissingPage(w, r, "")
+			return
+		}
 		sendError(w, missing())
 		return
 	}
@@ -266,6 +274,10 @@ func (h *httpAdapter) serveSpacePage(w http.ResponseWriter, r *http.Request, cli
 	}
 	repo := h.service.ownedRepository(space.ID)
 	if repo == nil {
+		if browsing(r, markdown || raw || export || download) {
+			h.leaveMissingPage(w, r, "")
+			return
+		}
 		sendError(w, missing())
 		return
 	}
@@ -572,17 +584,30 @@ func spaceHomeFor(files map[string]record, home, path, root string) string {
 	return root
 }
 
-// leaveMissingPage sends a browser whose page isn't there (a deleted file,
-// a space that went away or that this account can't open) somewhere it can
-// carry on (0.108.1), instead of the bare JSON 404 a program gets: target,
-// or the site's place to start (/spaces/, the public space). A sign-in that
-// reopens the last place this browser had open lands here when that place
-// has gone. The redirect is a page the app then remembers instead, so it
-// can't loop. Signed out, a private space still asks for sign-in first
-// (the caller handles that), so this reveals nothing new.
-func (h *httpAdapter) leaveMissingPage(w http.ResponseWriter, r *http.Request, target string) {
-	if target == "" {
-		target = h.basePath + "/spaces/"
+// leaveMissingPage answers a browser whose page isn't there (a deleted file,
+// a space that went away or that this account can't open) with a page that
+// says so and offers a way on (0.125.1; 0.108.1 redirected instead, which
+// left people unsure what had happened, and the public space still sent
+// the bare JSON 404 a program gets). home is the space's top folder when its
+// home page is there and isn't the missing page, else "". The page is a 404,
+// so the site app never remembers it as the place to come back to. Signed
+// out, a private space still asks for sign-in first (the caller handles
+// that), so this reveals nothing new.
+func (h *httpAdapter) leaveMissingPage(w http.ResponseWriter, r *http.Request, home string) {
+	email := ""
+	if h.service.accounts != nil {
+		if user, signedIn, err := h.service.accounts.currentUser(r.Context(), cookieToken(r, h.sessionCookieName())); err == nil && signedIn {
+			email = user.Email
+		}
 	}
-	http.Redirect(w, r, target, http.StatusFound)
+	page := oauthPage{
+		Mode:    "missing",
+		Title:   "This page isn't here",
+		Message: "It may have been moved, renamed or deleted, or the link may be wrong.",
+		HomeURL: home,
+		Email:   email,
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+	h.renderOAuth(w, http.StatusNotFound, page, "")
 }

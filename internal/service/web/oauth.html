@@ -38,6 +38,10 @@
 <p class="hint">Or skip this and choose Connect with just the public space{{if .Spaces}} and the spaces you have joined{{end}}. You can create a space later in Settings and add it with Change spaces.</p></section>{{end}}
 <div class="buttons decision"><button class="btn primary" type="submit" form="consent-form" name="decision" value="approve">Connect</button><button class="btn" type="submit" form="consent-form" name="decision" value="deny">Cancel</button></div>
 <form class="signed-in-as" method="post" action="{{.BasePath}}/logout"><input type="hidden" name="csrf" value="{{.LogoutCSRF}}"><p class="hint">Not {{.Email}}? <button class="link-button" type="submit">Sign out</button> and sign in again to continue.</p></form>
+{{else if eq .Mode "missing"}}
+<div class="auth-head"><p class="section-label">Page not found</p><h1>{{.Title}}</h1></div>
+<p>{{.Message}}</p>
+<div class="buttons">{{if .HomeURL}}<a class="btn primary" href="{{.HomeURL}}">Go to the space's home page</a>{{end}}<a class="btn{{if not .HomeURL}} primary{{end}}" href="{{.BasePath}}/spaces/">{{if .Email}}Your spaces{{else}}Browse spaces{{end}}</a><a class="btn" href="{{.BasePath}}/">Home</a></div>
 {{else if eq .Mode "notice"}}
 <div class="auth-head"><p class="section-label">Metatrash</p><h1>{{.Title}}</h1></div>
 <p class="problem" role="alert">{{.Message}}</p>

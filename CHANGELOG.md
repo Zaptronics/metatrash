@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.125.1 - A proper "page not found" page instead of the JSON 404 (2026-12-08)
+
+Dave, 2026-12-08 (thread "Fix missing-file JSON page trapping users"): a missing file showed bare JSON with no way on, and the site's home page kept sending him back to it. Tier: Core. For Company 0.96.114, with Slate Viewer 0.77.1.
+
+- **404 page** (`owned_space_http.go leaveMissingPage`, `web/oauth.html` mode `missing`): a browser opening a missing file, folder or space gets "This page isn't here" with Go to the space's home page (when it exists), Your spaces and Home, status 404, instead of 0.108.1's redirect. Programs still get the JSON 404.
+- **Public space** (`browser.go`): its missing files and folders get the same page; they used to answer JSON, which is what trapped Dave (the nightly reset and the test cases remove its pages).
+- Unknown query, malformed space name or unloaded repository: the page too, for browsers.
+- Test: `TestMissingPageShowsPage` (was TestMissingPageRedirects). No database or config change. See docs/release-0.125.1.md.
+
 ## 0.125.0 - Install the site as an app (2026-12-07)
 
 Dave, 2026-12-07 (thread "Fix back button and make Collumii installable"): make the site installable (a PWA) now, with the browser Back/Forward fix in Slate Viewer 0.75.0; a store app comes later. Tier: Core (anyone running their own instance gets an installable site). In Company 0.96.112, after 0.123.0 (live editing) and 0.124.0 (rename release 1).

@@ -366,7 +366,12 @@ func (h *httpAdapter) serveBrowser(w http.ResponseWriter, r *http.Request, clien
 		sendError(w, invalid("?raw and ?download name a file, not a folder."))
 		return true
 	}
+	publicRoot := h.basePath + "/spaces/public/"
 	if folder, ok := strings.CutSuffix(filePath, "/"); ok {
+		if browsing(r, markdown) && !hasFilesUnder(files, folder) {
+			h.leaveMissingPage(w, r, spaceHomeFor(files, repo.homePage(ctx, files), filePath, publicRoot))
+			return true
+		}
 		serveFolder(w, r, repo, files, folder, brandText(h.service.brandName(), "Metatrash public space"), h.publicOrigin, h.basePath+"/spaces/public/", markdown)
 		return true
 	}
@@ -376,7 +381,13 @@ func (h *httpAdapter) serveBrowser(w http.ResponseWriter, r *http.Request, clien
 	}
 	file, exists := files[filePath]
 	if !exists {
-		if redirectToFolder(w, r, files, filePath, h.basePath+"/spaces/public/") {
+		if redirectToFolder(w, r, files, filePath, publicRoot) {
+			return true
+		}
+		if browsing(r, markdown || raw || download) {
+			// The public space is reset every night, so its pages do go
+			// away: a browser gets a page with a way on (0.125.1).
+			h.leaveMissingPage(w, r, spaceHomeFor(files, repo.homePage(ctx, files), filePath, publicRoot))
 			return true
 		}
 		sendError(w, missing())
