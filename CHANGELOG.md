@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.125.2 - gofmt for 0.125.1 (2026-12-09)
+
+0.125.1's CI stopped at gofmt: the `HomeURL` field added to `oauthPage` in `internal/service/oauth_server.go` was not aligned with its neighbours. Formatting only; no behaviour change. For Company 0.96.114, in place of 0.125.1. See docs/release-0.125.2.md.
+
 ## 0.125.1 - A proper "page not found" page instead of the JSON 404 (2026-12-08)
 
 Dave, 2026-12-08 (thread "Fix missing-file JSON page trapping users"): a missing file showed bare JSON with no way on, and the site's home page kept sending him back to it. Tier: Core. For Company 0.96.114, with Slate Viewer 0.77.1.
