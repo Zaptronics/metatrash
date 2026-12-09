@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.125.3 - Live editing presence; guided tours past the missing page (2026-12-09)
+
+Dave's checks of Company 0.96.115 on testserver, and the automated browser run for Slate Viewer 0.82.0. Tier: Core. For Company 0.96.116, with Slate Viewer 0.83.0. See docs/release-0.125.3.md.
+
+- **An editor that left stays gone** (`live_documents.go`, `left`): a long poll the browser gave up on still waited on the server and, woken by the leave, put the editor back for a minute: a second cursor of the same person. Its requests now get `410 left`.
+- **Others see a newcomer at once**: joining wakes the others' long polls (it took up to 25 seconds).
+- **Guided tours and the missing page** (`web/tour-return.js`, from the thread "Plan the Collumii interactive demo"): a tour's own page (one that exists only in the visitor's tab) reloaded, or reached with Back, gets the missing page for a moment and then the space's home page, where the tour reopens its step.
+- Test: `TestLiveLeftEditorStaysGone`; `missing_page_test.go` checks the script tag. No database or config change.
+
 ## 0.125.2 - gofmt for 0.125.1 (2026-12-09)
 
 0.125.1's CI stopped at gofmt: the `HomeURL` field added to `oauthPage` in `internal/service/oauth_server.go` was not aligned with its neighbours. Formatting only; no behaviour change. For Company 0.96.114, in place of 0.125.1. See docs/release-0.125.2.md.
