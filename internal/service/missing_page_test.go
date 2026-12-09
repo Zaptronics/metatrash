@@ -38,6 +38,10 @@ func TestMissingPageShowsPage(t *testing.T) {
 			t.Fatalf("%s: %d %q, want the 404 page (%s)", path, res.Code, res.Header().Get("Content-Type"), body)
 		}
 		offers := strings.Contains(body, "the space&#39;s home page") || strings.Contains(body, "the space's home page")
+		// A guided tour's page goes back to the space home from here (0.83.0 Viewer).
+		if (home != "") != strings.Contains(body, `/assets/tour-return.js`) {
+			t.Fatalf("%s: tour-return script want %v: %s", path, home != "", body)
+		}
 		if home != "" && (!offers || !strings.Contains(body, `href="`+home+`"`)) || home == "" && offers {
 			t.Fatalf("%s: space home link want %q: %s", path, home, body)
 		}

@@ -41,7 +41,8 @@
 {{else if eq .Mode "missing"}}
 <div class="auth-head"><p class="section-label">Page not found</p><h1>{{.Title}}</h1></div>
 <p>{{.Message}}</p>
-<div class="buttons">{{if .HomeURL}}<a class="btn primary" href="{{.HomeURL}}">Go to the space's home page</a>{{end}}<a class="btn{{if not .HomeURL}} primary{{end}}" href="{{.BasePath}}/spaces/">{{if .Email}}Your spaces{{else}}Browse spaces{{end}}</a><a class="btn" href="{{.BasePath}}/">Home</a></div>
+<div class="buttons">{{if .HomeURL}}<a class="btn primary" href="{{.HomeURL}}" data-tour-home>Go to the space's home page</a>{{end}}<a class="btn{{if not .HomeURL}} primary{{end}}" href="{{.BasePath}}/spaces/">{{if .Email}}Your spaces{{else}}Browse spaces{{end}}</a><a class="btn" href="{{.BasePath}}/">Home</a></div>
+{{if .HomeURL}}<script src="{{.BasePath}}/assets/tour-return.js"></script>{{end}}
 {{else if eq .Mode "notice"}}
 <div class="auth-head"><p class="section-label">Metatrash</p><h1>{{.Title}}</h1></div>
 <p class="problem" role="alert">{{.Message}}</p>

@@ -28,6 +28,11 @@ var signinCSS []byte
 //go:embed web/theme.js
 var themeJS []byte
 
+// The missing page's step back to the space home for a guided tour's page (Slate Viewer 0.83.0).
+//
+//go:embed web/tour-return.js
+var tourReturnJS []byte
+
 // The site's icon (Slate Viewer's app icon): /favicon.ico holds 16-256 px
 // sizes, /apple-touch-icon.png is the 256 px one for phone home screens.
 //
@@ -114,6 +119,8 @@ func (h *httpAdapter) serveAsset(w http.ResponseWriter, r *http.Request) bool {
 		data, kind = signinCSS, "text/css; charset=utf-8"
 	case "/assets/theme.js":
 		data, kind = themeJS, "text/javascript; charset=utf-8"
+	case "/assets/tour-return.js":
+		data, kind = tourReturnJS, "text/javascript; charset=utf-8"
 	case "/assets/app-start.js":
 		data, kind = appStartJS, "text/javascript; charset=utf-8"
 	default:
