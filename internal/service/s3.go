@@ -136,9 +136,34 @@ func (s *s3Store) get(ctx context.Context, key string) ([]byte, error) {
 }
 
 func (s *s3Store) open(ctx context.Context, key string) (io.ReadCloser, int64, error) {
+	return s.stream(ctx, key, "", http.StatusOK)
+}
+
+// openRange streams bytes start to end (both included) of an object
+// (0.127.0, a page's player seeking in a virtual clip).
+func (s *s3Store) openRange(ctx context.Context, key string, start, end int64) (io.ReadCloser, error) {
+	if start < 0 || end < start {
+		return nil, fmt.Errorf("invalid range %d-%d", start, end)
+	}
+	body, size, err := s.stream(ctx, key, fmt.Sprintf("bytes=%d-%d", start, end), http.StatusPartialContent)
+	if err != nil {
+		return nil, err
+	}
+	if size != end-start+1 {
+		body.Close()
+		return nil, fmt.Errorf("downloads bucket sent %d bytes for a range of %d", size, end-start+1)
+	}
+	return body, nil
+}
+
+// stream GETs an object, or the byte range given, and expects status want.
+func (s *s3Store) stream(ctx context.Context, key, byteRange string, want int) (io.ReadCloser, int64, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.objectURL(key), nil)
 	if err != nil {
 		return nil, 0, err
+	}
+	if byteRange != "" {
+		req.Header.Set("Range", byteRange)
 	}
 	s.sign(req, nil)
 	// The client's timeout covers reading the body too, so a long stream
@@ -149,7 +174,7 @@ func (s *s3Store) open(ctx context.Context, key string) (io.ReadCloser, int64, e
 	if err != nil {
 		return nil, 0, fmt.Errorf("downloads bucket unreachable")
 	}
-	if resp.StatusCode != http.StatusOK || resp.ContentLength < 0 {
+	if resp.StatusCode != want || resp.ContentLength < 0 {
 		io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<16))
 		resp.Body.Close()
 		return nil, 0, fmt.Errorf("downloads bucket answered %d", resp.StatusCode)

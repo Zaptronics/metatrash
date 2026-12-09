@@ -60,6 +60,16 @@ var chartsJS []byte
 //go:embed web/mermaid
 var mermaidFiles embed.FS
 
+// KaTeX for $maths$ (0.127.0, Slate 0.33.0), which Slate loads on its own the
+// first time a document has a formula: one module and one stylesheet with
+// its fonts inside (the app page allows fonts from data:).
+//
+//go:embed web/maths/maths.js
+var mathsJS []byte
+
+//go:embed web/maths/maths.css
+var mathsCSS []byte
+
 // Only developer-owned, embedded assets belong here. Never serve space storage.
 func (h *httpAdapter) serveAsset(w http.ResponseWriter, r *http.Request) bool {
 	if !strings.HasPrefix(r.URL.Path, "/assets/") && r.URL.Path != "/favicon.ico" && r.URL.Path != "/apple-touch-icon.png" {
@@ -110,6 +120,21 @@ func (h *httpAdapter) serveAsset(w http.ResponseWriter, r *http.Request) bool {
 		data, kind = chartsJS, "text/javascript; charset=utf-8"
 		if bundle := h.service.frontend; bundle != nil && len(bundle.editor["charts/charts.js"]) != 0 {
 			data = bundle.editor["charts/charts.js"]
+		}
+	case "/assets/maths/maths.js", "/assets/maths/maths.css":
+		// The bundle's maths when it has them (they go with its slate.js),
+		// else the embedded ones. Fixed names, so checked like slate.js:
+		// an ETag, and a 304 while unchanged.
+		name := strings.TrimPrefix(r.URL.Path, "/assets/")
+		data, kind = mathsJS, "text/javascript; charset=utf-8"
+		if name == "maths/maths.css" {
+			data, kind = mathsCSS, "text/css; charset=utf-8"
+		}
+		if bundle := h.service.frontend; bundle != nil && len(bundle.editor[name]) != 0 {
+			data = bundle.editor[name]
+		}
+		if h.editorUnchanged(w, r, data) {
+			return true
 		}
 	case "/assets/login.js":
 		data, kind = loginJS, "text/javascript; charset=utf-8"
@@ -414,7 +439,7 @@ func (h *httpAdapter) serveBrowser(w http.ResponseWriter, r *http.Request, clien
 			return true
 		}
 	} else if raw {
-		h.serveRawImage(w, r, repo, filePath, file.Blob)
+		h.serveRawFile(w, r, repo, filePath, file.Blob)
 		return true
 	}
 	content, err := repo.blob(ctx, file.Blob)

@@ -190,10 +190,15 @@ func downloadHeaders(w http.ResponseWriter, name, kind string, size int64, inlin
 }
 
 // serveVirtual sends a virtual file from a space page: with ?raw its
-// content (inline for pictures), or, for a client asking for Markdown, its
-// text. The caller has checked the visitor may read the space.
+// content (inline for pictures; for a player in ranges, for sound and video,
+// 0.127.0), or, for a client asking for Markdown, its text. The caller has
+// checked the visitor may read the space.
 func (h *httpAdapter) serveVirtual(w http.ResponseWriter, r *http.Request, repo *repository, path string, v VirtualInfo, raw bool) {
 	if raw {
+		if kind, clip := rawMediaType(path); clip {
+			h.streamVirtualMedia(w, r, repo, path, v, kind)
+			return
+		}
 		h.streamVirtual(w, r, repo, path, v, v.Type, v.image())
 		return
 	}

@@ -37,6 +37,28 @@ func TestSlateAndMermaidAssets(t *testing.T) {
 	if w := get("/assets/charts/charts.js"); w.Code != 200 || w.Header().Get("Content-Type") != "text/javascript; charset=utf-8" || !strings.Contains(w.Body.String(), "drawChart") {
 		t.Fatalf("charts.js: %d %s", w.Code, w.Header().Get("Content-Type"))
 	}
+	// KaTeX for Slate's maths (0.127.0): a module and a stylesheet with its
+	// fonts inside, checked like slate.js (an ETag and a 304).
+	maths := get("/assets/maths/maths.js")
+	if maths.Code != 200 || maths.Header().Get("Content-Type") != "text/javascript; charset=utf-8" || !strings.Contains(maths.Body.String(), "KaTeX") || maths.Header().Get("ETag") == "" {
+		t.Fatalf("maths.js: %d %v", maths.Code, maths.Header())
+	}
+	if w := get("/assets/maths/maths.css"); w.Code != 200 || w.Header().Get("Content-Type") != "text/css; charset=utf-8" || !strings.Contains(w.Body.String(), "@font-face") || strings.Contains(w.Body.String(), "url(fonts/") {
+		t.Fatalf("maths.css: %d %s", w.Code, w.Header().Get("Content-Type"))
+	}
+	r := httptest.NewRequest("GET", "/", nil)
+	r.URL.Path, r.RemoteAddr = "/assets/maths/maths.js", "127.0.0.1:12345"
+	r.Header.Set("If-None-Match", maths.Header().Get("ETag"))
+	unchanged := httptest.NewRecorder()
+	h.ServeHTTP(unchanged, r)
+	if unchanged.Code != 304 {
+		t.Fatalf("maths.js again: %d", unchanged.Code)
+	}
+	for _, path := range []string{"/assets/maths/", "/assets/maths/fonts.css", "/assets/maths/../slate.js"} {
+		if w := get(path); w.Code != 404 {
+			t.Fatalf("%s: %d, want 404", path, w.Code)
+		}
+	}
 	entry := get("/assets/mermaid/mermaid.js")
 	if entry.Code != 200 || entry.Header().Get("Content-Type") != "text/javascript; charset=utf-8" || !strings.Contains(entry.Body.String(), "./chunks/") {
 		t.Fatalf("mermaid.js: %d %s", entry.Code, entry.Header().Get("Content-Type"))

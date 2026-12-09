@@ -1,6 +1,7 @@
 package service
 
 import (
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -29,14 +30,18 @@ func TestAppCSP(t *testing.T) {
 		"form-action":     "'self'",
 		"connect-src":     "'self'",
 		"manifest-src":    "'self'",
+		// 0.127.0: the site's own sound and video, and two video players.
+		"media-src": "'self' blob:",
+		"frame-src": "https://www.youtube-nocookie.com/embed/ https://player.vimeo.com/video/",
 	}
 	for name, value := range want {
 		if directives[name] != value {
 			t.Errorf("%s is %q, want %q", name, directives[name], value)
 		}
 	}
-	// Frames, plugins, workers and other scripts fall back to default-src 'none'.
-	for _, name := range []string{"script-src-elem", "script-src-attr", "frame-src", "child-src", "object-src", "worker-src"} {
+	// Plugins, workers, other scripts and any frame but the two players fall
+	// back to default-src 'none' (child-src would cover frames and workers).
+	for _, name := range []string{"script-src-elem", "script-src-attr", "child-src", "object-src", "worker-src"} {
 		if v, ok := directives[name]; ok {
 			t.Errorf("%s must not be set (it would override default-src 'none'): %q", name, v)
 		}
@@ -52,6 +57,14 @@ func TestAppCSP(t *testing.T) {
 	}
 	if strings.Contains(directives["script-src"], "unsafe-inline") || strings.Contains(directives["style-src"], "unsafe-inline") {
 		t.Errorf("inline script or style elements allowed: %s", policy)
+	}
+	// Each frame source is one player's https address with a path: never a
+	// whole site, a wildcard or a scheme on its own.
+	for _, source := range strings.Fields(directives["frame-src"]) {
+		u, err := url.Parse(source)
+		if err != nil || u.Scheme != "https" || strings.Contains(u.Host, "*") || len(u.Path) < 2 || !strings.HasSuffix(u.Path, "/") {
+			t.Errorf("frame-src source %q is not one player's https path", source)
+		}
 	}
 	if !strings.Contains(directives["style-src"], "'nonce-abc123'") {
 		t.Errorf("style nonce missing: %s", directives["style-src"])

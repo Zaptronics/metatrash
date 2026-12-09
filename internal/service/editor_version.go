@@ -41,15 +41,17 @@ func editorVersion(data []byte) string {
 	}
 	sum := sha256.Sum256(data)
 	hash := hex.EncodeToString(sum[:8])
-	if len(editorHashes.known) >= 8 {
+	// slate.js, slate.css and the two maths files, embedded and bundle: 8.
+	if len(editorHashes.known) >= 12 {
 		editorHashes.known = editorHashes.known[1:]
 	}
 	editorHashes.known = append(editorHashes.known, editorHash{&data[0], len(data), hash})
 	return hash
 }
 
-// editorUnchanged sets the caching headers for slate.js or slate.css and
-// answers 304 when the browser already has this version.
+// editorUnchanged sets the caching headers for slate.js or slate.css (and,
+// from 0.127.0, Slate's maths files) and answers 304 when the browser already
+// has this version.
 func (h *httpAdapter) editorUnchanged(w http.ResponseWriter, r *http.Request, data []byte) bool {
 	hash := editorVersion(data)
 	if hash == "" {

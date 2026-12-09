@@ -140,13 +140,25 @@ var appTemplate = template.Must(template.New("app").Parse(`<!doctype html>
 
 // appCSP is the app page's Content-Security-Policy. The page holds Markdown other
 // people wrote next to the account's settings, so it allows no inline script, no
-// eval, no plugins or frames and no other site's scripts: a document can't run
-// code even if Slate let markup through. TestAppCSP keeps it that way.
+// eval, no plugins and no other site's scripts: a document can't run code even
+// if Slate let markup through. TestAppCSP keeps it that way.
 // manifest-src lets the browser read the site's own web app manifest
 // (0.123.0, app_install.go); the service worker comes under script-src.
+//
+// Sound and video (0.127.0, Slate 0.33.0): media-src plays the site's own
+// files (a space's clips, path?raw) and blob: copies the page made; other
+// sites' media stay refused. frame-src lets in exactly two video players,
+// YouTube's no-cookie embed and Vimeo's: their own pages in their own
+// frames, which Slate talks to by postMessage, so neither site's script ever
+// runs in this page. Any other frame still falls to default-src 'none'.
 func appCSP(nonce string) string {
-	return "default-src 'none'; style-src 'self' 'nonce-" + nonce + "'; style-src-attr 'unsafe-inline'; script-src 'self'; connect-src 'self'; img-src 'self' https: data: blob:; font-src 'self' data:; manifest-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+	return "default-src 'none'; style-src 'self' 'nonce-" + nonce + "'; style-src-attr 'unsafe-inline'; script-src 'self'; connect-src 'self'; img-src 'self' https: data: blob:; media-src 'self' blob:; frame-src " + appVideoFrames + "; font-src 'self' data:; manifest-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
 }
+
+// appVideoFrames are the only frames an app page may hold (0.127.0): the
+// YouTube and Vimeo players Slate embeds, by path, so nothing else on either
+// site can load in a frame.
+const appVideoFrames = "https://www.youtube-nocookie.com/embed/ https://player.vimeo.com/video/"
 
 func (h *httpAdapter) serveApp(w http.ResponseWriter, r *http.Request, client string) bool {
 	if r.URL.Path == "/spaces" || r.URL.Path == "/spaces/" {

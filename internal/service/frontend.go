@@ -94,6 +94,17 @@ func (s *Service) SetFrontend(source fs.FS) error {
 		if len(content) != 0 {
 			editor["charts/charts.js"] = append([]byte{}, content...)
 		}
+		// Slate's maths (0.127.0, Slate 0.33.0): KaTeX's module and stylesheet,
+		// the bundle's when it has them; otherwise the embedded ones serve.
+		for _, name := range []string{"maths/maths.js", "maths/maths.css"} {
+			content, err := fs.ReadFile(source, "slate/"+name)
+			if err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return fmt.Errorf("frontend editor maths: %w", err)
+			}
+			if len(content) != 0 {
+				editor[name] = append([]byte{}, content...)
+			}
+		}
 		// Slate's code colouring (Slate 0.26.0): languages/languages.js and its chunks,
 		// loaded by that slate.js, so they come only from the same bundle.
 		err = fs.WalkDir(source, "slate/languages", func(name string, entry fs.DirEntry, err error) error {

@@ -24,6 +24,8 @@ type memoryObjects struct {
 	// modified is each object's time for listings; unset ones are old.
 	modified map[string]time.Time
 	removed  []string
+	// ranges are the parts openRange sent ("start-end").
+	ranges []string
 }
 
 func (m *memoryObjects) put(_ context.Context, key, _ string, body []byte) error {
@@ -50,6 +52,21 @@ func (m *memoryObjects) open(ctx context.Context, key string) (io.ReadCloser, in
 		return nil, 0, err
 	}
 	return io.NopCloser(bytes.NewReader(b)), int64(len(b)), nil
+}
+
+// openRange sends part of an object, as the bucket does for a player (0.127.0).
+func (m *memoryObjects) openRange(ctx context.Context, key string, start, end int64) (io.ReadCloser, error) {
+	b, err := m.get(ctx, key)
+	if err != nil {
+		return nil, err
+	}
+	if start < 0 || end < start || end >= int64(len(b)) {
+		return nil, fmt.Errorf("range %d-%d outside %d bytes", start, end, len(b))
+	}
+	m.mu.Lock()
+	m.ranges = append(m.ranges, fmt.Sprintf("%d-%d", start, end))
+	m.mu.Unlock()
+	return io.NopCloser(bytes.NewReader(b[start : end+1])), nil
 }
 
 func (m *memoryObjects) list(_ context.Context, prefix string) ([]storedObject, error) {

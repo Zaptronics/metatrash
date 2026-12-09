@@ -89,6 +89,24 @@ func TestFrontendEditorIsolation(t *testing.T) {
 	if got := string(withCharts.frontend.editor["charts/charts.js"]); got != "company charts" {
 		t.Fatalf("charts %q", got)
 	}
+	// Maths (0.127.0): the bundle's when it has them, else the embedded ones.
+	maths := &httpAdapter{service: withCharts}
+	if w := serveTestAsset(maths, "/assets/maths/maths.js"); w.Code != 200 || w.Body.String() != string(mathsJS) {
+		t.Fatalf("embedded maths.js: %d", w.Code)
+	}
+	source["slate/maths/maths.js"] = &fstest.MapFile{Data: []byte("company maths")}
+	source["slate/maths/maths.css"] = &fstest.MapFile{Data: []byte("company maths styles")}
+	withMaths := &Service{}
+	if err := withMaths.SetFrontend(source); err != nil {
+		t.Fatal(err)
+	}
+	maths = &httpAdapter{service: withMaths}
+	if w := serveTestAsset(maths, "/assets/maths/maths.js"); w.Code != 200 || w.Body.String() != "company maths" || w.Header().Get("Content-Type") != "text/javascript; charset=utf-8" {
+		t.Fatalf("bundle maths.js: %d %q", w.Code, w.Body.String())
+	}
+	if w := serveTestAsset(maths, "/assets/maths/maths.css"); w.Code != 200 || w.Body.String() != "company maths styles" || w.Header().Get("Content-Type") != "text/css; charset=utf-8" {
+		t.Fatalf("bundle maths.css: %d %q", w.Code, w.Body.String())
+	}
 	// Code colouring (0.99.4): languages/ and its chunks, only from the bundle.
 	langs := &httpAdapter{service: withCharts}
 	if w := serveTestAsset(langs, "/assets/languages/languages.js"); w.Code != 404 {

@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
@@ -404,7 +405,7 @@ func (h *httpAdapter) serveSpacePage(w http.ResponseWriter, r *http.Request, cli
 			return
 		}
 	} else if raw {
-		h.serveRawImage(w, r, repo, path, file.Blob)
+		h.serveRawFile(w, r, repo, path, file.Blob)
 		return
 	}
 	// A virtual file's text, if any, is its ?format=md (serveVirtual).
@@ -487,18 +488,24 @@ var rawImageTypes = map[string]string{
 	".svg": "image/svg+xml",
 }
 
-// serveRawImage sends an image file of a space as itself (path?raw), so a
-// document's pictures show on its page as they do in Slate Viewer. The
-// caller has checked the visitor may read the space.
-func (h *httpAdapter) serveRawImage(w http.ResponseWriter, r *http.Request, repo *repository, path, blob string) {
+// serveRawFile sends a picture, sound or video file of a space as itself
+// (path?raw), so a document's pictures show and its clips play on its page
+// as they do in Slate Viewer (clips 0.127.0, media.go). Other files answer
+// 404 here. The caller has checked the visitor may read the space.
+func (h *httpAdapter) serveRawFile(w http.ResponseWriter, r *http.Request, repo *repository, path, blob string) {
 	kind, ok := rawImageTypes[strings.ToLower(pathpkg.Ext(path))]
-	if !ok {
+	media, clip := rawMediaType(path)
+	if !ok && !clip {
 		sendError(w, missing())
 		return
 	}
 	content, err := repo.blob(r.Context(), blob)
 	if err != nil {
 		sendError(w, err)
+		return
+	}
+	if clip {
+		serveMedia(w, r, media, blob, bytes.NewReader(content))
 		return
 	}
 	// An SVG opened on its own runs nothing: no scripts, no other origin.
