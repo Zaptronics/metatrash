@@ -229,7 +229,15 @@ func TestLoginBotChecksHTTP(t *testing.T) {
 		t.Fatal("verified account missing")
 	}
 	// The address now has an account; the next request says so (and is
-	// throttled by the one-a-minute limit).
+	// throttled by the one-a-minute limit). That limit's window is the clock
+	// minute, so one can end between the first code and this request, and
+	// then this one is sent (v0.127.0's release run): check that the first
+	// code used the allowance, then keep the window open for this request.
+	minute := "mail:email:minute:" + s.accounts.mac("email:person@example.com")
+	if b := s.rates.buckets[minute]; b.count != 1 {
+		t.Fatalf("the first code didn't use the address's one a minute: %+v", b)
+	}
+	s.rates.buckets[minute] = bucket{count: 1, until: time.Now().Unix() + 60}
 	body, cookie = page()
 	send(loginSendForm(t, body, "Person@Example.com"), "Mozilla/5.0", cookie)
 	if line := lastLine(); !strings.Contains(line, "email=person@example.com account=existing ") || !strings.Contains(line, "result=rate_limited") {
