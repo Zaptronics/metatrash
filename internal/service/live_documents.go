@@ -124,12 +124,15 @@ type liveDocument struct {
 	authors             []string
 	dirtySince          int64
 	clients             map[string]*liveClient
-	stamp               int64 // changes when people come, go or move
-	wake                chan struct{}
-	closed              bool
-	closedNote          string
-	lastUsed            time.Time
-	done                chan struct{}
+	// left holds editors that said they left (0.125.3): a long poll of
+	// theirs still waiting on the server must not bring them back.
+	left       map[string]time.Time
+	stamp      int64 // changes when people come, go or move
+	wake       chan struct{}
+	closed     bool
+	closedNote string
+	lastUsed   time.Time
+	done       chan struct{}
 }
 
 type liveStats struct {
@@ -343,7 +346,7 @@ func (s *Service) liveOpen(ctx context.Context, repo *repository, spaceID, space
 	if err != nil {
 		return nil, err
 	}
-	d := &liveDocument{key: k, repo: repo, spaceRef: spaceRef, clients: map[string]*liveClient{}, wake: make(chan struct{}), done: make(chan struct{}), lastUsed: s.now()}
+	d := &liveDocument{key: k, repo: repo, spaceRef: spaceRef, clients: map[string]*liveClient{}, left: map[string]time.Time{}, wake: make(chan struct{}), done: make(chan struct{}), lastUsed: s.now()}
 	if found {
 		if row.SpaceRef != "" && spaceRef == "" {
 			d.spaceRef = row.SpaceRef
@@ -460,6 +463,11 @@ func (s *Service) liveIdle(d *liveDocument) bool {
 		if now.Sub(c.seen) > liveClientGone {
 			delete(d.clients, id)
 			d.stamp++
+		}
+	}
+	for id, at := range d.left {
+		if now.Sub(at) > liveClientGone {
+			delete(d.left, id)
 		}
 	}
 	if len(d.clients) > 0 || d.pending || now.Sub(d.lastUsed) < liveIdle {
@@ -950,6 +958,11 @@ func (d *liveDocument) view(withText bool, now time.Time) liveView {
 // touch notes an editor. Call with mu held.
 func (d *liveDocument) touch(user userAccount, clientID string, now time.Time) error {
 	c := d.clients[clientID]
+	if _, gone := d.left[clientID]; gone && c == nil {
+		// It left: a request of its own still on the way (a long poll the
+		// browser gave up on) must not bring it back.
+		return problem(410, "left", "This editor left the file; open it again.")
+	}
 	if c == nil {
 		active := 0
 		for _, other := range d.clients {
@@ -963,6 +976,9 @@ func (d *liveDocument) touch(user userAccount, clientID string, now time.Time) e
 		c = &liveClient{UserID: user.ID, Name: accountName(user), Client: clientID, Version: d.version}
 		d.clients[clientID] = c
 		d.stamp++
+		// The others see a newcomer at once, not at their next long poll's
+		// end (0.125.3: it took up to 25 seconds).
+		d.broadcast()
 	} else if c.UserID != user.ID {
 		return problem(403, "forbidden", "That editor belongs to someone else.")
 	}
@@ -1130,6 +1146,7 @@ func (h *httpAdapter) serveSpaceLive(w http.ResponseWriter, r *http.Request, use
 			d.mu.Lock()
 			if c := d.clients[client]; c != nil && c.UserID == user.ID {
 				delete(d.clients, client)
+				d.left[client] = s.now()
 				d.stamp++
 				d.broadcast()
 			}
