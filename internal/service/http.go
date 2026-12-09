@@ -327,6 +327,11 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 		if r.Method == "GET" {
 			op = "links"
 		}
+	case "find", "tags":
+		// The file finder and the Tags list (0.129.0, finder.go).
+		if r.Method == "GET" {
+			op = resource
+		}
 	case "data-sources":
 		// Data sources (0.112.0, data_sources.go).
 		if r.Method == "GET" {
@@ -878,7 +883,11 @@ func parseQuery(raw, op string) (Input, error) {
 	case "write", "delete", "deleteFolder":
 		allowed["path"] = true
 	case "links":
-		allowed["path"], allowed["revision"] = true, true
+		allowed["path"], allowed["revision"], allowed["unlinked"] = true, true, true
+	case "find":
+		allowed["query"], allowed["path"], allowed["limit"], allowed["hidden"] = true, true, true, true
+	case "tags":
+		allowed["hidden"] = true
 	case "list_data_sources":
 		allowed["prefix"] = true
 	case "get_schema":
@@ -913,7 +922,7 @@ func parseQuery(raw, op string) (Input, error) {
 	if value, ok := q["source"]; ok {
 		in.Source = &value[0]
 	}
-	for name, target := range map[string]*bool{"regex": &in.Regex, "ignoreCase": &in.IgnoreCase, "rank": &in.Rank} {
+	for name, target := range map[string]*bool{"regex": &in.Regex, "ignoreCase": &in.IgnoreCase, "rank": &in.Rank, "hidden": &in.Hidden, "unlinked": &in.Unlinked} {
 		if value, ok := q[name]; ok {
 			if value[0] != "true" && value[0] != "false" {
 				return in, invalid(name + " must be true or false.")
@@ -951,6 +960,8 @@ func parseQuery(raw, op string) (Input, error) {
 		switch op {
 		case "search":
 			top = maxSearchLimit
+		case "find":
+			top = findMaxLimit
 		case "list":
 			top = maxListLimit
 		}
@@ -959,6 +970,8 @@ func parseQuery(raw, op string) (Input, error) {
 		}
 	} else if in.Rank {
 		in.Limit = 0 // rank counts files, with its own default
+	} else if op == "find" {
+		in.Limit = findDefaultLimit
 	}
 	return in, nil
 }

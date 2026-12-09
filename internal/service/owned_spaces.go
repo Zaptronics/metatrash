@@ -304,6 +304,7 @@ func (s *Service) prepareOwnedSpace(ctx context.Context, space ownedSpace) error
 		}
 		repo.owner = space.OwnerID // not yet shared: no lock needed
 		repo.id = space.ID
+		repo.links.file, repo.links.bg = linksFileFor(s.linksDir, repo), s.linksBG
 		repo.committed = func(ctx context.Context, old, state string) {
 			s.storageChanged(repo)
 			s.agentCommitted(ctx, repo, old, state)

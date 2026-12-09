@@ -1,0 +1,58 @@
+{
+  "about": "One wiki-link fixture for Go (Core note_facts.go), TypeScript (Viewer src/lib/wiki.ts) and Rust (Viewer src-tauri/src/links.rs), Obsidian release B (0.129.0). Keep the three copies identical: Core internal/service/testdata/wikilinks.json, Viewer tests/fixtures/wikilinks.json.",
+  "files": [
+    "Ideas.md",
+    "projects/Ideas.md",
+    "projects/Plan.md",
+    "projects/deep/Notes.md",
+    "archive/2025/Plan.md",
+    "my-old-note.md",
+    "Café Menu.md",
+    "pics/photo.png",
+    "docs/Guide.markdown",
+    "people/Ann Smith.md"
+  ],
+  "aliases": {
+    "Ann Smith": ["Ann", "A. Smith"]
+  },
+  "resolve": [
+    { "name": "Ideas", "from": "", "want": "Ideas.md" },
+    { "name": "Ideas", "from": "projects/Plan.md", "want": "projects/Ideas.md" },
+    { "name": "Ideas", "from": "projects/deep/Notes.md", "want": "Ideas.md" },
+    { "name": "projects/Ideas", "from": "", "want": "projects/Ideas.md" },
+    { "name": "Plan", "from": "", "want": "projects/Plan.md" },
+    { "name": "Plan", "from": "archive/2025/x.md", "want": "archive/2025/Plan.md" },
+    { "name": "2025/Plan", "from": "", "want": "archive/2025/Plan.md" },
+    { "name": "plan", "from": "", "want": "projects/Plan.md" },
+    { "name": "Ideas.md", "from": "", "want": "Ideas.md" },
+    { "name": "Ideas#Heading", "from": "", "want": "Ideas.md" },
+    { "name": "Notes", "from": "", "want": "projects/deep/Notes.md" },
+    { "name": "My Old Note", "from": "", "want": "my-old-note.md" },
+    { "name": "Café Menu", "from": "", "want": "Café Menu.md" },
+    { "name": "photo.png", "from": "", "want": "pics/photo.png" },
+    { "name": "Guide", "from": "", "want": "docs/Guide.markdown" },
+    { "name": "Ann", "from": "", "want": "people/Ann Smith.md" },
+    { "name": "a. smith", "from": "", "want": "people/Ann Smith.md" },
+    { "name": "Nobody", "from": "", "want": "" },
+    { "name": "", "from": "", "want": "" }
+  ],
+  "parse": [
+    { "inner": "Ideas", "name": "Ideas" },
+    { "inner": "Ideas|my ideas", "name": "Ideas" },
+    { "inner": "Ideas#Plans|see plans", "name": "Ideas" },
+    { "inner": "projects/Ideas#^abc123", "name": "projects/Ideas" },
+    { "inner": " Ideas ", "name": "Ideas" },
+    { "inner": "#Heading", "name": "" },
+    { "inner": "Ideas\\|alias", "name": "Ideas" }
+  ],
+  "tags": [
+    { "text": "#tag", "tags": ["tag"] },
+    { "text": "a #area/home b", "tags": ["area/home"] },
+    { "text": "(#paren)", "tags": ["paren"] },
+    { "text": "#123", "tags": [] },
+    { "text": "x#no", "tags": [] },
+    { "text": "# Heading", "tags": [] },
+    { "text": "#Café_1-x/", "tags": ["Café_1-x"] },
+    { "text": "`#code`", "tags": [] }
+  ]
+}

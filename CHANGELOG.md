@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.129.0 - Links and finding: a links index on disk, one file finder, backlinks, tags, search operators (2026-12-09)
+
+Obsidian parity release B, the Core part (Company docs/collumii-vs-obsidian.md; build plan "Obsidian parity: build plan"), with Slate 0.34.0 (`[[` suggestions) and Slate Viewer 0.86.0 (finder, Links and Tags panels, hover previews). Tier: Core (anyone running their own instance needs to find notes, see what links where and keep links whole when notes move). In Company 0.96.118; 0.128.0 stays for rename release 2.
+
+- **Links index on disk** (`note_facts.go`, `links_store.go`, new): each space's Markdown links, `[[wiki links]]` (`![[embeds]]` too), `#tags` (body and `tags:`) and `aliases:` kept by Git blob in `<data>/links/<c-name|o-id>.json.gz`, read once, written in the background (atomically, pruned to the blobs the space still has), at most 50,000 contents in memory per space. Independent of the search index (works with it off). Replaces the in-memory link cache. A deleted space's file goes with it; `Close` waits for writes in flight.
+- **Wiki links resolve the way Slate Viewer's `wiki.ts` does** (`wikiResolver`): exact path suffix, then case-insensitive and the legacy slug, then `aliases:`; the nearest folder wins, then the shortest path. One fixture, `internal/service/testdata/wikilinks.json`, is run by Go, Slate Viewer's TypeScript and its Rust twin.
+- **`links`** (GET, existing) now counts wiki links too, and adds each linking file's `lines` (up to 3), `outgoing` (every link out: path, or name with `missing`, `embed`) and, with `unlinked=true`, `unlinked` (files that name the note or an alias as a whole word outside links and tags, found through `search`, up to 50; `links` counts lines). Answers stay compatible (fields added).
+- **`find`** (GET, new; site, REST, apps with read): the file finder behind Go to File and `[[`. `query`, `path` (the file it was typed in: nearer files first), `limit` (default 20, at most 50), `hidden`. Answers `names` (fuzzy name matches, kind `name`, then `alias` rows with the alias) and `text` (up to 10 files whose text holds the query, with the first line, through `search`, so the search index speeds it up when on).
+- **`tags`** (GET, new): every tag in the space with how many notes carry it; `hidden` takes hidden files in.
+- **Search operators** in ranked search (`search_rank.go`): `path:`, `file:`, `tag:` (child tags included) and `"phrases"` (quoted values allowed); operators alone list the files that pass.
+- **Moving or renaming a note rewrites `[[wiki links]]` to it** (small bug 41; `wikiLinkEdits`, `moveResolvers`): a link that found the old note still finds it, written as the shortest name that resolves from the linking note, keeping `#heading`, `|label` and `!`; a link written as a path stays a path. Markdown links as before.
+- `golang.org/x/text` is now a direct dependency (accent folding for the legacy slug; already in go.sum).
+- Test fix (36c4ebd): `TestLoginBotChecksHTTP` no longer fails when a clock minute ends mid-test (the one-a-minute limit's window is clock-aligned).
+- Tests: `TestWikiLinkFixture`, `TestParseNoteFacts`, `TestMoveUpdatesWikiLinks`, `TestLinksBacklinksOutgoingUnlinked`, `TestFindAndTags`, `TestLinksStoreOnDisk`; `go test ./...` passes (database tests run in CI). No database, grant or config change; the `links` folder is made in the data folder on first write. See docs/release-0.129.0.md.
+
 ## 0.127.0 - Videos play on the website: YouTube, Vimeo and a space's own clips; maths (2026-12-09)
 
 Obsidian parity release A, the Core part (Company docs/collumii-vs-obsidian.md; build plan "Obsidian parity: build plan"), with Slate 0.33.0 (Obsidian Markdown). Dave, 2026-12-09: change the page's security policy in the same release, so a space's own clips and attachments play, and YouTube and Vimeo players too ("Yes, players only, in release A"). Tier: Core (anyone running their own instance needs a document's videos and formulas to show). In Company 0.96.117; 0.126.0 stays unused (rename release 2 takes a later number).

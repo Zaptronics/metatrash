@@ -87,6 +87,27 @@ the index on or off and gives the same answer either way; with the index on
 it reads only the files holding one of the words (or named after one). On an
 account connection, `space: "*"` with `rank` searches every connected space.
 
+## Search operators (0.129.0)
+
+`search` with `rank: true` also understands `path:folder` (the file's path
+holds it), `file:name` (its name holds it), `tag:#name` (the note carries
+that tag or a child of it, `#name/...`) and `"exact phrases"` (the text holds
+the phrase; its words also rank). Quote a value with spaces:
+`path:"my notes"`. A query of operators alone lists every file that passes.
+Tags come from the links index below, so they work with the index off.
+
+## The links index and the finder (0.129.0)
+
+Separate from this word index and always on: each space's Markdown links,
+`[[wiki links]]`, `#tags` and `aliases:` are kept by file content in
+`<data>/links/<space>.json.gz` (a few hundred bytes per note), written in the
+background after changes and pruned to what the space still holds. Deleting a
+space deletes its file; deleting the file only makes the next request read the
+notes again. It answers `links` (backlinks with their lines, outgoing links,
+`unlinked=true` mentions), `tags` (every tag with its count) and `find` (the
+file finder: names, then aliases, then files whose text holds the query,
+through `search`, so this index speeds that part up when it is on).
+
 ## What it doesn't do (yet)
 
 - Regex searches and searches of an older `revision` read every file.

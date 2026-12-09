@@ -123,9 +123,29 @@ func (s *Service) rankedSearch(ctx context.Context, r *repository, space string,
 	if in.Prefix != "" && (!strings.HasSuffix(in.Prefix, "/") || !validPath(strings.TrimSuffix(in.Prefix, "/")) || strings.Count(in.Prefix, "/") > 7) {
 		return RankedResult{}, invalid("Invalid folder prefix.")
 	}
-	words, err := checkRankInput(&in)
-	if err != nil {
-		return RankedResult{}, err
+	// Operators (0.129.0): path:, file:, tag: and "phrases" narrow the
+	// files; the words left rank them. With no words left, the files that
+	// pass come in path order.
+	ops := parseSearchOperators(in.Query)
+	var words []string
+	var err error
+	if ops.any() && strings.TrimSpace(ops.rest) == "" {
+		if len(in.Query) > maxSearchQuery || strings.ContainsAny(in.Query, "\n\x00") {
+			return RankedResult{}, invalid("query takes 1 to 500 characters on one line.")
+		}
+		if in.Limit == 0 {
+			in.Limit = rankDefaultLimit
+		}
+		if in.Limit < 1 || in.Limit > rankMaxLimit {
+			return RankedResult{}, invalid("with rank, limit is the number of files: 1..50.")
+		}
+	} else {
+		if ops.any() {
+			in.Query = ops.rest
+		}
+		if words, err = checkRankInput(&in); err != nil {
+			return RankedResult{}, err
+		}
 	}
 	state, files, err := r.snapshot(ctx, "")
 	if err != nil {
@@ -138,8 +158,40 @@ func (s *Service) rankedSearch(ctx context.Context, r *repository, space string,
 			paths = append(paths, p)
 		}
 	}
+	if ops.any() {
+		var facts map[string]*noteFacts
+		if len(ops.tags) > 0 {
+			if facts, err = r.spaceFacts(ctx, files); err != nil {
+				return RankedResult{}, err
+			}
+		}
+		kept := paths[:0]
+		for _, p := range paths {
+			if !ops.keepPath(p) {
+				continue
+			}
+			if len(ops.tags) > 0 {
+				f := facts[p]
+				if f == nil {
+					continue
+				}
+				ok := true
+				for _, t := range ops.tags {
+					ok = ok && hasTag(f.Tags, t)
+				}
+				if !ok {
+					continue
+				}
+			}
+			kept = append(kept, p)
+		}
+		paths = kept
+	}
 	sort.Strings(paths)
 	total := len(paths)
+	if len(words) == 0 {
+		return s.filteredFiles(ctx, r, space, state, files, paths, ops, in.Limit)
+	}
 	// A file can match by its name or folder alone, which the index doesn't
 	// hold, so those are always read.
 	names := make(map[string][2][]string, len(paths))
@@ -197,6 +249,9 @@ func (s *Service) rankedSearch(ctx context.Context, r *repository, space string,
 				continue
 			}
 		}
+		if !ops.keepText(text) {
+			continue
+		}
 		rf := rankFile{path: p, id: f.ID, text: text, tf: make([]int, len(words)), name: make([]bool, len(words)), folder: make([]bool, len(words))}
 		any := false
 		for _, t := range rankTokens(text) {
@@ -237,7 +292,11 @@ func (s *Service) rankedSearch(ctx context.Context, r *repository, space string,
 		out, result.Truncated = out[:in.Limit], true
 	}
 	for _, o := range out {
-		result.Files = append(result.Files, RankedFile{Path: o.f.path, ID: o.f.id, Score: math.Round(o.score*1000) / 1000, Lines: bestLines(o.f.text, words)})
+		lines := bestLines(o.f.text, words)
+		if len(ops.phrases) > 0 {
+			lines = phraseLines(o.f.text, ops.phrases)
+		}
+		result.Files = append(result.Files, RankedFile{Path: o.f.path, ID: o.f.id, Score: math.Round(o.score*1000) / 1000, Lines: lines})
 	}
 	return result, nil
 }
@@ -427,6 +486,42 @@ func (s *Service) rankedSearchAll(ctx context.Context, id oauthIdentity, client 
 	})
 	if len(result.Files) > in.Limit {
 		result.Files, result.Truncated = result.Files[:in.Limit], true
+	}
+	return result, nil
+}
+
+// filteredFiles answers a ranked search made only of operators: the files
+// that pass, in path order, phrases checked against their text.
+func (s *Service) filteredFiles(ctx context.Context, r *repository, space, state string, files map[string]record, paths []string, ops searchOperators, limit int) (RankedResult, error) {
+	result := RankedResult{Space: space, State: state, Files: []RankedFile{}}
+	for _, p := range paths {
+		f := files[p]
+		lines := []RankedLine{}
+		if len(ops.phrases) > 0 {
+			var text string
+			if f.Virtual != nil {
+				t, err := s.virtualTextOf(ctx, r, p, *f.Virtual)
+				if err != nil {
+					continue
+				}
+				text = t
+			} else {
+				b, err := r.blob(ctx, f.Blob)
+				if err != nil {
+					return RankedResult{}, err
+				}
+				text = string(b)
+			}
+			if !ops.keepText(text) {
+				continue
+			}
+			lines = phraseLines(text, ops.phrases)
+		}
+		if len(result.Files) == limit {
+			result.Truncated = true
+			break
+		}
+		result.Files = append(result.Files, RankedFile{Path: p, ID: f.ID, Lines: lines})
 	}
 	return result, nil
 }

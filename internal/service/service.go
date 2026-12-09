@@ -31,6 +31,9 @@ type Service struct {
 	// searchIdx is the search index manager, nil when it is off
 	// (search_index.go).
 	searchIdx *searchIndexes
+	// linksDir holds each space's links index (links_store.go, 0.129.0).
+	linksDir string
+	linksBG  *linksBackground
 	// queryCache keeps the parsed rows of dashboard sources (0.99.0).
 	queryCache queryCache
 	// dataCatalogCache and frontMatterKeys keep data source discovery
@@ -154,6 +157,8 @@ func OpenWithWriteScheduler(ctx context.Context, configPath, keysPath, dataDir s
 	}
 	s = &Service{ownedRepos: map[string]*repository{}, ownedRoot: filepath.Join(dataDir, "owned-repos"), config: c, keys: keys, repos: map[string]*repository{}, rates: limiter{buckets: map[string]bucket{}}, cursorKey: make([]byte, 32), stop: make(chan struct{}), lockPath: lock, rootAgents: rootAgents}
 	s.databases = newSpaceDatabases(filepath.Join(dataDir, "databases"))
+	s.linksDir = filepath.Join(dataDir, "links")
+	s.linksBG = &linksBackground{}
 	if _, err = rand.Read(s.cursorKey); err != nil {
 		return nil, err
 	}
@@ -175,6 +180,7 @@ func OpenWithWriteScheduler(ctx context.Context, configPath, keysPath, dataDir s
 		if err != nil {
 			return nil, fmt.Errorf("provision %s: %w", name, err)
 		}
+		r.links.file, r.links.bg = linksFileFor(s.linksDir, r), s.linksBG
 		s.repos[name] = r
 	}
 	if si := c.Global.SearchIndex; si != nil && si.Enabled {
@@ -216,8 +222,12 @@ func (s *Service) Close() {
 	// database for the next start.
 	s.stopWorking()
 	s.stopLive()
-	// The search index worker stops between batches.
+	// The search index worker stops between batches, and links index reads
+	// before they write their file.
 	s.searchIdx.close()
+	if s.linksBG != nil {
+		s.linksBG.stop()
+	}
 	// Automatic pulls see the stop and give up.
 	s.autoPull.wg.Wait()
 	// The storage meter writes what changed before the database closes.
@@ -386,6 +396,10 @@ func (s *Service) dispatchRepository(ctx context.Context, r *repository, space, 
 		return s.page(ctx, r, space, op, in)
 	case "links":
 		return s.linksTo(ctx, r, space, in)
+	case "find":
+		return s.find(ctx, r, space, in)
+	case "tags":
+		return s.tags(ctx, r, space, in)
 	case "search":
 		if in.Rank {
 			return s.rankedSearch(ctx, r, space, in)

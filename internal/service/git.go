@@ -50,6 +50,8 @@ type repository struct {
 	// linksWarm is the state whose links the index last read in the
 	// background, or is reading (warmLinks, 0.119.2).
 	linksWarm atomic.Value
+	// links is the links index (links_store.go, 0.129.0).
+	links linksStore
 	// committed, when set, hears of every commit (old and new state), so
 	// folder actions can queue jobs (Service.agentCommitted).
 	committed func(ctx context.Context, old, state string)

@@ -114,18 +114,14 @@ func TestListWarmsLinks(t *testing.T) {
 	text := func(s string) *string { return &s }
 	do(agent, "write", Input{Path: "notes/warm.md", Text: text("# Warm\nSee [a](a.md) and [b](b.md).\n")}, "")
 	blob := mustFiles(t, owned)["notes/warm.md"].Blob
-	linkCache.Lock()
-	delete(linkCache.byBlob, blob)
-	linkCache.Unlock()
+	owned.links.forget(blob)
 	do(agent, "list", Input{}, "")
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		linkCache.Lock()
-		links, ok := linkCache.byBlob[blob]
-		linkCache.Unlock()
+		facts, ok := owned.links.get(blob)
 		if ok {
-			if len(links) != 2 {
-				t.Fatalf("links read: %+v", links)
+			if len(facts.Links) != 2 {
+				t.Fatalf("links read: %+v", facts.Links)
 			}
 			return
 		}

@@ -164,6 +164,7 @@ func (s *Service) purgeSpace(ctx context.Context, id string) error {
 		return err
 	}
 	s.searchIdx.removeName("o-" + id)
+	removeLinksFile(filepath.Join(s.linksDir, "o-"+id+".json.gz"))
 	s.databases.remove("o-" + id)
 	tx, err := s.ownedDB.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {

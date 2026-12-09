@@ -54,7 +54,7 @@ func siteRequest(ctx context.Context) bool {
 
 // siteResources are the REST resources the site API offers, by method.
 var siteResources = map[string]string{
-	"file": "GET, PUT, DELETE", "files": "GET", "history": "GET", "search": "GET", "links": "GET", "export": "GET",
+	"file": "GET, PUT, DELETE", "files": "GET", "history": "GET", "search": "GET", "links": "GET", "find": "GET", "tags": "GET", "export": "GET",
 	"edit": "POST", "move": "POST", "append": "POST",
 	"content": "GET, PUT", "acknowledgements": "GET, POST", "submissions": "GET, POST", "reviews": "POST",
 	"activity": "GET", "email": "GET", "query": "POST", "notices": "GET, POST",

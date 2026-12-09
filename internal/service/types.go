@@ -197,6 +197,11 @@ type Input struct {
 	Context    int    `json:"-"`
 	// Rank asks search for best matches by word (0.97.0) instead of lines.
 	Rank bool `json:"-"`
+	// Hidden takes hidden files (dot names, folders' AGENTS.md) into find
+	// and tags (0.129.0).
+	Hidden bool `json:"-"`
+	// Unlinked asks links for unlinked mentions too (0.129.0).
+	Unlinked bool `json:"-"`
 	// Virtual is set only by Metatrash itself (putVirtual): the write is a
 	// virtual file's pointer, and this describes its content.
 	Virtual *VirtualInfo `json:"-"`
