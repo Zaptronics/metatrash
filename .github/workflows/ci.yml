@@ -32,6 +32,15 @@ jobs:
         with:
           go-version-file: go.mod
 
+      # Builds use the toolchain go.mod names (security sweep 2026-12-10,
+      # SW-01): fail if setup-go ever installs another one.
+      - name: Go toolchain is go.mod's
+        run: |
+          want=$(awk '$1 == "toolchain" {print $2}' go.mod)
+          have=$(go env GOVERSION)
+          echo "go.mod toolchain: $want; building with: $have"
+          [ -n "$want" ] && [ "$have" = "$want" ]
+
       - name: gofmt
         run: |
           unformatted=$(gofmt -l .)
@@ -108,6 +117,20 @@ jobs:
               GOOS=${target%/*} GOARCH=${target#*/} go build -trimpath -o /dev/null ./cmd/$program
             done
           done
+
+  vulncheck:
+    # Known vulnerabilities in the standard library and the modules the code
+    # actually calls (security sweep 2026-12-10). A new Go security release
+    # fails this until go.mod's toolchain line is raised.
+    name: Known vulnerabilities (govulncheck)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
   installers:
     name: Installers

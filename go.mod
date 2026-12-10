@@ -2,6 +2,11 @@ module metatrash.com/metatrash
 
 go 1.25.0
 
+// The toolchain every build uses (CI, release, the server's upgrade.sh):
+// Go 1.25 is out of support since Go 1.27 (security sweep 2026-12-10, SW-01).
+// Raise it with each Go security release.
+toolchain go1.27.5
+
 require (
 	github.com/blevesearch/bleve/v2 v2.6.1
 	github.com/go-sql-driver/mysql v1.9.3

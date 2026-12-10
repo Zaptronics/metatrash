@@ -234,7 +234,7 @@ the new file over the old one, `mtsync start`. Programs that install mtsync
 for you can read `mtsync.json` in the release: version, then URL, SHA-256 and
 size for each platform (`windows-amd64`, `linux-arm64`, `macos-arm64`, ...).
 
-**Build it yourself** instead, with Go 1.25 or later:
+**Build it yourself** instead, with Go 1.27.5 or later (the `toolchain` line in go.mod):
 `go build -trimpath -o mtsync ./cmd/mtsync` (`mtsync.exe` on Windows). The
 installers are in `deploy/installers/`.
 

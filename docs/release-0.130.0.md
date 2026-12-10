@@ -18,6 +18,11 @@ Core's solo space (`siteSpace.privateSpace`): no Company code.
   `site_api.go` (`today` allowed on the site API).
 - `internal/service/testdata/template-dates.json`, `daily.json` (new; Slate Viewer copies them byte for byte) and
   `daily_test.go`.
+- Go toolchain (security sweep 2026-12-10, SW-01, commit by the security sweep thread): `go.mod` keeps `go 1.25.0` and
+  names `toolchain go1.27.5`; `ci.yml` checks the toolchain it built with is go.mod's and runs a new `vulncheck` job
+  (`govulncheck@latest ./...`), which release.yml runs first. Not yet compiled with 1.27 anywhere (the cloud can't
+  download it): the CI run on the tag is the first real build. Watch for new `go vet` checks and govulncheck findings
+  in modules (bump the module and retag if one shows).
 - `assets.go` Version 0.130.0, CHANGELOG.
 
 ## Tested (cloud)

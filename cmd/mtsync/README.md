@@ -75,7 +75,7 @@ system are in [Install mtsync](../../README.md#install-mtsync); how releases
 are made is in "Automated builds and releases" in
 [docs/deployment.md](../../docs/deployment.md).
 
-To build it yourself you need Go 1.25 or later. From the repository root:
+To build it yourself you need Go 1.27.5 or later (the `toolchain` line in go.mod). From the repository root:
 
 ```sh
 go build -trimpath -o mtsync ./cmd/mtsync              # this computer (Linux, macOS)
