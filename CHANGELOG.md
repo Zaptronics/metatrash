@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.130.1 - Newer golang.org/x/net and x/text (govulncheck) (2026-12-10)
+
+0.130.0 was tagged but its release stopped at the new govulncheck job: Core calls two known vulnerabilities. GO-2026-6860 (quadratic time coalescing text nodes in `golang.org/x/net/html`, reached from `htmlToMarkdown`) is fixed in x/net v0.62.0, and GO-2026-5970 (an infinite loop on invalid input in `golang.org/x/text`, reached from `legacySlug`'s `norm.Form.String`) in x/text v0.39.0. go.mod now has x/net v0.62.0 and x/text v0.43.0 (which that x/net needs; x/text is a direct dependency now), x/sync v0.24.0 and x/sys v0.49.0, and its language version is 1.26.0 (x/net v0.62.0 asks for it; the toolchain stays go1.27.5). Otherwise the same as 0.130.0. Claude built, vetted and ran `go test ./...` with Go 1.27.5. See docs/release-0.130.1.md.
+
 ## 0.130.0 - Daily notes and template dates: `{{@today:FMT}}`, a Today note with to-dos carried over (2026-12-10)
 
 Obsidian parity release C, the Core part (build plan "Obsidian parity: build plan"), with Slate 0.35.0 (slash commands, folding, word count) and Slate Viewer 0.87.0 (command palette, own hotkeys, Today's note, templates at the cursor, Replace). Tier: Core (anyone running their own instance wants a daily note and dated templates). Putting Today's note in a person's Private space on a hosted site needs no Company code: that is Core's solo space, which the Viewer prefers. In Company 0.96.119; 0.128.0 stays for rename release 2.
