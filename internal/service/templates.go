@@ -28,7 +28,7 @@ import (
 //
 // A template is an ordinary .md file. New files made from it start with its
 // text, with {{@today}}, {{@now}}, {{@name}}, {{@email}} and {{@title}}
-// filled in (the same @ names forms use for default answers; anything else is
+// filled in ({{@today:DD MMM}} with a date format, 0.130.0) (the same @ names forms use for default answers; anything else is
 // copied as written). Its front matter may say newName: "{{@today}} Meeting"
 // for the new file's name; template-only keys are left out of the new file.
 // Form templates (a form key) are filled in, not copied, so they are refused.
@@ -47,8 +47,9 @@ const (
 var templateOnlyKeys = map[string]bool{"newName": true}
 
 // templatePlaceholder matches {{@today}} and the other fill-ins, with spaces
-// allowed inside the braces.
-var templatePlaceholder = regexp.MustCompile(`\{\{\s*@(today|now|name|email|title)\s*\}\}`)
+// allowed inside the braces. @today and @now may carry a date format after a
+// colon (0.130.0, template_dates.go): {{@today:dddd D MMMM}}.
+var templatePlaceholder = regexp.MustCompile(`\{\{\s*@(?:(today|now)(?:\s*:([^{}]*?))?|(name|email|title))\s*\}\}`)
 
 // templateValues are what a template's placeholders are filled with.
 type templateValues struct {
@@ -57,7 +58,11 @@ type templateValues struct {
 
 func (v templateValues) fill(text string) string {
 	return templatePlaceholder.ReplaceAllStringFunc(text, func(m string) string {
-		switch templatePlaceholder.FindStringSubmatch(m)[1] {
+		parts := templatePlaceholder.FindStringSubmatch(m)
+		if format := strings.TrimSpace(parts[2]); format != "" {
+			return formatTemplateDate(v.Today, strings.ReplaceAll(v.Now, ".", ":"), format)
+		}
+		switch parts[1] + parts[3] {
 		case "today":
 			return v.Today
 		case "now":

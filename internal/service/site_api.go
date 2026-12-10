@@ -59,7 +59,7 @@ var siteResources = map[string]string{
 	"content": "GET, PUT", "acknowledgements": "GET, POST", "submissions": "GET, POST", "reviews": "POST",
 	"activity": "GET", "email": "GET", "query": "POST", "notices": "GET, POST",
 	"data-sources": "GET", "schema": "GET", "sql": "POST", "table-lock": "POST", "databases": "GET, POST",
-	"rerun": "POST", "from-template": "POST", "folder": "DELETE", "convert": "GET, POST",
+	"rerun": "POST", "from-template": "POST", "today": "POST", "folder": "DELETE", "convert": "GET, POST",
 	"publishing": "GET, POST",
 }
 

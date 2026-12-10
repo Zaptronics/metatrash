@@ -1,0 +1,32 @@
+{
+  "about": "Date formats in templates ({{@today:FORMAT}}, {{@now:FORMAT}}), Core 0.130.0 / Slate Viewer 0.87.0. Core's template_dates_test.go and the Viewer's tests/templates.test.mjs (copy in tests/fixtures/) both run these: keep the copies the same.",
+  "formats": [
+    {"day": "2026-12-10", "clock": "09:05", "format": "YYYY-MM-DD", "want": "2026-12-10"},
+    {"day": "2026-12-10", "clock": "09:05", "format": "dddd D MMMM YYYY", "want": "Thursday 10 December 2026"},
+    {"day": "2026-12-10", "clock": "09:05", "format": "ddd, Do MMM YY", "want": "Thu, 10th Dec 26"},
+    {"day": "2026-12-10", "clock": "09:05", "format": "HH:mm", "want": "09:05"},
+    {"day": "2026-12-10", "clock": "21:40", "format": "h:mm a", "want": "9:40 pm"},
+    {"day": "2026-12-10", "clock": "09:05", "format": "[Week] W, [Q]Q", "want": "Week 50, Q4"},
+    {"day": "2026-12-10", "clock": "09:05", "format": "DDDD DDD", "want": "344 344"},
+    {"day": "2026-02-03", "clock": "09:05", "format": "DDDD DDD M/D", "want": "034 34 2/3"},
+    {"day": "2026-12-10", "clock": "09:05", "format": "[YYYY] is YYYY", "want": "YYYY is 2026"},
+    {"day": "2026-12-10", "clock": "09:05", "format": "dd d", "want": "Th 4"},
+    {"day": "2026-01-01", "clock": "00:30", "format": "GGGG-[W]WW hh A", "want": "2026-W01 12 AM"},
+    {"day": "2027-01-01", "clock": "12:00", "format": "GGGG WW YYYY h a", "want": "2026 53 2027 12 pm"},
+    {"day": "2026-12-22", "clock": "09:05", "format": "Do", "want": "22nd"},
+    {"day": "2026-12-11", "clock": "09:05", "format": "Do", "want": "11th"},
+    {"day": "2026-12-03", "clock": "09:05", "format": "Do", "want": "3rd"},
+    {"day": "2026-12-01", "clock": "09:05", "format": "Do", "want": "1st"},
+    {"day": "2026-12-10", "clock": "09:05", "format": "[Ünïcode] ✓ x, YYYY", "want": "Ünïcode ✓ x, 2026"},
+    {"day": "2026-12-10", "clock": "09:05", "format": "[open", "want": "[open"}
+  ],
+  "fills": [
+    {"text": "# {{@today}} {{@now}}", "want": "# 2026-12-10 09:05"},
+    {"text": "# {{ @today : dddd D MMMM }}", "want": "# Thursday 10 December"},
+    {"text": "At {{@now:h:mm A}} on {{@today:DD/MM/YYYY}}", "want": "At 9:05 AM on 10/12/2026"},
+    {"text": "{{@title}} by {{@name}} <{{@email}}>", "want": "Plan by Ann <ann@example.com>"},
+    {"text": "{{@name:x}} and {{@todos}} stay", "want": "{{@name:x}} and {{@todos}} stay"},
+    {"text": "{{@today:}}", "want": "2026-12-10"}
+  ],
+  "fillValues": {"today": "2026-12-10", "now": "09:05", "name": "Ann", "email": "ann@example.com", "title": "Plan"}
+}

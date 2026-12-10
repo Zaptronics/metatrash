@@ -1,0 +1,29 @@
+{
+  "about": "Today's note (Core 0.130.0 daily.go, Slate Viewer 0.87.0 daily.ts): the to-dos carried from the previous daily note, and the new note's text. Both run these; the Viewer's copy is tests/fixtures/daily.json: keep them the same. template null = the folder has no default template; otherwise the template's text before it is filled in. values: today 2026-12-10, now 09:05, title 2026-12-10.",
+  "todos": [
+    {"note": "- [ ] a\n- [x] b\n- [ ] c\n", "want": ["- [ ] a", "- [ ] c"]},
+    {"note": "* [ ] star\n+ [ ] plus\n1. [ ] one\n2) [ ] two\n", "want": ["* [ ] star", "+ [ ] plus", "1. [ ] one", "2) [ ] two"]},
+    {"note": "- [ ] parent\n  - [ ] child\n  - [x] done child\n    - [ ] under done\n- [x] done\n  - [ ] orphan\n    - [ ] orphan child\n", "want": ["- [ ] parent", "  - [ ] child", "    - [ ] under done", "- [ ] orphan", "  - [ ] orphan child"]},
+    {"note": "```\n- [ ] in code\n```\n~~~md\n- [ ] tilde code\n~~~\n- [ ] real\n", "want": ["- [ ] real"]},
+    {"note": "- [ ]   \n- [ ] spaced out   \n-[ ] no space\n- [] none\n", "want": ["- [ ] spaced out"]},
+    {"note": "- [X] big x\r\n- [ ] crlf\r\n", "want": ["- [ ] crlf"]},
+    {"note": "\t- [ ] tab indented\n", "want": ["- [ ] tab indented"]},
+    {"note": "", "want": []}
+  ],
+  "notes": [
+    {"name": "no template, nothing to carry", "template": null, "todos": [], "want": "# Thursday 10 December 2026\n\n## To do\n\n- [ ] \n\n## Notes\n\n", "carried": 0},
+    {"name": "no template, carried", "template": null, "todos": ["- [ ] call Bob", "  - [ ] about the roof"], "want": "# Thursday 10 December 2026\n\n## To do\n\n- [ ] call Bob\n  - [ ] about the roof\n\n## Notes\n\n", "carried": 2},
+    {"name": "template with a todos line", "template": "---\nnewName: x\ntags: [daily]\n---\n# {{@today:ddd D MMM}}\n\n## Tasks\n{{@todos}}\n\n## Log\n", "todos": ["- [ ] a"], "want": "---\ntags: [daily]\n---\n# Thu 10 Dec\n\n## Tasks\n- [ ] a\n\n## Log\n", "carried": 1},
+    {"name": "template with a todos line, nothing to carry", "template": "# {{@title}}\n\n## Tasks\n\n{{@todos}}\n\n## Log\n", "todos": [], "want": "# 2026-12-10\n\n## Tasks\n\n## Log\n", "carried": 0},
+    {"name": "template without a todos line", "template": "# Day {{@today}}\n\nWrite here.\n\n\n", "todos": ["- [ ] a", "- [ ] b"], "want": "# Day 2026-12-10\n\nWrite here.\n\n## Carried over\n\n- [ ] a\n- [ ] b\n", "carried": 2},
+    {"name": "template without a todos line, nothing to carry", "template": "# Day {{@today}}\n", "todos": [], "want": "# Day 2026-12-10\n", "carried": 0},
+    {"name": "to-dos the template already has are left out", "template": "# Day\n\n- [ ] Water the plants\n{{@todos}}\n", "todos": ["- [ ] Water the plants", "- [ ] new one"], "want": "# Day\n\n- [ ] Water the plants\n- [ ] new one\n", "carried": 1},
+    {"name": "CRLF template", "template": "# Day\r\n\r\n{{@todos}}\r\n\r\nEnd\r\n", "todos": ["- [ ] a", "- [ ] b"], "want": "# Day\r\n\r\n- [ ] a\r\n- [ ] b\r\n\r\nEnd\r\n", "carried": 2}
+  ],
+  "previous": [
+    {"files": ["Daily/2026-12-08.md", "Daily/2026-12-09.md", "Daily/2026-12-10.md", "Daily/2026-12-11.md", "Daily/notes.md", "Daily/Old/2026-12-09x.md", "Other/2026-12-09.md"], "folder": "Daily/", "today": "2026-12-10", "want": "Daily/2026-12-09.md"},
+    {"files": ["Daily/Archive/2026-12-09.md", "Daily/2025-01-01.md"], "folder": "Daily/", "today": "2026-12-10", "want": "Daily/2025-01-01.md"},
+    {"files": ["2026-12-01.md", "Daily/2026-12-09.md"], "folder": "", "today": "2026-12-10", "want": "2026-12-01.md"},
+    {"files": ["Daily/2026-12-10.md", "Daily/2026-12-12.md"], "folder": "Daily/", "today": "2026-12-10", "want": ""}
+  ]
+}
