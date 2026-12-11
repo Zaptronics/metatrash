@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"path/filepath"
 	"strings"
 )
 
@@ -15,6 +16,8 @@ import (
 //	mtsync query DASHBOARD QUERY     a card's query (a JSON file, or - for stdin)
 //	mtsync notices FILE...           whether you have done each notice or form
 //	mtsync notice FILE BLOB          acknowledge a notice (the text with that blob)
+//	mtsync properties FOLDER         the property types a folder's templates declare and the
+//	                                 property names the space's notes use (0.132.0)
 
 type queryAnswer struct {
 	Space  string   `json:"space"`
@@ -183,5 +186,99 @@ func acknowledgeNoticeFile(ctx context.Context, file, blob string, asJSON bool, 
 		return printJSON(out, answer)
 	}
 	fmt.Fprintf(out, "Acknowledged %s.\n", rel)
+	return nil
+}
+
+// propertiesAnswer is GET .../properties (metatrash 0.132.0), kept as the server gives it.
+type propertiesAnswer struct {
+	Folder    string   `json:"folder"`
+	Templates []string `json:"templates"`
+	Declared  []struct {
+		Name     string   `json:"name"`
+		Type     string   `json:"type"`
+		Options  []string `json:"options,omitempty"`
+		ReadOnly bool     `json:"readOnly,omitempty"`
+	} `json:"declared"`
+	Used []struct {
+		Name  string `json:"name"`
+		Type  string `json:"type"`
+		Count int    `json:"count"`
+	} `json:"used"`
+	Truncated bool `json:"truncated,omitempty"`
+}
+
+func (c *client) properties(ctx context.Context, folder string) (propertiesAnswer, error) {
+	var out propertiesAnswer
+	if err := c.do(ctx, "GET", "properties", url.Values{"folder": {c.prefix + folder}}, nil, &out); err != nil {
+		if code := errorCode(err); code == "not_found" || code == "method_not_allowed" {
+			return out, fmt.Errorf("%w; properties need metatrash 0.132.0 or later on the server", err)
+		}
+		return out, err
+	}
+	out.Folder = strings.TrimPrefix(out.Folder, c.prefix)
+	for i, t := range out.Templates {
+		out.Templates[i] = strings.TrimPrefix(t, c.prefix)
+	}
+	return out, nil
+}
+
+// syncedFolder finds the synced folder holding dir (a folder, or the synced folder itself) and
+// dir's path in it: "" for the top, otherwise ending in /.
+func syncedFolder(dir string) (folderEntry, string, error) {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return folderEntry{}, "", err
+	}
+	r, err := loadRegistry()
+	if err != nil {
+		return folderEntry{}, "", err
+	}
+	for _, e := range r.Folders {
+		if !within(abs, e.Folder) {
+			continue
+		}
+		rel, err := filepath.Rel(e.Folder, abs)
+		if err != nil {
+			return folderEntry{}, "", err
+		}
+		rel = filepath.ToSlash(rel)
+		if rel == "." {
+			return e, "", nil
+		}
+		if lower := strings.ToLower(rel); lower == stateDir || strings.HasPrefix(lower, stateDir+"/") {
+			return folderEntry{}, "", fmt.Errorf("%s is not a folder of the space", dir)
+		}
+		return e, rel + "/", nil
+	}
+	return folderEntry{}, "", fmt.Errorf("%s is not in a folder mtsync syncs (see mtsync list)", dir)
+}
+
+// showProperties prints the properties of a synced folder as JSON (Slate Viewer reads it) or as lines.
+func showProperties(ctx context.Context, dir string, asJSON bool, out io.Writer) error {
+	e, rel, err := syncedFolder(dir)
+	if err != nil {
+		return err
+	}
+	c := folderClient(e, tokenSource(e.Server))
+	answer, err := c.properties(ctx, rel)
+	if err != nil {
+		return printRefusal(err, asJSON, out)
+	}
+	if asJSON {
+		return printJSON(out, answer)
+	}
+	for _, p := range answer.Declared {
+		extra := ""
+		if len(p.Options) > 0 {
+			extra = " " + strings.Join(p.Options, "|")
+		}
+		if p.ReadOnly {
+			extra += " read-only"
+		}
+		fmt.Fprintf(out, "%-24s %s%s (template)\n", p.Name, p.Type, extra)
+	}
+	for _, p := range answer.Used {
+		fmt.Fprintf(out, "%-24s %s, in %d notes\n", p.Name, p.Type, p.Count)
+	}
 	return nil
 }

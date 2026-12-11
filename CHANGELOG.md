@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.132.0 - Typed properties for a folder's notes (2026-12-11)
+
+Obsidian parity release F, the Core part, with Slate 0.36.0 (property panel, editable grids) and Slate Viewer 0.89.0 (lenses). Tier: Core (seeing and editing your own notes' properties is a personal need). In Company 0.96.121.
+
+- **Templates declare property types**: a template's front matter may hold a `properties:` block, one line per property, `name: type [options] [read-only]`; types `text`, `number`, `date`, `time`, `tick`, `list`, `choice` (`choice open|waiting|done`), with `checkbox`/`boolean`, `tags`/`multitext` and `select` as other names. `properties` joins `newName` as a template-only key: a file made from the template (from-template, today) doesn't get it.
+- **`properties`** (GET `.../properties?folder=`, new; `properties.go`): `{folder, templates, declared, used, truncated}`. `declared` comes from the folder's default template, then its other templates (the first declaration of a name wins); `used` lists the front matter names the space's notes use (up to 5000 notes, at most 300 names, most used first) with a type guessed from their values, as dashboard queries guess them. A read ability; open to apps and the site API.
+- **`mtsync properties FOLDER`** (new, `-json`): the same answer for a synced folder, with paths relative to it; the desktop Slate Viewer asks it for a dashboard's lens. `cmd/mtsync/properties_test.go`.
+- `testdata/properties.json` (new): one fixture that Metatrash, Slate and Slate Viewer all run. `properties_test.go`: the fixture, and the route over REST (declared and used, a bad folder refused, the block stripped from a new file).
+- Claude ran gofmt, vet and `go test ./...` with the database tests against MariaDB. See docs/release-0.132.0.md.
+
 ## 0.131.1 - A sign-in test that still expected one-day sessions (2026-12-11)
 
 0.131.0 was tagged but its CI stopped at `TestSessionsSurviveRestart` (a database test, run only in CI): its "expired" session was two days old, which 0.131.0's seven-day sessions don't count as expired. The test now makes it older than a session's lifetime. No program code changed; otherwise the same as 0.131.0. Claude ran gofmt, vet and `go test ./...` with the database tests against MariaDB. See docs/release-0.131.1.md.

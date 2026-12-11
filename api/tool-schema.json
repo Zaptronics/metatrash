@@ -2179,6 +2179,12 @@
       "query": ["folder"],
       "note": "What to look at in a folder holding an Obsidian vault (0.131.0): {folder, notes, otherFiles, obsidianFolders, unresolved: [{file, link}] (up to 1000), unresolvedCount, unsupported: [{kind, files, count}]} with kinds canvas, base, excalidraw, kanban, dataview, tasks, query, templater, templateWords."
     },
+    "properties": {
+      "method": "GET",
+      "path": "/api/v1/spaces/{space}/properties",
+      "query": ["folder"],
+      "note": "Note properties (0.132.0): {folder, templates, declared: [{name, type, options?, readOnly?}] from the folder's templates' properties: blocks (default template first), used: [{name, type, count}] (property names the space's notes use, most used first, type from their values), truncated?}. Types: text, number, date, time, tick, list, choice."
+    },
     "edit": {
       "method": "POST",
       "path": "/api/v1/spaces/{space}/edit",

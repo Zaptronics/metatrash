@@ -426,6 +426,11 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 		if r.Method == "GET" {
 			op = "vaultReport"
 		}
+	case "properties":
+		// Declared and used note properties (0.132.0, properties.go).
+		if r.Method == "GET" {
+			op = "properties"
+		}
 	case "query":
 		// A dashboard card's query (0.99.0): a read, sent as JSON.
 		allow = "POST"
@@ -672,6 +677,9 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 		return
 	case "vaultReport":
 		h.serveVaultReport(w, r, repo, space)
+		return
+	case "properties":
+		h.serveProperties(w, r, repo, space)
 		return
 	}
 	in, err := parseQuery(r.URL.RawQuery, op)

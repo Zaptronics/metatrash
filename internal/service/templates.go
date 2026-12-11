@@ -43,8 +43,9 @@ const (
 )
 
 // templateOnlyKeys are front matter keys of a template that its new files
-// leave out.
-var templateOnlyKeys = map[string]bool{"newName": true}
+// leave out: newName, and properties, the types of its properties
+// (0.132.0, properties.go).
+var templateOnlyKeys = map[string]bool{"newName": true, "properties": true}
 
 // templatePlaceholder matches {{@today}} and the other fill-ins, with spaces
 // allowed inside the braces. @today and @now may carry a date format after a

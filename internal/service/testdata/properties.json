@@ -1,0 +1,77 @@
+{
+  "about": "Note properties (Obsidian release F, Core 0.132.0, Slate 0.36.0, Slate Viewer 0.89.0). specs: one line of a template's properties: block. templates: a template's declared properties. strip: a template's text as a new file starts. infer: a property's type from the values notes give it. edits: changing a note's front matter (Slate). info: what a folder's notes and templates say (Core and the desktop app).",
+  "specs": [
+    {"name": "status", "spec": "choice open | doing | done", "want": {"name": "status", "type": "choice", "options": ["open", "doing", "done"]}},
+    {"name": "due", "spec": "date", "want": {"name": "due", "type": "date"}},
+    {"name": "done", "spec": "tick", "want": {"name": "done", "type": "tick"}},
+    {"name": "done", "spec": "checkbox", "want": {"name": "done", "type": "tick"}},
+    {"name": "tags", "spec": "list", "want": {"name": "tags", "type": "list"}},
+    {"name": "owner", "spec": "text read-only", "want": {"name": "owner", "type": "text", "readOnly": true}},
+    {"name": "stage", "spec": "Choice 'In progress' | \"On hold\" | Done, read-only", "want": {"name": "stage", "type": "choice", "options": ["In progress", "On hold", "Done"], "readOnly": true}},
+    {"name": "hours", "spec": "number", "want": {"name": "hours", "type": "number"}},
+    {"name": "at", "spec": "time", "want": {"name": "at", "type": "time"}},
+    {"name": "odd", "spec": "colour", "want": null},
+    {"name": "empty", "spec": "choice", "want": null},
+    {"name": "", "spec": "text", "want": null}
+  ],
+  "templates": [
+    {"text": "---\nnewName: \"{{@today}} Job\"\nstatus: open\nproperties:\n  status: choice open | doing | done\n  due: date\n  'client name': text\n  bad: colour\n---\n# Job\n", "want": [
+      {"name": "status", "type": "choice", "options": ["open", "doing", "done"]},
+      {"name": "due", "type": "date"},
+      {"name": "client name", "type": "text"}
+    ]},
+    {"text": "---\ntitle: Plain\n---\nNo properties block.\n", "want": []},
+    {"text": "No front matter at all.\n", "want": []}
+  ],
+  "strip": [
+    {"in": "---\nnewName: \"{{@today}} Job\"\nstatus: open\nproperties:\n  status: choice open | doing | done\n  due: date\ndue:\n---\n# Job\n", "want": "---\nstatus: open\ndue:\n---\n# Job\n"},
+    {"in": "---\nproperties:\n  done: tick\n---\n\n# Only types\n", "want": "# Only types\n"}
+  ],
+  "infer": [
+    {"values": [["2026-12-11"], ["2026-01-02"], [""]], "want": "date"},
+    {"values": [["true"], ["no"]], "want": "tick"},
+    {"values": [["3"], ["4.5"]], "want": "number"},
+    {"values": [["09:30"]], "want": "time"},
+    {"values": [["a", "b"], ["c"]], "want": "list"},
+    {"values": [["open"], ["2026-12-11"]], "want": "text"},
+    {"values": [[""]], "want": "text"}
+  ],
+  "edits": [
+    {"text": "---\nstatus: open\ndue: 2026-12-20\n---\n# Job\n", "set": {"status": "done"}, "want": "---\nstatus: done\ndue: 2026-12-20\n---\n# Job\n"},
+    {"text": "---\nstatus: open\n---\n# Job\n", "set": {"done": true, "hours": 2.5}, "want": "---\nstatus: open\ndone: true\nhours: 2.5\n---\n# Job\n"},
+    {"text": "# No front matter\n", "set": {"status": "open"}, "want": "---\nstatus: open\n---\n# No front matter\n"},
+    {"text": "---\ntags:\n  - a\n  - b\nstatus: open\n---\nBody\n", "set": {"tags": ["a", "c d"]}, "want": "---\ntags: [a, c d]\nstatus: open\n---\nBody\n"},
+    {"text": "---\nstatus: open\nnote: keep # this\n---\nBody\n", "set": {"status": "Needs: a look"}, "want": "---\nstatus: \"Needs: a look\"\nnote: keep # this\n---\nBody\n"},
+    {"text": "---\nstatus: open\ndue: 2026-12-20\n---\nBody\n", "remove": ["due"], "want": "---\nstatus: open\n---\nBody\n"},
+    {"text": "---\nstatus: open\n---\nBody\n", "remove": ["status"], "want": "Body\n"},
+    {"text": "---\r\nstatus: open\r\n---\r\nBody\r\n", "set": {"status": "done", "owner": ""}, "want": "---\r\nstatus: done\r\nowner:\r\n---\r\nBody\r\n"},
+    {"text": "---\nstatus: open\n---\nBody\n", "set": {"title": "true"}, "want": "---\nstatus: open\ntitle: \"true\"\n---\nBody\n"}
+  ],
+  "info": [
+    {
+      "about": "A folder whose default template declares types; notes elsewhere add names.",
+      "templates": ["---\nnewName: Job\nproperties:\n  status: choice open | doing | done\n  due: date\n  owner: text read-only\n---\n", "---\nproperties:\n  status: text\n  hours: number\n---\n"],
+      "notes": {
+        "Jobs/A.md": "---\nstatus: open\ndue: 2026-12-20\nhours: 3\n---\n",
+        "Jobs/B.md": "---\nstatus: doing\ndue: 2026-12-24\ntags: [x, y]\n---\n",
+        "Notes/C.md": "---\ntags:\n  - z\ndone: yes\n---\n",
+        "Notes/D.md": "No front matter.\n"
+      },
+      "want": {
+        "declared": [
+          {"name": "status", "type": "choice", "options": ["open", "doing", "done"]},
+          {"name": "due", "type": "date"},
+          {"name": "owner", "type": "text", "readOnly": true},
+          {"name": "hours", "type": "number"}
+        ],
+        "used": [
+          {"name": "due", "type": "date", "count": 2},
+          {"name": "status", "type": "text", "count": 2},
+          {"name": "tags", "type": "list", "count": 2},
+          {"name": "done", "type": "tick", "count": 1},
+          {"name": "hours", "type": "number", "count": 1}
+        ]
+      }
+    }
+  ]
+}
