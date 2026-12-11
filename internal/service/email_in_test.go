@@ -420,3 +420,39 @@ func TestSeveralEmailAddresses(t *testing.T) {
 		}
 	}
 }
+
+// A message naming more than one sender has none (0.135.0): neither an
+// extra From header nor a second address in one can borrow an allowed
+// sender, and a blocked address anywhere among them refuses it.
+func TestEmailSeveralSenders(t *testing.T) {
+	parse := func(headers string) *emailMessage {
+		t.Helper()
+		m, err := parseEmail([]byte(headers + "To: in@example.com\r\nSubject: x\r\n\r\nbody\r\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	if m := parse("From: Ann <ann@example.com>\r\n"); m.fromAddress() != "ann@example.com" || len(m.senders) != 1 {
+		t.Fatalf("one sender: %q %v", m.fromAddress(), m.senders)
+	}
+	for _, headers := range []string{
+		"From: boss@allowed.example\r\nFrom: attacker@evil.example\r\n",
+		"From: boss@allowed.example, attacker@evil.example\r\n",
+	} {
+		m := parse(headers)
+		if m.fromAddress() != "" || len(m.senders) != 2 {
+			t.Errorf("%q: sender %q, senders %v", headers, m.fromAddress(), m.senders)
+		}
+		allowed := false
+		for _, s := range m.senders {
+			allowed = allowed || senderMatches([]string{"boss@allowed.example"}, s)
+		}
+		if !allowed || senderMatches([]string{"boss@allowed.example"}, m.fromAddress()) {
+			t.Errorf("%q: the allow list must not see a single sender", headers)
+		}
+		if !senderMatches([]string{"*.evil.example", "evil.example"}, m.senders[1]) {
+			t.Errorf("%q: block list misses the second sender", headers)
+		}
+	}
+}

@@ -51,6 +51,9 @@ type accountDatabase struct {
 	// admit asks the extensions whether a new account may be made
 	// (extension.Hooks.AdmitAccount); nil when none asks.
 	admit func(ctx context.Context, userID, email string) error
+	// deleting asks the extensions before an account's deletion request is
+	// recorded (extension.Hooks.AccountDeleting, 0.135.0); nil when none asks.
+	deleting func(ctx context.Context, userID string) error
 	// invitePermission: the database keeps what an invitation's apps may
 	// do (invitation_permission.go), looked up once.
 	appAbilitiesOnce     sync.Once // app permission switches (app_abilities.go)

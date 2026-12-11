@@ -63,6 +63,8 @@ type billingGates struct {
 	write  []func(context.Context, extension.Write) error
 	create []func(context.Context, string) error
 	admit  []func(context.Context, string, string) error
+	// deleting are the extensions' AccountDeleting hooks (0.135.0).
+	deleting []func(context.Context, string) error
 	// databases are the extensions' database rules (data_rules.go).
 	databases []func(context.Context, string) (extension.DatabaseRules, error)
 }
@@ -78,6 +80,9 @@ func (s *Service) collectBillingGates() billingGates {
 		}
 		if h.AdmitAccount != nil {
 			g.admit = append(g.admit, h.AdmitAccount)
+		}
+		if h.AccountDeleting != nil {
+			g.deleting = append(g.deleting, h.AccountDeleting)
 		}
 		if h.DatabaseRules != nil {
 			g.databases = append(g.databases, h.DatabaseRules)
@@ -119,6 +124,23 @@ func (s *Service) checkSpaceCreate(ctx context.Context, userID string) error {
 		}
 	}
 	return nil
+}
+
+// accountDeletingFunc asks every extension's AccountDeleting hook in turn;
+// nil when none asks. The first refusal wins.
+func (s *Service) accountDeletingFunc() func(context.Context, string) error {
+	hooks := s.gates.deleting
+	if len(hooks) == 0 {
+		return nil
+	}
+	return func(ctx context.Context, userID string) error {
+		for _, hook := range hooks {
+			if err := gateAnswer("account deleting", userID, hook(ctx, userID)); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
 }
 
 func (db *accountDatabase) checkAdmit(ctx context.Context, userID, email string) error {

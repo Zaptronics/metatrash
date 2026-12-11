@@ -80,10 +80,30 @@ func TestDeleteAccountAgainstDatabase(t *testing.T) {
 	if res := siteCall(w, "POST", "/api/v1/site/account/delete", jsonOf(map[string]string{"email": carol.Email}), session, "wrong"); res.Code != 403 {
 		t.Fatalf("a wrong token: %d", res.Code)
 	}
+	// An extension's AccountDeleting hook is asked last (0.135.0): its
+	// refusal stops the request, and it isn't asked for one Core refuses.
+	var asked []string
+	w.db.deleting = func(_ context.Context, userID string) error {
+		asked = append(asked, userID)
+		if len(asked) == 1 {
+			return problem(409, "conflict", "Paddle could not be reached.")
+		}
+		return nil
+	}
+	defer func() { w.db.deleting = nil }()
+	if res := remove(carol.Email, session); res.StatusCode != 409 {
+		t.Fatalf("delete the hook refuses: %d", res.StatusCode)
+	}
+	if at, err := w.db.accountDeletion(ctx, carol.ID); err != nil || !at.IsZero() {
+		t.Fatalf("deletion recorded although the hook refused: %v %v", at, err)
+	}
 	other := w.session(carol)
 	res := remove("  "+strings.ToUpper(carol.Email)+" ", session)
 	if res.StatusCode != 200 {
 		t.Fatalf("delete: %d", res.StatusCode)
+	}
+	if len(asked) != 2 || asked[1] != carol.ID {
+		t.Fatalf("AccountDeleting asked %v, want carol twice", asked)
 	}
 	cleared := false
 	for _, c := range res.Cookies() {

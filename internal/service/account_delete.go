@@ -58,7 +58,9 @@ func (db *accountDatabase) accountDeletion(ctx context.Context, userID string) (
 // requestAccountDeletion marks the account for deletion and disconnects what
 // acts for it. The caller signs it out.
 func (db *accountDatabase) requestAccountDeletion(ctx context.Context, userID string, now time.Time) error {
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	// The extensions' AccountDeleting hooks may call a payment provider
+	// (Company: Paddle, up to 20 seconds), so allow for one.
+	ctx, cancel := context.WithTimeout(ctx, 40*time.Second)
 	defer cancel()
 	tx, err := db.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
@@ -81,6 +83,13 @@ func (db *accountDatabase) requestAccountDeletion(ctx context.Context, userID st
 			what = fmt.Sprintf("%d spaces", owned)
 		}
 		return problem(409, "conflict", "You still own "+what+". Delete each one, or transfer it to a member, first (on the space's Manage sharing page).")
+	}
+	// Last, so an extension acts only on a deletion Core would accept
+	// (Company billing cancels a paid membership at the end of its period).
+	if db.deleting != nil {
+		if err := db.deleting(ctx, userID); err != nil {
+			return err
+		}
 	}
 	for _, step := range []string{
 		"UPDATE metatrash_users SET deletion_requested_at = ? WHERE user_id = ?",

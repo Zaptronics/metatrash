@@ -187,6 +187,13 @@ type Hooks struct {
 	// error refuses the sign-in, shown as SpaceGate's are. Existing accounts
 	// never ask. Company billing uses it for the controlled launch.
 	AdmitAccount func(ctx context.Context, userID, email string) error
+	// AccountDeleting is asked when an account asks to be deleted (Core
+	// 0.135.0), after Core's own checks and before the request is recorded,
+	// with the account's row locked. An error refuses the deletion, shown as
+	// SpaceGate's are; nil lets it go on. It may take a few seconds (a call
+	// to a payment provider). Company billing cancels the account's Paddle
+	// subscription at the end of its period here.
+	AccountDeleting func(ctx context.Context, userID string) error
 	// Brand names and dresses the service (Core 0.95.28; see Brand). At
 	// most one module may set it.
 	Brand *Brand

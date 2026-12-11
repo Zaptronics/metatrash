@@ -334,6 +334,7 @@ func (s *Service) startExtensions() (err error) {
 	s.ownedDB.levels = s.spaceLevelsFunc()
 	s.gates = s.collectBillingGates()
 	s.ownedDB.admit = s.admitAccountFunc()
+	s.ownedDB.deleting = s.accountDeletingFunc()
 	return nil
 }
 
@@ -353,6 +354,7 @@ func (s *Service) closeExtensions() {
 		s.ownedDB.extensionPurge = nil
 		s.ownedDB.actingFor = nil
 		s.ownedDB.levels = nil
+		s.ownedDB.deleting = nil
 	}
 }
 

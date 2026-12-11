@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -263,8 +264,22 @@ func readStatus() statusBoard {
 	if err != nil {
 		return board
 	}
-	if b, err := os.ReadFile(path); err == nil {
-		_ = json.Unmarshal(b, &board)
+	// The service replaces the file by renaming a new one over it; on
+	// Windows a read can meet that rename (a sharing violation) or, rarely,
+	// a half-made file. Try a few times before showing "starting".
+	for try := 0; try < 4; try++ {
+		if try > 0 {
+			time.Sleep(time.Duration(try) * 25 * time.Millisecond)
+		}
+		b, err := os.ReadFile(path)
+		if errors.Is(err, fs.ErrNotExist) {
+			break
+		}
+		var read statusBoard
+		if err == nil && json.Unmarshal(b, &read) == nil {
+			board = read
+			break
+		}
 	}
 	if board.Folders == nil {
 		board.Folders = map[string]folderStatus{}

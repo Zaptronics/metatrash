@@ -27,7 +27,11 @@ import (
 // are read as UTF-8 with invalid bytes replaced.
 
 type emailMessage struct {
+	// from is the sender when the message names exactly one (one From
+	// header with one address); nil otherwise. senders is every address the
+	// From headers name, for the block list.
 	from       *mail.Address
+	senders    []string
 	fromText   string
 	to, cc     []string
 	subject    string
@@ -87,8 +91,20 @@ func parseEmail(raw []byte) (*emailMessage, error) {
 	m := &emailMessage{rawHash: hex.EncodeToString(sum[:])}
 	h := msg.Header
 	parser := &mail.AddressParser{WordDecoder: emailWords}
-	if list, err := parser.ParseList(h.Get("From")); err == nil && len(list) > 0 {
-		m.from = list[0]
+	// A message with several From headers, or several addresses in one, has
+	// no single sender: before 0.135.0 the first was taken silently, which
+	// an allow list could be fooled by (security audit 2026-12-03 leftover).
+	for _, header := range h["From"] {
+		list, err := parser.ParseList(header)
+		if err != nil {
+			continue
+		}
+		for _, a := range list {
+			m.senders = append(m.senders, strings.ToLower(a.Address))
+		}
+		if len(h["From"]) == 1 && len(list) == 1 {
+			m.from = list[0]
+		}
 	}
 	m.fromText = headerText(h.Get("From"))
 	for _, sig := range h["Dkim-Signature"] {

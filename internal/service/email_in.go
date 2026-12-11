@@ -307,8 +307,13 @@ func (s *Service) receiveEmail(ctx context.Context, recipient string, raw []byte
 		return extension.EmailReceipt{}, invalid("Not an email message: " + err.Error())
 	}
 	sender := msg.fromAddress()
-	if senderMatches(target.service.Block, sender) {
-		return extension.EmailReceipt{}, problem(403, "sender_refused", "This folder does not take email from this sender.")
+	for _, from := range append([]string{sender}, msg.senders...) {
+		if senderMatches(target.service.Block, from) {
+			return extension.EmailReceipt{}, problem(403, "sender_refused", "This folder does not take email from this sender.")
+		}
+	}
+	if target.service.Allow != nil && sender == "" && len(msg.senders) > 1 {
+		return extension.EmailReceipt{}, problem(403, "sender_refused", "This folder takes email only from the senders it allows, and this message names more than one sender.")
 	}
 	if target.service.Allow != nil && (!senderMatches(target.service.Allow, sender) || !senderProven(checks, msg)) {
 		return extension.EmailReceipt{}, problem(403, "sender_refused", "This folder takes email only from the senders it allows, and only when the message proves it comes from them (DMARC, or a DKIM signature of the sender's own domain).")
