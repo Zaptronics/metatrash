@@ -412,7 +412,14 @@ func (s *Service) startOwnerWipe(r *repository, actorID string, in wipeHistoryRe
 			return
 		}
 		log.Printf("wipe history: space %s (by its owner): %d commits now (was %d); the old repository is at %s for %d days", r.id, result.After, result.Before, result.Backup, ownerWipeBackupDays)
-		s.storageChanged(r)
+		// Settings shows the smaller space at once, not after the daily measure.
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+			defer cancel()
+			if err := s.measureSpace(ctx, r, nil); err != nil {
+				log.Printf("storage: space %s: %v", r.id, err)
+			}
+		}()
 	}()
 	return started, nil
 }

@@ -1,0 +1,76 @@
+{
+  "_comment": "Converted pages (Metatrash 0.134.0 converted_pages.go, Slate Viewer 0.91.0 src/lib/converted.ts): frontMatter is what a new page starts with, read is what a page says of its original (original null: not a converted page).",
+  "frontMatter": [
+    {
+      "original": ".mt.assets/report.pdf",
+      "converter": "collumii-compactor 1",
+      "date": "2026-12-11",
+      "body": "# Report\n\nText with ünïcode.\n",
+      "want": "---\noriginal: .mt.assets/report.pdf\nconverter: collumii-compactor 1\nconverted: 2026-12-11\nhash: sha256:4ddf39095f6cf51c38546deb53c5f516792d3b459eeb8cc3d1f17c5767a186db\n---\n"
+    },
+    {
+      "original": ".mt.assets/Q3: plan.pdf",
+      "converter": "docling 2.15.1, model x",
+      "date": "2026-01-02",
+      "body": "",
+      "want": "---\noriginal: \".mt.assets/Q3: plan.pdf\"\nconverter: \"docling 2.15.1, model x\"\nconverted: 2026-01-02\nhash: sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\n---\n"
+    },
+    {
+      "original": "assets/yes",
+      "converter": "yes",
+      "date": "2026-12-11",
+      "body": "x\r\ny\r\n",
+      "want": "---\noriginal: assets/yes\nconverter: \"yes\"\nconverted: 2026-12-11\nhash: sha256:6adc129c2038f41c45d1a27f913c4e7b7d97c46efa2f1d18f170478c15f9cbf4\n---\n"
+    }
+  ],
+  "read": [
+    {
+      "page": "docs/Q3 plan.md",
+      "text": "---\noriginal: .mt.assets/report.pdf\nconverter: collumii-compactor 1\nconverted: 2026-12-11\nhash: sha256:4ddf39095f6cf51c38546deb53c5f516792d3b459eeb8cc3d1f17c5767a186db\n---\n# Report\n\nText with ünïcode.\n",
+      "original": "docs/.mt.assets/report.pdf",
+      "hash": "sha256:4ddf39095f6cf51c38546deb53c5f516792d3b459eeb8cc3d1f17c5767a186db",
+      "body": "# Report\n\nText with ünïcode.\n"
+    },
+    {
+      "page": "top.md",
+      "text": "﻿---\r\ntitle: x\r\noriginal: 'it''s.pdf'\r\n---\r\nB\r\n",
+      "original": "it's.pdf",
+      "hash": "",
+      "body": "B\r\n"
+    },
+    {
+      "page": "hr/Leave Request.md",
+      "text": "> [Open original PDF](assets/Leave%20Request.pdf)\n\n# Leave\n",
+      "original": "hr/assets/Leave Request.pdf",
+      "hash": "",
+      "body": "# Leave\n"
+    },
+    {
+      "page": "a/b/c.md",
+      "text": "---\noriginal: ../x.docx\nhash: sha256:00\n---\n",
+      "original": "a/x.docx",
+      "hash": "sha256:00",
+      "body": ""
+    },
+    {
+      "page": "a.md",
+      "text": "# Just a note\n",
+      "original": null
+    },
+    {
+      "page": "a.md",
+      "text": "---\ntitle: x\n---\nText\n",
+      "original": null
+    },
+    {
+      "page": "a.md",
+      "text": "---\noriginal: ../../x.pdf\n---\n",
+      "original": null
+    },
+    {
+      "page": "a.md",
+      "text": "> [Open original PDF](../x.pdf)\n",
+      "original": null
+    }
+  ]
+}

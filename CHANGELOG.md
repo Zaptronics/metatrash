@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.134.0 - Converted pages know their original, deleted files come back, owners wipe history (2026-12-11)
+
+Obsidian parity release E, the Core part, with Slate Viewer 0.91.0. Tier: Core (each is something one person running their own instance needs; organisation admins get the owner's wipe through acting-for-owner, no Company code). **On top of 0.133.0 (rename release 2)**; both in Company 0.96.122.
+
+- **Converted pages say where they came from** (`converted_pages.go`, `docling_pair.go`): a page paired with an upload starts with front matter `original:` (relative to the page, `.mt.assets/report.pdf`), `converter:`, `converted:` (date) and `hash:` (sha256 of the text after the front matter), instead of the line `> [Open original PDF](...)`. Pages with that line are still read. When the page takes the upload's place, links to the upload in the space's notes now go to the page (one commit, "Links to X now go to Y").
+- **`reconvert`** (POST, new): `{path, ifInState, replace}` writes a converted page again from its original's newest conversion (POST `convert?path=<original>` first for a fresh one), keeping its own front matter and adding missing figures. A page edited since it was converted (or converted before 0.134.0) is refused with 409 `page_edited` unless `replace`; History keeps the old text. A write ability; refused in GitHub folders.
+- **Deleted files** (GET `deleted?folder=`, new): the files deleted from the space (or a folder) that aren't back, newest first, with who and when (at most 200). **`restore`** (POST, new) `{path, revision, ifInState}` puts one back as it was just before that delete; a virtual file comes back with the same content (the sweep keeps what history names).
+- **Usage split** (GET `usage`, new): `{current, history, databases, total}`: the files as they are now, their older versions and deleted files, and the databases.
+- **Owners wipe history** (GET/POST `wipe-history`, website only, new): the space's owner, or someone acting for the owner, wipes the history before a date (`{before, confirm: true}`), as `metatrash spaces wipe-history -before` does. It runs in the background; GET says how it went. The old repository stays in `<data>/history-backups/` (named `<space>-owner-<time>.git`) for 7 days, then the service removes it; the console's backups stay as before. The space is measured again straight after, so Settings shows it smaller.
+- `testdata/converted-pages.json` (new): one fixture that Metatrash and Slate Viewer both run. Tests: `TestConvertedPageFrontMatter`, `TestConvertedPagesFixture`, pairing and reconvert in `docling_pair_test.go`, `TestSpaceHistoryOnTheWebsite` (deleted list, restore, usage, the owner's wipe and its backup pruning). Tool schema: `restMappings` for the five routes.
+- No database, grant or config change. See docs/release-0.134.0.md.
+
 ## 0.133.0 - Folder settings are .mt.json, new pictures and attachments go to .mt.assets/ (2026-12-11)
 
 Release 2 of the rename (Dave, 2026-11-16; thread "Rename to hidden .mt system files"). **Needs Core 0.124.0 (Company 0.96.112) released and running first**: it reads both names, so rolling back from this release to it keeps every setting. Tier: Core. With Slate Viewer 0.90.0, in Company 0.96.122 (installed right after 0.96.121).

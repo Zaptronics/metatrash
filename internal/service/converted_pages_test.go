@@ -1,6 +1,8 @@
 package service
 
 import (
+	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -38,6 +40,45 @@ func TestConvertedPageFrontMatter(t *testing.T) {
 	for in, want := range map[string]string{"plain text": "plain text", "yes": `"yes"`, "a: b": `"a: b"`, "-x": `"-x"`, "": `""`} {
 		if got := yamlScalar(in); got != want {
 			t.Errorf("yamlScalar(%q) = %s", in, got)
+		}
+	}
+}
+
+// The fixture shared with Slate Viewer (src/lib/converted.ts).
+func TestConvertedPagesFixture(t *testing.T) {
+	b, err := os.ReadFile("testdata/converted-pages.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fx struct {
+		FrontMatter []struct{ Original, Converter, Date, Body, Want string }
+		Read        []struct {
+			Page, Text, Hash, Body string
+			Original               *string
+		}
+	}
+	if err := json.Unmarshal(b, &fx); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range fx.FrontMatter {
+		at, err := time.Parse("2006-01-02", c.Date)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := convertedFrontMatter(c.Original, c.Converter, at, c.Body); got != c.Want {
+			t.Errorf("front matter for %q:\n got %q\nwant %q", c.Original, got, c.Want)
+		}
+	}
+	for _, c := range fx.Read {
+		p, ok := readConvertedPage(c.Page, c.Text)
+		if c.Original == nil {
+			if ok {
+				t.Errorf("%q read as converted: %+v", c.Text, p)
+			}
+			continue
+		}
+		if !ok || p.Original != *c.Original || p.Hash != c.Hash || p.Body != c.Body {
+			t.Errorf("%q: got %+v %v", c.Text, p, ok)
 		}
 	}
 }
