@@ -8,7 +8,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strconv"
 	"time"
 )
 
@@ -85,14 +84,11 @@ func MigrateAccounts(ctx context.Context, configPath, dataDir string, empty bool
 	if err := os.MkdirAll(dataDir, 0700); err != nil {
 		return 0, err
 	}
-	lock := filepath.Join(dataDir, ".service-lock")
-	if err := os.Mkdir(lock, 0700); err != nil {
-		return 0, fmt.Errorf("data directory locked; stop the service before migration (do not remove a live lock)")
-	}
-	defer os.RemoveAll(lock)
-	if err := os.WriteFile(filepath.Join(lock, "pid"), []byte(strconv.Itoa(os.Getpid())), 0600); err != nil {
+	lock, err := acquireDataLock(dataDir, "data directory locked; stop the service before migration (do not remove a live lock)")
+	if err != nil {
 		return 0, err
 	}
+	defer os.RemoveAll(lock)
 	sourcePath := filepath.Join(dataDir, "accounts.json")
 	saved := accountFile{Version: 1, Users: map[string]userAccount{}}
 	fingerprint := "empty"

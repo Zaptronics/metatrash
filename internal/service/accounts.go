@@ -21,7 +21,15 @@ import (
 )
 
 const codeLifetime = 10 * time.Minute
-const sessionLifetime = 24 * time.Hour
+
+// A website sign-in lasts while it is used: sessionLifetime after its last
+// use, and never past sessionMaxLifetime from signing in (0.131.0; before, it
+// ended 24 hours after signing in whatever happened, so anyone who signed in
+// the day before an update found themselves signed out after it, though
+// sessions were kept across restarts). Steps that need a recent sign-in still
+// ask after stepUpWindow.
+const sessionLifetime = 7 * 24 * time.Hour
+const sessionMaxLifetime = 30 * 24 * time.Hour
 const maxAccountRecords = 10000
 
 type accountConfig struct {

@@ -561,7 +561,9 @@ func (h *httpAdapter) serveAccounts(w http.ResponseWriter, r *http.Request, clie
 	note("ok")
 	// Revoke this browser's previous session when replacing it.
 	a.endSession(session)
-	accountCookie(w, sessionCookie, token, int(sessionLifetime/time.Second))
+	// The cookie lasts as long as the session can; the server ends it sooner
+	// when it isn't used (sessionLifetime).
+	accountCookie(w, sessionCookie, token, int(sessionMaxLifetime/time.Second))
 	accountCookie(w, loginCookie, "", -1)
 	h.afterSignIn(w, r)
 	return true

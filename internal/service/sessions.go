@@ -151,13 +151,27 @@ func (db *accountDatabase) sweepSessions(now time.Time) error {
 	return err
 }
 
-// updateSessionLastUsed records a session's last use alone, so it cannot
-// overwrite a confirmation (auth_at) saved meanwhile.
-func (db *accountDatabase) updateSessionLastUsed(key string, used time.Time) error {
+// updateSessionUse records a session's last use and its later end alone, so
+// it cannot overwrite a confirmation (auth_at) saved meanwhile. The end only
+// moves forward.
+func (db *accountDatabase) updateSessionUse(key string, used, expires time.Time) error {
 	ctx, cancel := sessionContext()
 	defer cancel()
-	_, err := db.db.ExecContext(ctx, "UPDATE metatrash_sessions SET last_used_at = ? WHERE session_digest = ?", used.Unix(), key)
+	_, err := db.db.ExecContext(ctx, "UPDATE metatrash_sessions SET last_used_at = ?, expires_at = GREATEST(expires_at, ?) WHERE session_digest = ?", used.Unix(), expires.Unix(), key)
 	return err
+}
+
+// slidExpiry is when a session used now ends: sessionLifetime from now, but
+// never past sessionMaxLifetime from signing in, and never earlier than before.
+func slidExpiry(s accountSession, now time.Time) time.Time {
+	end := now.Add(sessionLifetime)
+	if limit := s.Created.Add(sessionMaxLifetime); end.After(limit) {
+		end = limit
+	}
+	if end.Before(s.Expires) {
+		return s.Expires
+	}
+	return end
 }
 
 func (db *accountDatabase) updateSessionTimes(key string, s accountSession) error {
@@ -386,6 +400,7 @@ func (a *accounts) currentUser(ctx context.Context, token string) (userAccount, 
 	record := ok && now.Sub(session.LastUsed) >= lastUsedEvery
 	if record {
 		session.LastUsed = now
+		session.Expires = slidExpiry(session, now)
 		a.sessions[key] = session
 	}
 	a.mu.Unlock()
@@ -393,7 +408,7 @@ func (a *accounts) currentUser(ctx context.Context, token string) (userAccount, 
 		return userAccount{}, false, nil
 	}
 	if db := a.sessionDB(); record && db != nil {
-		if err := db.updateSessionLastUsed(key, now); err != nil {
+		if err := db.updateSessionUse(key, now, session.Expires); err != nil {
 			log.Printf("account session-update failed user=%s", session.UserID)
 		}
 	}

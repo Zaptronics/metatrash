@@ -1,6 +1,7 @@
 [Unit]
 Description=Metatrash shared file service
-After=network.target
+After=network-online.target mariadb.service
+Wants=network-online.target
 
 [Service]
 Type=simple

@@ -603,7 +603,11 @@ func Check(ctx context.Context, o CheckOptions) []CheckResult {
 		results = append(results, CheckResult{"search index", true, "off: search reads every file (global.searchIndex)"})
 	}
 	if pid, err := os.ReadFile(filepath.Join(o.Data, ".service-lock", "pid")); err == nil {
-		results = append(results, CheckResult{"service", true, "running (pid " + strings.TrimSpace(string(pid)) + "), or its lock was left behind"})
+		if stale, why := staleDataLock(filepath.Join(o.Data, ".service-lock"), time.Now()); stale {
+			results = append(results, CheckResult{"service", true, "not running; its lock was left behind (" + why + ") and the next start takes it over"})
+		} else {
+			results = append(results, CheckResult{"service", true, "running (pid " + strings.TrimSpace(string(pid)) + ")"})
+		}
 	} else {
 		results = append(results, CheckResult{"service", true, "not running (no lock in " + o.Data + ")"})
 	}

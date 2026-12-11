@@ -134,9 +134,9 @@ func OpenWithWriteScheduler(ctx context.Context, configPath, keysPath, dataDir s
 	if err = os.MkdirAll(dataDir, 0700); err != nil {
 		return nil, err
 	}
-	lock := filepath.Join(dataDir, ".service-lock")
-	if err = os.Mkdir(lock, 0700); err != nil {
-		return nil, fmt.Errorf("data directory locked; if no service is running, remove %s: %w", lock, err)
+	lock, err := acquireDataLock(dataDir, "data directory locked by another metatrash process")
+	if err != nil {
+		return nil, err
 	}
 	success := false
 	var s *Service
@@ -148,9 +148,6 @@ func OpenWithWriteScheduler(ctx context.Context, configPath, keysPath, dataDir s
 			os.RemoveAll(lock)
 		}
 	}()
-	if err = os.WriteFile(filepath.Join(lock, "pid"), []byte(strconv.Itoa(os.Getpid())), 0600); err != nil {
-		return nil, err
-	}
 	reposPath := filepath.Join(dataDir, "repos")
 	if err = os.MkdirAll(reposPath, 0700); err != nil {
 		return nil, err
