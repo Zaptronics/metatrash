@@ -209,7 +209,7 @@ func TestSessionsSurviveRestart(t *testing.T) {
 	}
 
 	// Expired rows are not loaded and are deleted when the service starts.
-	old := time.Now().Add(-48 * time.Hour)
+	old := time.Now().Add(-sessionLifetime - 48*time.Hour)
 	expiredKey := secretDigest("expired-" + randomName(t, "s"))
 	if err := w.db.insertSession(expiredKey, accountSession{UserID: w.member.ID, Created: old, Expires: old.Add(sessionLifetime), AuthAt: old, LastUsed: old}); err != nil {
 		t.Fatal(err)

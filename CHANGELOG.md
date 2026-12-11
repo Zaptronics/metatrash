@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.131.1 - A sign-in test that still expected one-day sessions (2026-12-11)
+
+0.131.0 was tagged but its CI stopped at `TestSessionsSurviveRestart` (a database test, run only in CI): its "expired" session was two days old, which 0.131.0's seven-day sessions don't count as expired. The test now makes it older than a session's lifetime. No program code changed; otherwise the same as 0.131.0. Claude ran gofmt, vet and `go test ./...` with the database tests against MariaDB. See docs/release-0.131.1.md.
+
 ## 0.131.0 - Import an Obsidian vault from a zip, and check a vault folder (2026-12-11)
 
 Obsidian parity release D, the Core part (build plan "Obsidian parity: build plan"), with Slate Viewer 0.88.0 (Import from Obsidian, Check Folder as Obsidian Vault). Tier: Core (bringing your own notes into your own instance is a personal need). In Company 0.96.120; 0.128.0 stays for rename release 2.
