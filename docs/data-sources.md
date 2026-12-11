@@ -160,7 +160,7 @@ answers the space's current `max`, `maxBytes`, `off`, `agentNoSchema` and
 
 Someone who reads a space only because it is shared on the web (not its
 owner or a member), and everyone in a spaces.json public space, sees a
-table only when the space root's `.metatrash.json` opens it:
+table only when the space root's `.mt.json` opens it:
 
 ```json
 "public": {"history": false, "tables": {"visits": "read", "sales.orders": "write"}}

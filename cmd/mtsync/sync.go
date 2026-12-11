@@ -205,12 +205,12 @@ func (s *syncer) save() error {
 	return writeFileAtomic(s.statePath, b, 0600)
 }
 
-// A folder's settings file is being renamed from .metatrash.json to .mt.json
-// (Metatrash 0.123.0 reads both; the next release renames them). newConfigName
-// is the name mtsync gives a new folder's file; the space files it under the
-// name the folder already has either way.
+// A folder's settings file was renamed from .metatrash.json to .mt.json
+// (Metatrash 0.124.0 reads both; 0.133.0 renames them). newConfigName is the
+// name mtsync gives a new folder's file; the space files it under the name the
+// folder already has either way.
 const (
-	newConfigName    = ".metatrash.json"
+	newConfigName    = ".mt.json"
 	configNameNew    = ".mt.json"
 	configNameLegacy = ".metatrash.json"
 )

@@ -3,7 +3,7 @@
 Each app connected to an account (an AI assistant over MCP, or a REST client) has, on each space it may use, a set of
 switches saying what it may do there. They narrow what the app was given when it was connected (read only, or read and
 write); they never widen it, and the space owner's choice for a member's apps (read only or read and write) still caps
-them. Folder locks (`locked`, `readOnly` in `.metatrash.json`) still apply on top.
+them. Folder locks (`locked`, `readOnly` in `.mt.json`) still apply on top.
 
 | Switch | Lets the app |
 |---|---|
@@ -13,7 +13,7 @@ them. Folder locks (`locked`, `readOnly` in `.metatrash.json`) still apply on to
 | `readTables` | read databases and data sources |
 | `changeRows` | add, change and delete rows (INSERT, UPDATE, DELETE, REPLACE) |
 | `manageTables` | create, change or drop tables, add or remove databases, lock tables |
-| `folderSettings` | change `.metatrash.json` keys other than the ones below, a virtual file's source, re-run folder actions |
+| `folderSettings` | change `.mt.json` keys other than the ones below, a virtual file's source, re-run folder actions |
 | `spaceSettings` | change locks (`locked`, `deleteLock`) and what web visitors see (`public`); for the owner's apps also sharing on the web and the time zone (`space_settings` tool). A lock at `everyone` stays a person's to lift. |
 | `appPermissions` | change the person's other apps' switches on the space (`app_permissions` tool), the first seven only, never its own |
 

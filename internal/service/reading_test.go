@@ -54,11 +54,11 @@ func TestNewFilesNeedReading(t *testing.T) {
 
 	put("news/old.md", "Old news\n")
 	// Not with publishedVersion.
-	res := w.rest(publisher, "PUT", base+"file?path="+url.QueryEscape("news/.metatrash.json"), mustJSON(map[string]any{"text": `{"services":[{"type":"acknowledge","newFiles":true}],"publishedVersion":1}`, "ifInState": head()}))
+	res := w.rest(publisher, "PUT", base+"file?path="+url.QueryEscape("news/.mt.json"), mustJSON(map[string]any{"text": `{"services":[{"type":"acknowledge","newFiles":true}],"publishedVersion":1}`, "ifInState": head()}))
 	if res.Code != 400 {
 		t.Fatalf("with publishedVersion: %d %s", res.Code, res.Body)
 	}
-	put("news/.metatrash.json", `{"services":[{"type":"acknowledge","newFiles":true}]}`)
+	put("news/.mt.json", `{"services":[{"type":"acknowledge","newFiles":true}]}`)
 	// A file already there is not asked for.
 	if got := unread(); len(got) != 0 {
 		t.Fatalf("on: %v", got)
@@ -100,11 +100,11 @@ func TestNewFilesNeedReading(t *testing.T) {
 		}
 	}
 	// Turning it off asks for nothing; on again, only files added after.
-	put("news/.metatrash.json", `{"services":[{"type":"acknowledge"}]}`)
+	put("news/.mt.json", `{"services":[{"type":"acknowledge"}]}`)
 	if got := unread(); len(got) != 0 {
 		t.Fatalf("off: %v", got)
 	}
-	put("news/.metatrash.json", `{"services":[{"type":"acknowledge","newFiles":true}]}`)
+	put("news/.mt.json", `{"services":[{"type":"acknowledge","newFiles":true}]}`)
 	if got := unread(); len(got) != 0 {
 		t.Fatalf("on again: %v", got)
 	}
@@ -114,7 +114,7 @@ func TestNewFilesNeedReading(t *testing.T) {
 	}
 	// A subfolder with a published version keeps its own versions.
 	put("news/policy/rule.md", "Rule\n")
-	put("news/policy/.metatrash.json", `{"services":[{"type":"acknowledge"}],"publishedVersion":1}`)
+	put("news/policy/.mt.json", `{"services":[{"type":"acknowledge"}],"publishedVersion":1}`)
 	if got := unread(); len(got) != 2 || !got["news/policy/rule.md"] || !got["news/wednesday.md"] {
 		t.Fatalf("published subfolder: %v", got)
 	}
@@ -169,7 +169,7 @@ func TestNewFilesFolders(t *testing.T) {
 		return out
 	}
 	write("news/old.md", "Old\n")
-	write("news/.metatrash.json", `{"services":[{"type":"acknowledge","newFiles":true}]}`)
+	write("news/.mt.json", `{"services":[{"type":"acknowledge","newFiles":true}]}`)
 	if got := asked(); len(got) != 0 {
 		t.Fatalf("on: %v", got)
 	}
@@ -185,18 +185,18 @@ func TestNewFilesFolders(t *testing.T) {
 		t.Fatalf("after edit: %v", got)
 	}
 	// Off asks for nothing; on again, only what arrives after.
-	write("news/.metatrash.json", `{"services":[{"type":"acknowledge"}]}`)
+	write("news/.mt.json", `{"services":[{"type":"acknowledge"}]}`)
 	if got := asked(); len(got) != 0 {
 		t.Fatalf("off: %v", got)
 	}
-	write("news/.metatrash.json", `{"services":[{"type":"acknowledge","newFiles":true}]}`)
+	write("news/.mt.json", `{"services":[{"type":"acknowledge","newFiles":true}]}`)
 	write("news/wednesday.md", "Wednesday\n")
 	if got := asked(); len(got) != 1 || got["news/wednesday.md"] == "" {
 		t.Fatalf("on again: %v", got)
 	}
 	// A subfolder that publishes versions keeps them.
 	write("news/policy/rule.md", "Rule\n")
-	write("news/policy/.metatrash.json", `{"services":[{"type":"acknowledge"}],"publishedVersion":1}`)
+	write("news/policy/.mt.json", `{"services":[{"type":"acknowledge"}],"publishedVersion":1}`)
 	if got := asked(); len(got) != 2 || got["news/policy/rule.md"] != "news/policy/ v1 new=false" {
 		t.Fatalf("published subfolder: %v", got)
 	}

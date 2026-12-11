@@ -68,7 +68,7 @@ func TestLocksByAgentKind(t *testing.T) {
 
 	do(person, "write", Input{Path: "docs/a.md", Text: text("a\n")}, "")
 	do(person, "write", Input{Path: "docs/b.md", Text: text("b\n")}, "")
-	do(person, "write", Input{Path: "docs/.metatrash.json", Text: text(`{"inherit":true,"readOnly":{"a.md":"folderAgents","b.md":"connectedAgents"}}`)}, "")
+	do(person, "write", Input{Path: "docs/.mt.json", Text: text(`{"inherit":true,"readOnly":{"a.md":"folderAgents","b.md":"connectedAgents"}}`)}, "")
 	do(job, "write", Input{Path: "docs/a.md", Text: text("job\n")}, "read_only_file")
 	do(job, "write", Input{Path: "docs/b.md", Text: text("job\n")}, "")
 	do(connected, "write", Input{Path: "docs/b.md", Text: text("agent\n")}, "read_only_file")
@@ -77,12 +77,12 @@ func TestLocksByAgentKind(t *testing.T) {
 
 	// The default locks: readOnly is the folder agents' to leave alone, not
 	// the connected agents'.
-	do(job, "write", Input{Path: "docs/.metatrash.json", Text: text(`{"inherit":true}`)}, "locked_setting")
-	do(connected, "write", Input{Path: "docs/.metatrash.json", Text: text(`{"inherit":true,"readOnly":{"a.md":"folderAgents"}}`)}, "")
-	do(job, "write", Input{Path: "docs/.metatrash.json", Text: text(`{"inherit":true,"purpose":"Docs","readOnly":{"a.md":"folderAgents"}}`)}, "")
+	do(job, "write", Input{Path: "docs/.mt.json", Text: text(`{"inherit":true}`)}, "locked_setting")
+	do(connected, "write", Input{Path: "docs/.mt.json", Text: text(`{"inherit":true,"readOnly":{"a.md":"folderAgents"}}`)}, "")
+	do(job, "write", Input{Path: "docs/.mt.json", Text: text(`{"inherit":true,"purpose":"Docs","readOnly":{"a.md":"folderAgents"}}`)}, "")
 	// Nobody but a person changes locked, or leaves the parent's locks.
-	do(connected, "write", Input{Path: "docs/.metatrash.json", Text: text(`{"inherit":true,"locked":{"purpose":"agents"}}`)}, "locked_setting")
-	do(connected, "write", Input{Path: "docs/.metatrash.json", Text: text(`{"purpose":"Docs","readOnly":{"a.md":"folderAgents"}}`)}, "locked_setting")
+	do(connected, "write", Input{Path: "docs/.mt.json", Text: text(`{"inherit":true,"locked":{"purpose":"agents"}}`)}, "locked_setting")
+	do(connected, "write", Input{Path: "docs/.mt.json", Text: text(`{"purpose":"Docs","readOnly":{"a.md":"folderAgents"}}`)}, "locked_setting")
 }
 
 // A job changes actions only where the locks let folder agents, for the
@@ -97,26 +97,26 @@ func TestJobChangesActions(t *testing.T) {
 		s := `{"inherit":true,"purpose":"` + purpose + `","actions":[` + strings.Join(actions, ",") + `]}`
 		return &s
 	}
-	do(owner, "write", Input{Path: "hr/.metatrash.json", Text: config("HR", tidy)}, "")
+	do(owner, "write", Input{Path: "hr/.mt.json", Text: config("HR", tidy)}, "")
 	// Other settings are open; actions are locked for folder agents by default.
-	do(job, "write", Input{Path: "hr/.metatrash.json", Text: config("Human resources", tidy)}, "")
-	do(job, "write", Input{Path: "hr/.metatrash.json", Text: config("Human resources", tidy, second)}, "locked_setting")
+	do(job, "write", Input{Path: "hr/.mt.json", Text: config("Human resources", tidy)}, "")
+	do(job, "write", Input{Path: "hr/.mt.json", Text: config("Human resources", tidy, second)}, "locked_setting")
 
 	// The owner lifts the lock.
 	open := strings.Replace(folderConfigEmpty, `    "actions": "folderAgents",
 `, "", 1)
-	do(owner, "write", Input{Path: ".metatrash.json", Text: &open}, "")
-	do(job, "write", Input{Path: "hr/.metatrash.json", Text: config("Human resources", tidy, second)}, "")
-	do(job, "write", Input{Path: "hr/.metatrash.json", Text: config("Human resources", tidy)}, "")
+	do(owner, "write", Input{Path: ".mt.json", Text: &open}, "")
+	do(job, "write", Input{Path: "hr/.mt.json", Text: config("Human resources", tidy, second)}, "")
+	do(job, "write", Input{Path: "hr/.mt.json", Text: config("Human resources", tidy)}, "")
 	// Never its own action.
-	do(job, "write", Input{Path: "hr/.metatrash.json", Text: config("Human resources", `{"name":"tidy","on":"*.md","do":"Tidy."}`)}, "forbidden")
-	do(job, "write", Input{Path: "hr/.metatrash.json", Text: config("Human resources")}, "forbidden")
+	do(job, "write", Input{Path: "hr/.mt.json", Text: config("Human resources", `{"name":"tidy","on":"*.md","do":"Tidy."}`)}, "forbidden")
+	do(job, "write", Input{Path: "hr/.mt.json", Text: config("Human resources")}, "forbidden")
 	// Its own action is safe in other folders' settings too: they are not its folder.
-	do(job, "write", Input{Path: "hr/sub/.metatrash.json", Text: config("Sub", second)}, "")
+	do(job, "write", Input{Path: "hr/sub/.mt.json", Text: config("Sub", second)}, "")
 	// A contributor's job changes no actions; a member's only the member's.
 	contributor := jobContext("hr/", "tidy", strings.Repeat("c", 32), true)
-	do(contributor, "write", Input{Path: "hr/sub/.metatrash.json", Text: config("Sub")}, "forbidden")
-	do(contributor, "write", Input{Path: "hr/sub/.metatrash.json", Text: config("Sub2", second)}, "")
+	do(contributor, "write", Input{Path: "hr/sub/.mt.json", Text: config("Sub")}, "forbidden")
+	do(contributor, "write", Input{Path: "hr/sub/.mt.json", Text: config("Sub2", second)}, "")
 }
 
 // Fill-in and quiz locks, inherited from the folder's settings.
@@ -145,7 +145,7 @@ func TestFormLocks(t *testing.T) {
 	check(true, writerPerson, "")
 
 	locked := strings.Replace(folderConfigEmpty, `"takeQuizzes": "agents"`, `"takeQuizzes": "agents", "fillForms": "folderAgents"`, 1)
-	do(owner, "write", Input{Path: ".metatrash.json", Text: &locked}, "")
+	do(owner, "write", Input{Path: ".mt.json", Text: &locked}, "")
 	if _, files, err = owned.snapshot(ctx, ""); err != nil {
 		t.Fatal(err)
 	}
@@ -178,7 +178,7 @@ func TestDefaultLocksAdded(t *testing.T) {
 	}
 	old := &repository{path: path, limits: limits, owned: true}
 	files := map[string]record{}
-	texts := map[string]string{".metatrash.json": `{"purpose":"old"}`, "AGENTS.md": "# Agents\n", "own/.metatrash.json": `{"purpose":"own"}`, "own/AGENTS.md": "x\n", "own/a.md": "a\n", "in/.metatrash.json": `{"inherit":true}`, "in/AGENTS.md": "x\n", "in/b.md": "b\n"}
+	texts := map[string]string{".mt.json": `{"purpose":"old"}`, "AGENTS.md": "# Agents\n", "own/.mt.json": `{"purpose":"own"}`, "own/AGENTS.md": "x\n", "own/a.md": "a\n", "in/.mt.json": `{"inherit":true}`, "in/AGENTS.md": "x\n", "in/b.md": "b\n"}
 	var changes []commitChange
 	i := 0
 	for p, text := range texts {
@@ -206,30 +206,30 @@ func TestDefaultLocksAdded(t *testing.T) {
 		}
 		return string(b)
 	}
-	for _, p := range []string{".metatrash.json", "own/.metatrash.json"} {
+	for _, p := range []string{".mt.json", "own/.mt.json"} {
 		if !strings.Contains(read(p), `"takeQuizzes": "agents"`) {
 			t.Errorf("%s: %s", p, read(p))
 		}
 	}
-	if read("in/.metatrash.json") != `{"inherit":true}` {
-		t.Errorf("inheriting folder changed: %s", read("in/.metatrash.json"))
+	if read("in/.mt.json") != `{"inherit":true}` {
+		t.Errorf("inheriting folder changed: %s", read("in/.mt.json"))
 	}
 	// A lock the owner lifts stays lifted when the space is opened again.
 	head, files, err := r.snapshot(ctx, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := files[".metatrash.json"]
+	f := files[".mt.json"]
 	lifted := "{}\n"
 	f.Bytes = int64(len(lifted))
-	files[".metatrash.json"] = f
-	if _, err := r.commitFiles(ctx, head, files, map[string]string{".metatrash.json": lifted}, nil, []commitChange{{f.ID, "write", ".metatrash.json"}}, "lift"); err != nil {
+	files[".mt.json"] = f
+	if _, err := r.commitFiles(ctx, head, files, map[string]string{".mt.json": lifted}, nil, []commitChange{{f.ID, "write", ".mt.json"}}, "lift"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := provision(ctx, path, limits, []byte("# Agents\n"), "Old", true); err != nil {
 		t.Fatal(err)
 	}
-	if got := read(".metatrash.json"); got != lifted {
+	if got := read(".mt.json"); got != lifted {
 		t.Errorf("default locks added again: %s", got)
 	}
 	// New spaces record them from the start.

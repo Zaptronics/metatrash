@@ -71,7 +71,7 @@ func TestDatabaseAgentJobs(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("inbox/.metatrash.json", `{"actions":[{"name":"note","on":"*.txt","do":"Append seen to notes.md."}]}`)
+	write("inbox/.mt.json", `{"actions":[{"name":"note","on":"*.txt","do":"Append seen to notes.md."}]}`)
 	write("inbox/a.txt", "hello\n")
 	var jobs []agentJob
 	deadline := time.Now().Add(10 * time.Second)
@@ -376,7 +376,7 @@ func TestDatabaseActionOptIn(t *testing.T) {
 		t.Fatal("jobs did not finish")
 		return nil
 	}
-	write(asOwner(ctx, repo), "in/.metatrash.json", `{"actions":[{"name":"tidy","on":"*.md","do":"Tidy.","model":"minimax/MiniMax-M3","pays":"contributor"}]}`)
+	write(asOwner(ctx, repo), "in/.mt.json", `{"actions":[{"name":"tidy","on":"*.md","do":"Tidy.","model":"minimax/MiniMax-M3","pays":"contributor"}]}`)
 	as := context.WithValue(ctx, mcpIdentityKey{}, mcpIdentity{oauth: &oauthIdentity{UserID: contributor.ID}})
 	write(as, "in/a.md", "a\n")
 	jobs := waitJobs(1)

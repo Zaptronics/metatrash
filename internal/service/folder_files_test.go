@@ -69,7 +69,7 @@ func paths(t *testing.T, r *repository) string {
 	return strings.Join(out, " ")
 }
 
-// Every folder gets AGENTS.md and .metatrash.json with its first file; they
+// Every folder gets AGENTS.md and .mt.json with its first file; they
 // cannot be deleted or moved, and stay when the folder's last other file
 // goes (0.108.0): the folder goes only when it is deleted.
 func TestFolderFiles(t *testing.T) {
@@ -77,7 +77,7 @@ func TestFolderFiles(t *testing.T) {
 	ctx := context.Background()
 	text := func(s string) *string { return &s }
 
-	if got := paths(t, owned); got != ".metatrash.json AGENTS.md" {
+	if got := paths(t, owned); got != ".mt.json AGENTS.md" {
 		t.Fatalf("new space: %s", got)
 	}
 	read := do(ctx, "read", Input{Path: "AGENTS.md"}, "").(ReadResult)
@@ -88,13 +88,13 @@ func TestFolderFiles(t *testing.T) {
 	// One write into a new nested folder adds the files of both folders, in
 	// the same commit.
 	w := do(ctx, "write", Input{Path: "notes/deep/a.md", Text: text("a\n")}, "").(WriteResult)
-	if got := paths(t, owned); got != ".metatrash.json AGENTS.md notes/.metatrash.json notes/AGENTS.md notes/deep/.metatrash.json notes/deep/AGENTS.md notes/deep/a.md" {
+	if got := paths(t, owned); got != ".mt.json AGENTS.md notes/.mt.json notes/AGENTS.md notes/deep/.mt.json notes/deep/AGENTS.md notes/deep/a.md" {
 		t.Fatalf("after write: %s", got)
 	}
 	if w.File.Path != "notes/deep/a.md" || !w.Created {
 		t.Fatalf("write result: %+v", w)
 	}
-	sub := do(ctx, "read", Input{Path: "notes/.metatrash.json"}, "").(ReadResult)
+	sub := do(ctx, "read", Input{Path: "notes/.mt.json"}, "").(ReadResult)
 	if sub.File.Text != folderConfigInherit || !sub.File.Protected {
 		t.Fatalf("folder config: %+v", sub.File)
 	}
@@ -104,7 +104,7 @@ func TestFolderFiles(t *testing.T) {
 
 	// Kept: no delete, no move; rewriting is fine.
 	do(ctx, "delete", Input{Path: "notes/AGENTS.md"}, "protected_file")
-	do(ctx, "delete", Input{Path: "notes/deep/.metatrash.json"}, "protected_file")
+	do(ctx, "delete", Input{Path: "notes/deep/.mt.json"}, "protected_file")
 	do(ctx, "move", Input{From: "notes/AGENTS.md", To: "notes/b.md"}, "protected_file")
 	do(ctx, "write", Input{Path: "notes/AGENTS.md", Text: text("# Notes\n\nWorking notes.\n")}, "")
 	do(ctx, "edit", Input{Path: "notes/AGENTS.md", Edits: []Edit{{OldText: "Working", NewText: "Shared"}}}, "")
@@ -117,11 +117,11 @@ func TestFolderFiles(t *testing.T) {
 	// Moving the last file out leaves notes/deep/ and notes/ in place, and
 	// deleting inbox/'s last file leaves inbox/.
 	do(ctx, "move", Input{From: "notes/deep/a.md", To: "inbox/a.md"}, "")
-	if got := paths(t, owned); got != ".metatrash.json AGENTS.md inbox/.metatrash.json inbox/AGENTS.md inbox/a.md notes/.metatrash.json notes/AGENTS.md notes/deep/.metatrash.json notes/deep/AGENTS.md" {
+	if got := paths(t, owned); got != ".mt.json AGENTS.md inbox/.mt.json inbox/AGENTS.md inbox/a.md notes/.mt.json notes/AGENTS.md notes/deep/.mt.json notes/deep/AGENTS.md" {
 		t.Fatalf("after move: %s", got)
 	}
 	do(ctx, "delete", Input{Path: "inbox/a.md"}, "")
-	if got := paths(t, owned); got != ".metatrash.json AGENTS.md inbox/.metatrash.json inbox/AGENTS.md notes/.metatrash.json notes/AGENTS.md notes/deep/.metatrash.json notes/deep/AGENTS.md" {
+	if got := paths(t, owned); got != ".mt.json AGENTS.md inbox/.mt.json inbox/AGENTS.md notes/.mt.json notes/AGENTS.md notes/deep/.mt.json notes/deep/AGENTS.md" {
 		t.Fatalf("after delete: %s", got)
 	}
 	// An empty folder goes with a delete of its path; one that holds a
@@ -130,7 +130,7 @@ func TestFolderFiles(t *testing.T) {
 	do(ctx, "delete", Input{Path: "inbox"}, "")
 	do(ctx, "delete", Input{Path: "notes/deep"}, "")
 	do(ctx, "delete", Input{Path: "notes"}, "")
-	if got := paths(t, owned); got != ".metatrash.json AGENTS.md" {
+	if got := paths(t, owned); got != ".mt.json AGENTS.md" {
 		t.Fatalf("after folder deletes: %s", got)
 	}
 	// The root keeps its files.
@@ -138,7 +138,7 @@ func TestFolderFiles(t *testing.T) {
 
 	// A folder can start with its AGENTS.md: the folder exists from then on.
 	do(ctx, "write", Input{Path: "plans/AGENTS.md", Text: text("# Plans\n")}, "")
-	if got := paths(t, owned); got != ".metatrash.json AGENTS.md plans/.metatrash.json plans/AGENTS.md" {
+	if got := paths(t, owned); got != ".mt.json AGENTS.md plans/.mt.json plans/AGENTS.md" {
 		t.Fatalf("folder started by AGENTS.md: %s", got)
 	}
 	// A differently cased agents.md counts as the folder's AGENTS.md.
@@ -148,15 +148,15 @@ func TestFolderFiles(t *testing.T) {
 	}
 
 	// GitHub folders get nothing; AGENTS.md there is a repository file.
-	do(ctx, "write", Input{Path: "site/.metatrash.json", Text: text(`{"inherit":true,"services":[{"type":"github","repo":"dave-zap/site"}]}`)}, "")
+	do(ctx, "write", Input{Path: "site/.mt.json", Text: text(`{"inherit":true,"services":[{"type":"github","repo":"dave-zap/site"}]}`)}, "")
 	do(ctx, "write", Input{Path: "site/docs/guide.md", Text: text("guide\n")}, "")
 	files := mustFiles(t, owned)
-	for _, p := range []string{"site/AGENTS.md", "site/docs/AGENTS.md", "site/docs/.metatrash.json"} {
+	for _, p := range []string{"site/AGENTS.md", "site/docs/AGENTS.md", "site/docs/.mt.json"} {
 		if _, ok := files[p]; ok {
 			t.Fatalf("%s added inside a GitHub folder", p)
 		}
 	}
-	if !files["site/.metatrash.json"].Protected {
+	if !files["site/.mt.json"].Protected {
 		t.Fatal("GitHub folder settings not protected")
 	}
 	do(ctx, "write", Input{Path: "site/AGENTS.md", Text: text("repo agents\n")}, "")
@@ -179,7 +179,7 @@ func TestMissingFolderFilesAdded(t *testing.T) {
 		t.Fatal(err)
 	}
 	delete(files, "AGENTS.md")
-	texts := map[string]string{"README.md": "# old\n", "a/b/c.md": "c\n", "site/.metatrash.json": `{"services":[{"type":"github","repo":"o/site"}]}`, "site/x/y.md": "y\n"}
+	texts := map[string]string{"README.md": "# old\n", "a/b/c.md": "c\n", "site/.mt.json": `{"services":[{"type":"github","repo":"o/site"}]}`, "site/x/y.md": "y\n"}
 	for p, text := range texts {
 		files[p] = record{File: File{ID: strings.Repeat("1", 31) + string(rune('a'+len(p)%6)), Path: p, Bytes: int64(len(text))}}
 	}
@@ -190,7 +190,7 @@ func TestMissingFolderFilesAdded(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := paths(t, r)
-	if got != ".metatrash.json AGENTS.md README.md a/.metatrash.json a/AGENTS.md a/b/.metatrash.json a/b/AGENTS.md a/b/c.md site/.metatrash.json site/x/y.md" {
+	if got != ".mt.json AGENTS.md README.md a/.mt.json a/AGENTS.md a/b/.mt.json a/b/AGENTS.md a/b/c.md site/.mt.json site/x/y.md" {
 		t.Fatalf("after reopening: %s", got)
 	}
 	readme := mustFiles(t, r)["README.md"]
@@ -217,46 +217,46 @@ func TestInheritAndLocked(t *testing.T) {
 	}
 
 	// A new space starts with the default locks; a person can lift them.
-	do(agent, "write", Input{Path: ".metatrash.json", Text: text(`{}`)}, "locked_setting")
-	do(person, "write", Input{Path: ".metatrash.json", Text: text(`{}`)}, "")
-	do(agent, "write", Input{Path: ".metatrash.json", Text: text(`{"inherit":true}`)}, "invalid_request")
+	do(agent, "write", Input{Path: ".mt.json", Text: text(`{}`)}, "locked_setting")
+	do(person, "write", Input{Path: ".mt.json", Text: text(`{}`)}, "")
+	do(agent, "write", Input{Path: ".mt.json", Text: text(`{"inherit":true}`)}, "invalid_request")
 	do(agent, "write", Input{Path: "notes/a.md", Text: text("a\n")}, "")
-	do(agent, "write", Input{Path: ".metatrash.json", Text: text(`{"purpose":"Space","children":{"notes/":"notes"}}`)}, "")
-	if m := settings("notes/.metatrash.json"); m["purpose"] != "Space" || m["inherit"] != true {
+	do(agent, "write", Input{Path: ".mt.json", Text: text(`{"purpose":"Space","children":{"notes/":"notes"}}`)}, "")
+	if m := settings("notes/.mt.json"); m["purpose"] != "Space" || m["inherit"] != true {
 		t.Fatalf("inherited: %v", m)
 	}
 	// Own keys override.
-	do(agent, "write", Input{Path: "notes/.metatrash.json", Text: text(`{"inherit":true,"purpose":"Notes"}`)}, "")
-	if m := settings("notes/.metatrash.json"); m["purpose"] != "Notes" || m["children"] == nil {
+	do(agent, "write", Input{Path: "notes/.mt.json", Text: text(`{"inherit":true,"purpose":"Notes"}`)}, "")
+	if m := settings("notes/.mt.json"); m["purpose"] != "Notes" || m["children"] == nil {
 		t.Fatalf("override: %v", m)
 	}
 
 	// locked is the person's: agents can neither add nor change it.
-	do(agent, "write", Input{Path: ".metatrash.json", Text: text(`{"purpose":"Space","locked":["purpose"]}`)}, "locked_setting")
-	do(agent, "write", Input{Path: ".metatrash.json", Text: text(`{"locked":["bogus"]}`)}, "invalid_request")
-	do(person, "write", Input{Path: ".metatrash.json", Text: text(`{"purpose":"Space","children":{},"locked":["purpose"]}`)}, "")
-	do(agent, "write", Input{Path: ".metatrash.json", Text: text(`{"purpose":"Changed","children":{},"locked":["purpose"]}`)}, "locked_setting")
-	do(agent, "write", Input{Path: ".metatrash.json", Text: text(`{"children":{},"locked":["purpose"]}`)}, "locked_setting")
-	do(agent, "write", Input{Path: ".metatrash.json", Text: text(`{"purpose":"Space","children":{}}`)}, "locked_setting")
+	do(agent, "write", Input{Path: ".mt.json", Text: text(`{"purpose":"Space","locked":["purpose"]}`)}, "locked_setting")
+	do(agent, "write", Input{Path: ".mt.json", Text: text(`{"locked":["bogus"]}`)}, "invalid_request")
+	do(person, "write", Input{Path: ".mt.json", Text: text(`{"purpose":"Space","children":{},"locked":["purpose"]}`)}, "")
+	do(agent, "write", Input{Path: ".mt.json", Text: text(`{"purpose":"Changed","children":{},"locked":["purpose"]}`)}, "locked_setting")
+	do(agent, "write", Input{Path: ".mt.json", Text: text(`{"children":{},"locked":["purpose"]}`)}, "locked_setting")
+	do(agent, "write", Input{Path: ".mt.json", Text: text(`{"purpose":"Space","children":{}}`)}, "locked_setting")
 	// Unlocked keys and key order are free.
-	do(agent, "write", Input{Path: ".metatrash.json", Text: text(`{"locked":["purpose"],"children":{"notes/":"x"},"purpose":"Space"}`)}, "")
-	do(agent, "edit", Input{Path: ".metatrash.json", Edits: []Edit{{OldText: `"Space"`, NewText: `"Other"`}}}, "locked_setting")
+	do(agent, "write", Input{Path: ".mt.json", Text: text(`{"locked":["purpose"],"children":{"notes/":"x"},"purpose":"Space"}`)}, "")
+	do(agent, "edit", Input{Path: ".mt.json", Edits: []Edit{{OldText: `"Space"`, NewText: `"Other"`}}}, "locked_setting")
 
 	// Inherited locks hold in the child: no override, no leaving the parent.
-	do(agent, "write", Input{Path: "notes/.metatrash.json", Text: text(`{"inherit":true}`)}, "locked_setting") // drops own purpose override
-	do(person, "write", Input{Path: "notes/.metatrash.json", Text: text(`{"inherit":true}`)}, "")
-	do(agent, "write", Input{Path: "notes/.metatrash.json", Text: text(`{"inherit":true,"purpose":"Mine"}`)}, "locked_setting")
-	do(agent, "write", Input{Path: "notes/.metatrash.json", Text: text(`{}`)}, "locked_setting")
-	do(agent, "write", Input{Path: "notes/.metatrash.json", Text: text(`{"inherit":true,"children":{"x.md":"x"}}`)}, "")
+	do(agent, "write", Input{Path: "notes/.mt.json", Text: text(`{"inherit":true}`)}, "locked_setting") // drops own purpose override
+	do(person, "write", Input{Path: "notes/.mt.json", Text: text(`{"inherit":true}`)}, "")
+	do(agent, "write", Input{Path: "notes/.mt.json", Text: text(`{"inherit":true,"purpose":"Mine"}`)}, "locked_setting")
+	do(agent, "write", Input{Path: "notes/.mt.json", Text: text(`{}`)}, "locked_setting")
+	do(agent, "write", Input{Path: "notes/.mt.json", Text: text(`{"inherit":true,"children":{"x.md":"x"}}`)}, "")
 	// A new folder starts inheriting, so it is locked too.
-	do(agent, "write", Input{Path: "notes/sub/.metatrash.json", Text: text(`{"purpose":"escape"}`)}, "locked_setting")
+	do(agent, "write", Input{Path: "notes/sub/.mt.json", Text: text(`{"purpose":"escape"}`)}, "locked_setting")
 	do(agent, "write", Input{Path: "notes/sub/b.md", Text: text("b\n")}, "")
-	if m := settings("notes/sub/.metatrash.json"); m["purpose"] != "Space" {
+	if m := settings("notes/sub/.mt.json"); m["purpose"] != "Space" {
 		t.Fatalf("new folder settings: %v", m)
 	}
 	// The person can unlock.
-	do(person, "write", Input{Path: ".metatrash.json", Text: text(`{"purpose":"Space"}`)}, "")
-	do(agent, "write", Input{Path: "notes/.metatrash.json", Text: text(`{"purpose":"Mine"}`)}, "")
+	do(person, "write", Input{Path: ".mt.json", Text: text(`{"purpose":"Space"}`)}, "")
+	do(agent, "write", Input{Path: "notes/.mt.json", Text: text(`{"purpose":"Mine"}`)}, "")
 }
 
 func TestReadOnlyFiles(t *testing.T) {
@@ -280,15 +280,15 @@ func TestReadOnlyFiles(t *testing.T) {
 	do(agent, "write", Input{Path: "docs/old/a.md", Text: text("a\n")}, "")
 	do(agent, "write", Input{Path: "docs/scan.pdf", Text: text("pdf\n")}, "")
 	for _, bad := range []string{`{"readOnly":{"a/b.md":"agents"}}`, `{"readOnly":{"[x":"agents"}}`, `{"readOnly":{"":"agents"}}`, `{"readOnly":{"x.md":"me"}}`, `{"readOnly":"x.md"}`, `{"locked":{"locked":"everyone"}}`} {
-		do(agent, "write", Input{Path: "docs/.metatrash.json", Text: text(bad)}, "invalid_request")
+		do(agent, "write", Input{Path: "docs/.mt.json", Text: text(bad)}, "invalid_request")
 	}
 	// Agents may set readOnly while it isn't locked; a list locks for agents.
-	res := do(agent, "write", Input{Path: "docs/.metatrash.json", Text: text(`{"inherit":true,"readOnly":["spec.md","old/"]}`)}, "").(WriteResult)
+	res := do(agent, "write", Input{Path: "docs/.mt.json", Text: text(`{"inherit":true,"readOnly":["spec.md","old/"]}`)}, "").(WriteResult)
 	if res.File.ReadOnly != "" {
-		t.Fatal(".metatrash.json marked read-only")
+		t.Fatal(".mt.json marked read-only")
 	}
-	do(agent, "write", Input{Path: "docs/.metatrash.json", Text: text(`{"inherit":true,"readOnly":{"spec.md":"agents","*.pdf":"everyone","old/":"agents","AGENTS.md":"agents","*.json":"everyone"}}`)}, "")
-	want := map[string]string{"docs/spec.md": "agents", "docs/scan.pdf": "everyone", "docs/old/a.md": "agents", "docs/old/AGENTS.md": "agents", "docs/old/.metatrash.json": "agents", "docs/AGENTS.md": "agents", "docs/.metatrash.json": "agents"}
+	do(agent, "write", Input{Path: "docs/.mt.json", Text: text(`{"inherit":true,"readOnly":{"spec.md":"agents","*.pdf":"everyone","old/":"agents","AGENTS.md":"agents","*.json":"everyone"}}`)}, "")
+	want := map[string]string{"docs/spec.md": "agents", "docs/scan.pdf": "everyone", "docs/old/a.md": "agents", "docs/old/AGENTS.md": "agents", "docs/old/.mt.json": "agents", "docs/AGENTS.md": "agents", "docs/.mt.json": "agents"}
 	if got := locks(); fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("locked files %v, want %v", got, want)
 	}
@@ -304,7 +304,7 @@ func TestReadOnlyFiles(t *testing.T) {
 	do(agent, "write", Input{Path: "docs/new.pdf", Text: text("x\n")}, "read_only_file")
 	do(agent, "write", Input{Path: "docs/old/deeper/b.md", Text: text("b\n")}, "read_only_file")
 	do(agent, "write", Input{Path: "docs/AGENTS.md", Text: text("# Mine\n")}, "read_only_file")
-	do(agent, "write", Input{Path: "docs/.metatrash.json", Text: text(`{}`)}, "read_only_file")
+	do(agent, "write", Input{Path: "docs/.mt.json", Text: text(`{}`)}, "read_only_file")
 	do(agent, "delete", Input{Path: "docs/missing.md"}, "not_found")
 	// Other files are free, and entries are not inherited.
 	do(agent, "write", Input{Path: "docs/notes.md", Text: text("more\n")}, "")
@@ -318,20 +318,20 @@ func TestReadOnlyFiles(t *testing.T) {
 	do(person, "write", Input{Path: "docs/scan.pdf", Text: text("changed\n")}, "read_only_file")
 	do(person, "delete", Input{Path: "docs/scan.pdf"}, "read_only_file")
 	do(person, "write", Input{Path: "docs/other.pdf", Text: text("x\n")}, "read_only_file")
-	// The lock on .metatrash.json stops at agents, so the person lifts it.
-	do(person, "write", Input{Path: "docs/.metatrash.json", Text: text(`{"inherit":true,"readOnly":{"spec.md":"agents"},"locked":{"readOnly":"agents"}}`)}, "")
+	// The lock on .mt.json stops at agents, so the person lifts it.
+	do(person, "write", Input{Path: "docs/.mt.json", Text: text(`{"inherit":true,"readOnly":{"spec.md":"agents"},"locked":{"readOnly":"agents"}}`)}, "")
 	do(agent, "write", Input{Path: "docs/scan.pdf", Text: text("now free\n")}, "")
 	// Locked, readOnly is the person's too.
-	do(agent, "write", Input{Path: "docs/.metatrash.json", Text: text(`{"inherit":true,"locked":{"readOnly":"agents"}}`)}, "locked_setting")
+	do(agent, "write", Input{Path: "docs/.mt.json", Text: text(`{"inherit":true,"locked":{"readOnly":"agents"}}`)}, "locked_setting")
 
 	// A key locked for everyone stops the person until the lock is lifted.
-	do(person, "write", Input{Path: "docs/.metatrash.json", Text: text(`{"inherit":true,"purpose":"Docs","readOnly":{"spec.md":"agents"},"locked":{"purpose":"everyone"}}`)}, "")
-	do(person, "write", Input{Path: "docs/.metatrash.json", Text: text(`{"inherit":true,"purpose":"Other","readOnly":{"spec.md":"agents"},"locked":{"purpose":"everyone"}}`)}, "locked_setting")
-	do(person, "write", Input{Path: "docs/.metatrash.json", Text: text(`{"inherit":true,"purpose":"Docs","readOnly":{"spec.md":"agents"}}`)}, "")
-	do(person, "write", Input{Path: "docs/.metatrash.json", Text: text(`{"inherit":true,"purpose":"Other","readOnly":{"spec.md":"agents"}}`)}, "")
+	do(person, "write", Input{Path: "docs/.mt.json", Text: text(`{"inherit":true,"purpose":"Docs","readOnly":{"spec.md":"agents"},"locked":{"purpose":"everyone"}}`)}, "")
+	do(person, "write", Input{Path: "docs/.mt.json", Text: text(`{"inherit":true,"purpose":"Other","readOnly":{"spec.md":"agents"},"locked":{"purpose":"everyone"}}`)}, "locked_setting")
+	do(person, "write", Input{Path: "docs/.mt.json", Text: text(`{"inherit":true,"purpose":"Docs","readOnly":{"spec.md":"agents"}}`)}, "")
+	do(person, "write", Input{Path: "docs/.mt.json", Text: text(`{"inherit":true,"purpose":"Other","readOnly":{"spec.md":"agents"}}`)}, "")
 
 	// A change never removes a folder file locked against its writer.
-	do(agent, "write", Input{Path: "docs/sub/.metatrash.json", Text: text(`{"inherit":true,"readOnly":{"AGENTS.md":"agents"}}`)}, "")
+	do(agent, "write", Input{Path: "docs/sub/.mt.json", Text: text(`{"inherit":true,"readOnly":{"AGENTS.md":"agents"}}`)}, "")
 	do(agent, "delete", Input{Path: "docs/sub/spec.md"}, "")
 	if locks()["docs/sub/AGENTS.md"] == "" {
 		t.Fatal("agent's delete removed a locked AGENTS.md")

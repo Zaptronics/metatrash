@@ -271,7 +271,7 @@ func TestPhotoFormsAgainstDatabase(t *testing.T) {
 	}
 	_ = json.Unmarshal(res.Body.Bytes(), &receipt)
 	paths := photoPaths(receipt.Answers["damage"])
-	if len(paths) != 2 || !strings.HasPrefix(paths[0], "assets/") || !strings.HasSuffix(paths[1], "-damage-2.jpg") {
+	if len(paths) != 2 || !strings.HasPrefix(paths[0], ".mt.assets/") || !strings.HasSuffix(paths[1], "-damage-2.jpg") {
 		t.Fatalf("answers: %v", receipt.Answers)
 	}
 	if !strings.Contains(receipt.Text, "![Damage 1]("+paths[0]+")") {
@@ -295,7 +295,7 @@ func TestPhotoFormsAgainstDatabase(t *testing.T) {
 			t.Errorf("%s kept its metadata", p)
 		}
 	}
-	if _, ok := files["visits/assets/AGENTS.md"]; !ok {
+	if _, ok := files["visits/.mt.assets/AGENTS.md"]; !ok {
 		t.Error("assets folder has no AGENTS.md")
 	}
 	// A path that isn't a picture in the space.

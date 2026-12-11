@@ -12,7 +12,7 @@ import (
 )
 
 // Published versions and acknowledgements (metatrash 0.48.0). A folder in a
-// space whose .metatrash.json sets publishedVersion has an official version;
+// space whose .mt.json sets publishedVersion has an official version;
 // with an acknowledge service, everyone in the space is asked to read its
 // files. mtsync policies lists them for this computer's person, mtsync ack
 // confirms one, and mtsync readers reports who has read what.

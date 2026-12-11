@@ -10,7 +10,7 @@ import (
 )
 
 // 0.107.0 (small bugs item 7): DELETE .../folder removes a whole folder in one
-// commit, its own AGENTS.md and .metatrash.json and subfolders included.
+// commit, its own AGENTS.md and .mt.json and subfolders included.
 func TestDeleteFolder(t *testing.T) {
 	s := openPublicTestService(t)
 	h, err := s.Handler(metatrash.ToolSchema, nil)
@@ -64,7 +64,7 @@ func TestDeleteFolder(t *testing.T) {
 	// A file delete of an empty folder's name deletes the folder (0.108.0);
 	// of a folder with files in it, it is refused.
 	code, out := call("DELETE", "/api/v1/spaces/public/file?path=Top/Empty", map[string]any{"ifInState": state()})
-	if folder, _ := out["folder"].(map[string]any); code != 200 || folder["path"] != "Top/Empty/" || folder["files"] != float64(2) || out["file"].(map[string]any)["path"] != "Top/Empty/.metatrash.json" {
+	if folder, _ := out["folder"].(map[string]any); code != 200 || folder["path"] != "Top/Empty/" || folder["files"] != float64(2) || out["file"].(map[string]any)["path"] != "Top/Empty/.mt.json" {
 		t.Fatalf("file delete of an empty folder: %d %v", code, out)
 	}
 	if got := paths("Top/Empty/"); len(got) != 0 {
@@ -113,7 +113,7 @@ func TestDeleteFolder(t *testing.T) {
 	}
 
 	// A locked file keeps the whole folder.
-	write("Top/B/.metatrash.json", `{"inherit": true, "readOnly": {"keep.md": "everyone"}}`)
+	write("Top/B/.mt.json", `{"inherit": true, "readOnly": {"keep.md": "everyone"}}`)
 	if code, out = call("DELETE", "/api/v1/spaces/public/folder?path=Top/B", map[string]any{"ifInState": state(), "strict": false}); code != 403 {
 		t.Fatalf("locked file: %d %v", code, out)
 	}

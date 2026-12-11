@@ -63,7 +63,7 @@ func TestDotNamesInSpaces(t *testing.T) {
 	}
 
 	// Inside a GitHub folder they work, at any depth.
-	do(owned, "write", Input{Path: "site/.metatrash.json", Text: github}, "")
+	do(owned, "write", Input{Path: "site/.mt.json", Text: github}, "")
 	for _, path := range []string{"site/.gitignore", "site/.github/workflows/ci.yml", "site/src/.env.example", "site/pkg/__init__.py"} {
 		do(owned, "write", Input{Path: path, Text: text("x")}, "")
 	}
@@ -76,7 +76,7 @@ func TestDotNamesInSpaces(t *testing.T) {
 		t.Fatalf("list under a dot folder: %+v", listed.Files)
 	}
 	// A config inside a dot folder of the repo is still a Metatrash config.
-	do(owned, "write", Input{Path: "site/.github/.metatrash.json", Text: text(`{"purpose":"CI"}`)}, "")
+	do(owned, "write", Input{Path: "site/.github/.mt.json", Text: text(`{"purpose":"CI"}`)}, "")
 	// Underscore names are fine everywhere.
 	do(owned, "write", Input{Path: "notes/_drafts/a.md", Text: text("x")}, "")
 
@@ -88,23 +88,23 @@ func TestDotNamesInSpaces(t *testing.T) {
 	do(owned, "move", Input{From: "site/.plain", To: "notes/plain.txt"}, "")
 
 	// Removing the GitHub service no longer depends on dot names.
-	do(owned, "write", Input{Path: "site/.metatrash.json", Text: text(`{"inherit":true,"purpose":"no longer a repo"}`)}, "")
-	do(owned, "delete", Input{Path: "site/.metatrash.json"}, "protected_file")
+	do(owned, "write", Input{Path: "site/.mt.json", Text: text(`{"inherit":true,"purpose":"no longer a repo"}`)}, "")
+	do(owned, "delete", Input{Path: "site/.mt.json"}, "protected_file")
 	// Changing other settings keeps the service and is fine.
-	do(owned, "write", Input{Path: "site/.metatrash.json", Text: text(`{"inherit":true,"purpose":"site","services":[{"type":"github","repo":"dave-zap/site","branch":"dev"}]}`)}, "")
-	for _, path := range []string{"notes/.gitignore", "site/.github/workflows/ci.yml", "site/.github/.metatrash.json", "site/.env.example"} {
+	do(owned, "write", Input{Path: "site/.mt.json", Text: text(`{"inherit":true,"purpose":"site","services":[{"type":"github","repo":"dave-zap/site","branch":"dev"}]}`)}, "")
+	for _, path := range []string{"notes/.gitignore", "site/.github/workflows/ci.yml", "site/.github/.mt.json", "site/.env.example"} {
 		do(owned, "delete", Input{Path: path}, "")
 	}
-	do(owned, "write", Input{Path: "site/.metatrash.json", Text: text(folderConfigInherit)}, "")
+	do(owned, "write", Input{Path: "site/.mt.json", Text: text(folderConfigInherit)}, "")
 	// Plain files stay; the ordinary folder also accepts dot names.
 	do(owned, "read", Input{Path: "site/pkg/__init__.py"}, "")
 	do(owned, "write", Input{Path: "site/.gitignore", Text: text("x")}, "")
 
 	// A config written together with the dot name's folder decides for itself:
 	// a GitHub folder's own config can sit beside dot names in a fresh folder.
-	do(owned, "write", Input{Path: "app/.metatrash.json", Text: github}, "")
+	do(owned, "write", Input{Path: "app/.mt.json", Text: github}, "")
 	do(owned, "write", Input{Path: "app/.gitignore", Text: text("node_modules/\n")}, "")
-	got := do(owned, "write", Input{Path: "app/.metatrash.json", Text: text(`{"inherit":true,"services":[{"type":"github","repo":"dave-zap/app"}]}`)}, "").(WriteResult)
+	got := do(owned, "write", Input{Path: "app/.mt.json", Text: text(`{"inherit":true,"services":[{"type":"github","repo":"dave-zap/app"}]}`)}, "").(WriteResult)
 	if !got.Changed || strings.Contains(got.File.Path, "..") {
 		t.Fatalf("rewrite: %+v", got)
 	}

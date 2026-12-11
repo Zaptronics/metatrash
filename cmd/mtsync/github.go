@@ -12,7 +12,7 @@ import (
 )
 
 // GitHub folders (metatrash 0.39.0 and later). A folder in a space whose
-// .metatrash.json has a github service mirrors a repository branch; the
+// .mt.json has a github service mirrors a repository branch; the
 // server pulls from it and pushes to it. mtsync pull, pending and push ask
 // the server to do that for a GitHub folder inside a registered folder, so
 // a person can without an agent. The server works on the space, so a pull
@@ -236,7 +236,7 @@ func githubPending(ctx context.Context, place string, asJSON bool, out io.Writer
 		fmt.Fprintf(out, "  not pushed (.gitignore) %s\n", n.Path)
 	}
 	if answer.Push == "review" && !answer.UpToDate {
-		fmt.Fprintln(out, "This folder's push mode is review, so push is refused until that is changed in its .metatrash.json.")
+		fmt.Fprintln(out, "This folder's push mode is review, so push is refused until that is changed in its .mt.json.")
 	}
 	return nil
 }

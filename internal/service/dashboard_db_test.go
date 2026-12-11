@@ -140,20 +140,20 @@ func TestDashboardNoticesAgainstDatabase(t *testing.T) {
 	if got := home(); got != "Dashboard.md" {
 		t.Fatalf("dashboard: %s", got)
 	}
-	settings := call(author, "GET", "file?path=.metatrash.json", "", 200)
+	settings := call(author, "GET", "file?path=.mt.json", "", 200)
 	var cfg map[string]any
 	if err := json.Unmarshal([]byte(settings["file"].(map[string]any)["text"].(string)), &cfg); err != nil {
 		t.Fatal(err)
 	}
 	cfg["home"] = "readme.md"
 	text, _ := json.MarshalIndent(cfg, "", "  ")
-	put(".metatrash.json", string(text)+"\n")
+	put(".mt.json", string(text)+"\n")
 	if got := home(); got != "README.md" {
 		t.Fatalf("home setting: %s", got)
 	}
 	cfg["home"] = "gone.md"
 	text, _ = json.MarshalIndent(cfg, "", "  ")
-	put(".metatrash.json", string(text)+"\n")
+	put(".mt.json", string(text)+"\n")
 	if got := home(); got != "Dashboard.md" {
 		t.Fatalf("missing home file: %s", got)
 	}

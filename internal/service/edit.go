@@ -115,7 +115,7 @@ func (s *Service) edit(ctx context.Context, r *repository, space string, in Inpu
 	if err != nil {
 		return nil, err
 	}
-	// Either settings file name reaches the folder's one file (0.123.0).
+	// Either settings file name reaches the folder's one file (0.124.0).
 	in.Path = configAlias(files, in.Path)
 	f, ok := files[in.Path]
 	if !ok {
@@ -181,7 +181,7 @@ func (s *Service) appendText(ctx context.Context, r *repository, space string, i
 	if err != nil {
 		return nil, err
 	}
-	// Either settings file name reaches the folder's one file (0.123.0).
+	// Either settings file name reaches the folder's one file (0.124.0).
 	in.Path = configAlias(files, in.Path)
 	if in.IfBlob != "" {
 		// A guarded append (0.95.25) adds only to the version the caller

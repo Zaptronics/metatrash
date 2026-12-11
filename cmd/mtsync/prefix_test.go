@@ -67,7 +67,7 @@ func TestSyncSubfolder(t *testing.T) {
 		}
 	}
 	sync()
-	if got := strings.Join(localPaths(t, dir), " "); got != ".metatrash.json AGENTS.md a.txt deep/.metatrash.json deep/AGENTS.md deep/b.txt" {
+	if got := strings.Join(localPaths(t, dir), " "); got != ".mt.json AGENTS.md a.txt deep/.mt.json deep/AGENTS.md deep/b.txt" {
 		t.Fatalf("subfolder download: %s", got)
 	}
 

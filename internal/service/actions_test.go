@@ -78,9 +78,9 @@ func TestActionsFolderRules(t *testing.T) {
 	s, owned, do := folderFilesHarness(t)
 	ctx := context.Background()
 	config := `{"actions":[{"name":"tidy","on":"inbound/*.md","do":"Tidy it."}]}`
-	do(asOwner(ctx, owned), "write", Input{Path: "hr/.metatrash.json", Text: &config}, "")
+	do(asOwner(ctx, owned), "write", Input{Path: "hr/.mt.json", Text: &config}, "")
 	child := "{\"inherit\": true}\n"
-	do(ctx, "write", Input{Path: "hr/inbound/.metatrash.json", Text: &child}, "")
+	do(ctx, "write", Input{Path: "hr/inbound/.mt.json", Text: &child}, "")
 	_, files, err := owned.snapshot(ctx, "")
 	if err != nil {
 		t.Fatal(err)
@@ -93,24 +93,24 @@ func TestActionsFolderRules(t *testing.T) {
 		t.Error("actions were inherited")
 	}
 	head, _ := s.repos["public"].head(ctx)
-	if _, err := s.Dispatch(ctx, "public", "write", Input{Path: "hr/.metatrash.json", Text: &config, IfInState: head}); err == nil || !strings.Contains(err.Error(), "only in your own spaces") {
+	if _, err := s.Dispatch(ctx, "public", "write", Input{Path: "hr/.mt.json", Text: &config, IfInState: head}); err == nil || !strings.Contains(err.Error(), "only in your own spaces") {
 		t.Errorf("configured space took actions: %v", err)
 	}
 	locked := `{"actions":[{"name":"tidy","on":"inbound/*.md","do":"Tidy it."}],"locked":{"actions":"agents"}}`
-	do(asOwner(ctx, owned), "write", Input{Path: "hr/.metatrash.json", Text: &locked}, "")
+	do(asOwner(ctx, owned), "write", Input{Path: "hr/.mt.json", Text: &locked}, "")
 	changed := `{"actions":[],"locked":{"actions":"agents"}}`
-	do(ctx, "write", Input{Path: "hr/.metatrash.json", Text: &changed}, "locked_setting")
+	do(ctx, "write", Input{Path: "hr/.mt.json", Text: &changed}, "locked_setting")
 }
 
 func TestTriggersBetween(t *testing.T) {
 	_, owned, do := folderFilesHarness(t)
 	ctx := context.Background()
 	config := `{"actions":[{"name":"new","on":"inbound/*.md","do":"x"},{"name":"edits","on":"*.md","when":"change","do":"y"}]}`
-	do(asOwner(ctx, owned), "write", Input{Path: "hr/.metatrash.json", Text: &config}, "")
+	do(asOwner(ctx, owned), "write", Input{Path: "hr/.mt.json", Text: &config}, "")
 	text := "draft\n"
 	do(ctx, "write", Input{Path: "hr/policy.md", Text: &text}, "")
 	before, _ := owned.head(ctx)
-	// A new subfolder brings its own AGENTS.md and .metatrash.json, which never trigger.
+	// A new subfolder brings its own AGENTS.md and .mt.json, which never trigger.
 	do(ctx, "write", Input{Path: "hr/inbound/leave.md", Text: &text}, "")
 	edited := "draft 2\n"
 	do(ctx, "write", Input{Path: "hr/policy.md", Text: &edited}, "")
@@ -160,23 +160,23 @@ func TestActionsWhoMayChange(t *testing.T) {
 	member := context.WithValue(context.WithValue(ctx, personWriteKey{}, true), mcpIdentityKey{}, mcpIdentity{oauth: &oauthIdentity{UserID: strings.Repeat("f", 32)}})
 	ownersAgent := context.WithValue(ctx, mcpIdentityKey{}, mcpIdentity{oauth: &oauthIdentity{UserID: owned.owner}})
 	for _, c := range []context.Context{ctx, member} {
-		do(c, "write", Input{Path: "hr/.metatrash.json", Text: &config}, "forbidden")
+		do(c, "write", Input{Path: "hr/.mt.json", Text: &config}, "forbidden")
 	}
-	do(ownersAgent, "write", Input{Path: "hr/.metatrash.json", Text: &config}, "")
+	do(ownersAgent, "write", Input{Path: "hr/.mt.json", Text: &config}, "")
 	// Others may change the rest of the file, but not the actions.
 	purpose := `{"inherit":true,"purpose":"HR","actions":[{"name":"tidy","on":"inbound/*.md","do":"Tidy it."}]}`
-	do(member, "write", Input{Path: "hr/.metatrash.json", Text: &purpose}, "")
+	do(member, "write", Input{Path: "hr/.mt.json", Text: &purpose}, "")
 	for _, text := range []string{`{"inherit":true,"purpose":"HR"}`, `{"inherit":true,"purpose":"HR","actions":[{"name":"tidy","on":"*.md","do":"Tidy it."}]}`} {
-		do(member, "write", Input{Path: "hr/.metatrash.json", Text: &text}, "forbidden")
-		do(ctx, "write", Input{Path: "hr/.metatrash.json", Text: &text}, "forbidden")
+		do(member, "write", Input{Path: "hr/.mt.json", Text: &text}, "forbidden")
+		do(ctx, "write", Input{Path: "hr/.mt.json", Text: &text}, "forbidden")
 	}
-	do(ownersAgent, "edit", Input{Path: "hr/.metatrash.json", Edits: []Edit{{OldText: `"inbound/*.md"`, NewText: `"*.md"`}}}, "")
+	do(ownersAgent, "edit", Input{Path: "hr/.mt.json", Edits: []Edit{{OldText: `"inbound/*.md"`, NewText: `"*.md"`}}}, "")
 	// The owner locks actions for every agent; their own agent is held to it.
 	locked := strings.Replace(folderConfigEmpty, `"actions": "folderAgents"`, `"actions": "agents"`, 1)
-	do(owner, "write", Input{Path: ".metatrash.json", Text: &locked}, "")
-	do(ownersAgent, "edit", Input{Path: "hr/.metatrash.json", Edits: []Edit{{OldText: `"*.md"`, NewText: `"in/*.md"`}}}, "locked_setting")
+	do(owner, "write", Input{Path: ".mt.json", Text: &locked}, "")
+	do(ownersAgent, "edit", Input{Path: "hr/.mt.json", Edits: []Edit{{OldText: `"*.md"`, NewText: `"in/*.md"`}}}, "locked_setting")
 	empty := `{"inherit":true,"purpose":"HR"}`
-	do(owner, "write", Input{Path: "hr/.metatrash.json", Text: &empty}, "")
+	do(owner, "write", Input{Path: "hr/.mt.json", Text: &empty}, "")
 }
 
 // pays and member: who pays for an action's jobs.
@@ -211,7 +211,7 @@ func TestActionsMembersOwn(t *testing.T) {
 	write := func(c context.Context, text, code string) {
 		t.Helper()
 		text = `{"inherit":true,` + strings.TrimPrefix(text, "{")
-		do(c, "write", Input{Path: "hr/.metatrash.json", Text: &text}, code)
+		do(c, "write", Input{Path: "hr/.mt.json", Text: &text}, code)
 	}
 	ownerAction := `{"name":"tidy","on":"in/*.md","do":"Tidy."}`
 	aliceAction := `{"name":"mine","on":"in/*.md","do":"Mine.","member":"alice"}`

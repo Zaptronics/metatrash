@@ -33,7 +33,7 @@ func TestRunnerToolDefinitions(t *testing.T) {
 	for _, def := range tools {
 		slimmed += len(def)
 		text := string(def)
-		for _, gone := range []string{`"pattern"`, `"maxLength"`, `"strict"`, `"space"`, ".metatrash.json is checked"} {
+		for _, gone := range []string{`"pattern"`, `"maxLength"`, `"strict"`, `"space"`, ".mt.json is checked"} {
 			if strings.Contains(text, gone) {
 				t.Errorf("%s still has %s", text, gone)
 			}
@@ -66,7 +66,7 @@ func TestRunnerToolDefinitions(t *testing.T) {
 func TestRunnerActionTools(t *testing.T) {
 	w, search, _, _ := webWorld(t)
 	search.results = []webResult{{Title: "News", URL: "https://example.org/news"}}
-	w.write("hr/.metatrash.json", `{"actions":[{"name":"news","on":"inbound/*.md","tools":["read","write","web_search"],"steps":5,"do":"Find the news and write news.md."}]}`)
+	w.write("hr/.mt.json", `{"actions":[{"name":"news","on":"inbound/*.md","tools":["read","write","web_search"],"steps":5,"do":"Find the news and write news.md."}]}`)
 	w.model.turns = []func(agentRequest) (agentResponse, error){
 		func(req agentRequest) (agentResponse, error) {
 			var system contentBlock
@@ -134,7 +134,7 @@ func TestActionToolsChecked(t *testing.T) {
 
 func TestRunnerStepLimitFails(t *testing.T) {
 	w := newRunnerWorld(t)
-	w.write("hr/.metatrash.json", `{"actions":[{"name":"news","on":"inbound/*.md","steps":1,"do":"Write news.md."}]}`)
+	w.write("hr/.mt.json", `{"actions":[{"name":"news","on":"inbound/*.md","steps":1,"do":"Write news.md."}]}`)
 	w.model.turns = []func(agentRequest) (agentResponse, error){
 		useTools(toolUse("t1", "list", map[string]any{}), toolUse("t2", "list", map[string]any{})),
 		func(agentRequest) (agentResponse, error) {

@@ -535,10 +535,10 @@ func (q *doclingQueue) wantsAt(r *repository, path string, v VirtualInfo) bool {
 // The folder beside a document that holds its pictures and attachments, email
 // attachments and converted originals is being renamed from assets/ to the
 // hidden .mt.assets/ (Dave, 2026-11-16 and 2026-12-07). Existing assets/
-// folders stay, since notes link into them. This release (Core 0.123.0)
-// treats both alike; the next one sends new files to .mt.assets/.
+// folders stay, since notes link into them. Core 0.124.0 treats both alike;
+// from 0.133.0 new files go to .mt.assets/.
 const (
-	assetsFolderName       = "assets" // where new files go
+	assetsFolderName       = ".mt.assets" // where new files go
 	assetsFolderNewName    = ".mt.assets"
 	assetsFolderLegacyName = "assets"
 )

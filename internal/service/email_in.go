@@ -17,7 +17,7 @@ import (
 	"metatrash.com/metatrash/extension"
 )
 
-// Receiving email (0.97.0). A folder whose .metatrash.json has an email
+// Receiving email (0.97.0). A folder whose .mt.json has an email
 // service gets its own address; every message sent to it becomes one
 // Markdown file in the folder, its attachments and the original message
 // virtual files beside it, and the folder's actions run as for any file

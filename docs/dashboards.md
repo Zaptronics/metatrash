@@ -19,7 +19,7 @@ agents and forms keep the sources up to date; every dashboard that reads a
 source shows a saved change the next time it refreshes.
 
 A space whose root has `dashboard.md` opens on it, in Slate Viewer and on the
-website. The top folder's `home` setting (`.metatrash.json`, Properties →
+website. The top folder's `home` setting (`.mt.json`, Properties →
 General → Opens on) picks another file; without either a space opens on its
 README.md.
 

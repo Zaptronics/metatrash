@@ -3,13 +3,15 @@ package service
 import (
 	"context"
 	"os"
+	"path"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"metatrash.com/metatrash"
 )
 
-// Both settings file names and both assets folder names (0.123.0).
+// Both settings file names and both assets folder names (0.124.0).
 func TestFolderConfigNames(t *testing.T) {
 	for p, want := range map[string]bool{".mt.json": true, "a/.mt.json": true, ".metatrash.json": true, "a/b/.metatrash.json": true, "a/mt.json": false, ".mt.json/x": false, "a/.mt.jsonx": false} {
 		if isFolderConfig(p) != want {
@@ -43,9 +45,42 @@ func TestFolderConfigNames(t *testing.T) {
 	}
 }
 
-// A space whose settings files are already .mt.json (renamed by the next
-// release, then rolled back to this one) keeps working: both names reach the
-// one file, its locks hold, and it stays protected.
+// legacyConfigs puts every folder's settings file back under the old name
+// .metatrash.json, as a space last opened by Core 0.122.0 or older has them,
+// and gives the extra folder a second file of the old name beside its .mt.json.
+func legacyConfigs(t *testing.T, r *repository, extra string) {
+	t.Helper()
+	ctx := context.Background()
+	head, files, err := r.snapshot(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var changes []commitChange
+	for p, f := range files {
+		if path.Base(p) != folderConfigNewName || configFolder(p) == extra {
+			continue
+		}
+		dest := configFolder(p) + folderConfigLegacyName
+		delete(files, p)
+		f.Path = dest
+		files[dest] = f
+		changes = append(changes, commitChange{f.ID, "move", dest})
+	}
+	texts := map[string]string{}
+	if extra != "" {
+		p := extra + folderConfigLegacyName
+		texts[p] = "{\"inherit\": true, \"purpose\": \"stale\"}\n"
+		files[p] = record{File: File{ID: "0123456789abcdef0123456789abcdef", Path: p, Bytes: int64(len(texts[p]))}}
+		changes = append(changes, commitChange{"0123456789abcdef0123456789abcdef", "create", p})
+	}
+	if _, err := r.commitFiles(ctx, head, files, texts, nil, changes, "back to .metatrash.json"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A space from before the rename has its settings files renamed to .mt.json
+// when it opens (0.133.0), keeping each file's ID, locks and history; both
+// names keep reaching the one file afterwards.
 func TestRenamedFolderConfigs(t *testing.T) {
 	dir := t.TempDir()
 	b, err := os.ReadFile("../../config/spaces.example.json")
@@ -66,7 +101,8 @@ func TestRenamedFolderConfigs(t *testing.T) {
 	}
 	defer s.Close()
 	ctx := context.Background()
-	r, err := provision(ctx, filepath.Join(dir, "acme.git"), s.config.Defaults.Storage, []byte("# Agents\n"), "Acme", true)
+	spacePath := filepath.Join(dir, "acme.git")
+	r, err := provision(ctx, spacePath, s.config.Defaults.Storage, []byte("# Agents\n"), "Acme", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,38 +127,65 @@ func TestRenamedFolderConfigs(t *testing.T) {
 	}
 	text := func(s string) *string { return &s }
 
+	// A new space and a new folder start with .mt.json.
 	do(person, "write", Input{Path: "notes/locked.md", Text: text("# Locked\n")}, "")
-	do(person, "write", Input{Path: "notes/.metatrash.json", Text: text(`{"inherit": true, "readOnly": {"locked.md": "agents"}}` + "\n")}, "")
-	n, err := r.renameFolderConfigs(ctx)
-	if err != nil || n != 2 {
-		t.Fatalf("rename: %d, %v", n, err)
-	}
-	files := mustFiles(t, r)
-	for _, p := range []string{".metatrash.json", "notes/.metatrash.json"} {
-		if _, ok := files[p]; ok {
-			t.Fatalf("%s still there", p)
-		}
-	}
-	for _, p := range []string{".mt.json", "notes/.mt.json"} {
-		if f, ok := files[p]; !ok || f.ID == "" {
+	do(person, "write", Input{Path: "notes/.mt.json", Text: text(`{"inherit": true, "readOnly": {"locked.md": "agents"}}` + "\n")}, "")
+	do(person, "write", Input{Path: "other/a.md", Text: text("# A\n")}, "")
+	before := mustFiles(t, r)
+	for _, p := range []string{".mt.json", "notes/.mt.json", "other/.mt.json"} {
+		if _, ok := before[p]; !ok {
 			t.Fatalf("%s missing", p)
 		}
+	}
+
+	// The same space as Core 0.122.0 left it, other/ with both names.
+	legacyConfigs(t, r, "other/")
+	files := mustFiles(t, r)
+	if _, ok := files["notes/.metatrash.json"]; !ok {
+		t.Fatal("legacy setup failed")
+	}
+	// While it still has the old names, they are read (0.124.0 behaviour).
+	if read := do(person, "read", Input{Path: "notes/.mt.json"}, "").(ReadResult); read.File.Path != "notes/.metatrash.json" {
+		t.Fatalf("read by the new name: %+v", read.File.File)
+	}
+	do(ctx, "write", Input{Path: "notes/locked.md", Text: text("# Changed\n")}, "read_only_file")
+
+	// Opening it renames them all, once.
+	if r, err = provision(ctx, spacePath, s.config.Defaults.Storage, nil, "Acme", true); err != nil {
+		t.Fatal(err)
+	}
+	files = mustFiles(t, r)
+	for p, f := range files {
+		if path.Base(p) == folderConfigLegacyName {
+			t.Fatalf("%s still there", p)
+		}
+		if old, ok := before[p]; ok && isFolderConfig(p) && old.ID != f.ID {
+			t.Fatalf("%s changed ID", p)
+		}
+	}
+	if read := do(person, "read", Input{Path: "other/.mt.json"}, "").(ReadResult); read.File.Text != folderConfigInherit {
+		t.Fatalf("other/.mt.json lost to the stale copy: %q", read.File.Text)
 	}
 	if n, err := r.renameFolderConfigs(ctx); err != nil || n != 0 {
 		t.Fatalf("second rename: %d, %v", n, err)
 	}
+	log, err := gitLog(ctx, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(log, "rename every folder's .metatrash.json to .mt.json") {
+		t.Fatalf("no rename commit: %s", log)
+	}
 
-	// Either name reads the folder's file.
+	// Either name reads the folder's file, and its lock holds for agents.
 	read := do(person, "read", Input{Path: "notes/.metatrash.json"}, "").(ReadResult)
 	if read.File.Path != "notes/.mt.json" || len(read.Effective) == 0 {
 		t.Fatalf("read by the old name: %+v", read.File.File)
 	}
-	// Its lock holds for agents.
 	do(ctx, "write", Input{Path: "notes/locked.md", Text: text("# Changed\n")}, "read_only_file")
 	// Writing the old name changes the new file; no second file appears.
 	do(person, "write", Input{Path: "notes/.metatrash.json", Text: text(`{"inherit": true}` + "\n")}, "")
-	files = mustFiles(t, r)
-	if _, ok := files["notes/.metatrash.json"]; ok {
+	if _, ok := mustFiles(t, r)["notes/.metatrash.json"]; ok {
 		t.Fatal("a second settings file appeared")
 	}
 	do(ctx, "write", Input{Path: "notes/locked.md", Text: text("# Changed\n")}, "")
@@ -134,10 +197,4 @@ func TestRenamedFolderConfigs(t *testing.T) {
 	do(person, "delete", Input{Path: "notes/.mt.json"}, "protected_file")
 	do(person, "delete", Input{Path: "notes/.metatrash.json"}, "protected_file")
 	do(person, "move", Input{From: "notes/.mt.json", To: "notes/x.json"}, "protected_file")
-	// A new folder still gets the old name in this release.
-	do(person, "write", Input{Path: "other/a.md", Text: text("# A\n")}, "")
-	files = mustFiles(t, r)
-	if _, ok := files["other/"+folderConfigName]; !ok {
-		t.Fatalf("new folder has no %s", folderConfigName)
-	}
 }

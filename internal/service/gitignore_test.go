@@ -85,12 +85,12 @@ func TestGitignoreMatchesGit(t *testing.T) {
 
 func TestRepoFiles(t *testing.T) {
 	r, files := testRepoWith(t, map[string]string{
-		"site/.metatrash.json":      `{"services":[{"type":"github","repo":"a/b"}]}`,
+		"site/.mt.json":      `{"services":[{"type":"github","repo":"a/b"}]}`,
 		"site/.gitignore":           "*.log\nnode_modules/\n",
 		"site/index.html":           "x",
 		"site/debug.log":            "x",
 		"site/node_modules/a.js":    "x",
-		"site/docs/.metatrash.json": `{"purpose":"docs"}`,
+		"site/docs/.mt.json": `{"purpose":"docs"}`,
 		"site/docs/a.md":            "x",
 		"other/a.md":                "x",
 	})
@@ -98,7 +98,7 @@ func TestRepoFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Join(send, ",") != ".gitignore,docs/a.md,index.html" || strings.Join(skip, ",") != ".metatrash.json,debug.log,docs/.metatrash.json,node_modules/a.js" {
+	if strings.Join(send, ",") != ".gitignore,docs/a.md,index.html" || strings.Join(skip, ",") != ".mt.json,debug.log,docs/.mt.json,node_modules/a.js" {
 		t.Fatalf("send %v skip %v", send, skip)
 	}
 }

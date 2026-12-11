@@ -57,7 +57,7 @@ func TestAgentSubmitsForms(t *testing.T) {
 	}
 
 	// The owner locks filling in forms for connected agents.
-	put(".metatrash.json", strings.Replace(folderConfigEmpty, `"takeQuizzes": "agents"`, `"takeQuizzes": "agents", "fillForms": "connectedAgents"`, 1))
+	put(".mt.json", strings.Replace(folderConfigEmpty, `"takeQuizzes": "agents"`, `"takeQuizzes": "agents", "fillForms": "connectedAgents"`, 1))
 	w.tool(agent, "submit", map[string]any{"space": w.joinName, "path": "forms/leave.md", "answers": map[string]any{"name": "Pat"}}, "locked_form")
 	if res := w.rest(person, "POST", base+"submissions", mustJSON(map[string]any{"path": "forms/leave.md", "answers": map[string]any{"name": "Pat"}})); res.Code != 201 {
 		t.Fatalf("person after the lock: %d %s", res.Code, res.Body)
@@ -67,6 +67,6 @@ func TestAgentSubmitsForms(t *testing.T) {
 	quiz := strings.Replace(wfhQuiz, "%s", "/"+w.member.Username+"/"+review.Slug+"/quizzes/", 1)
 	put("policies/wfh.md", "# Working from home\n")
 	put("policies/wfh-quiz.md", quiz)
-	put("policies/.metatrash.json", `{"inherit":true,"services":[{"type":"acknowledge"}],"publishedVersion":1}`)
+	put("policies/.mt.json", `{"inherit":true,"services":[{"type":"acknowledge"}],"publishedVersion":1}`)
 	w.tool(agent, "submit", map[string]any{"space": w.joinName, "path": "policies/wfh-quiz.md", "answers": map[string]any{"name": "Pat"}}, "locked_form")
 }

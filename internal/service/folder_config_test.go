@@ -83,7 +83,7 @@ func TestParseFolderConfig(t *testing.T) {
 	if _, err := parseFolderConfig(`{"footer":"` + strings.Repeat("ā", maxFooter+1) + `"}`); err == nil {
 		t.Error("accepted an over-long footer")
 	}
-	for path, want := range map[string]bool{".metatrash.json": true, "a/b/.metatrash.json": true, "a.metatrash.json": false, ".metatrash.json/x": false, ".metatrash/files.json": false, "a/.git": false, ".gitignore": false} {
+	for path, want := range map[string]bool{".mt.json": true, "a/b/.mt.json": true, "a.mt.json": false, ".mt.json/x": false, ".metatrash/files.json": false, "a/.git": false, ".gitignore": false} {
 		if validPath(path) && isFolderConfig(path) != want || !validPath(path) && want {
 			t.Errorf("%s: valid=%v config=%v, want config %v", path, validPath(path), isFolderConfig(path), want)
 		}
@@ -94,12 +94,12 @@ func TestParseFolderConfig(t *testing.T) {
 			t.Errorf("%s accepted as a path", path)
 		}
 	}
-	for _, path := range []string{"-a", "a/-b", "café (draft).md", ".gitignore", "a/.github/workflows/ci.yml", "a/.metatrash/x", "pkg/__init__.py", "_config.yml", "a/.metatrash.json/b", "a/.gitignore"} {
+	for _, path := range []string{"-a", "a/-b", "café (draft).md", ".gitignore", "a/.github/workflows/ci.yml", "a/.metatrash/x", "pkg/__init__.py", "_config.yml", "a/.mt.json/b", "a/.gitignore"} {
 		if !validPath(path) {
 			t.Errorf("%s refused as a path", path)
 		}
 	}
-	for path, want := range map[string]bool{"a/b": false, ".metatrash.json": false, "a/.metatrash.json": false, ".gitignore": true, "a/.github/ci.yml": true, "a/.metatrash.json/b": true} {
+	for path, want := range map[string]bool{"a/b": false, ".mt.json": false, "a/.mt.json": false, ".gitignore": true, "a/.github/ci.yml": true, "a/.mt.json/b": true} {
 		if hasDotName(path) != want {
 			t.Errorf("hasDotName(%s) = %v", path, !want)
 		}
@@ -162,7 +162,7 @@ func TestFolderConfigRules(t *testing.T) {
 	}
 
 	// New spaces start with the default locks in the root config, which is kept.
-	read := do(owned, "read", Input{Path: ".metatrash.json"}, "").(ReadResult)
+	read := do(owned, "read", Input{Path: ".mt.json"}, "").(ReadResult)
 	if read.File.Text != folderConfigEmpty || !read.File.Protected || read.File.Deletable {
 		t.Fatalf("root starter: %+v", read.File)
 	}
@@ -175,24 +175,24 @@ func TestFolderConfigRules(t *testing.T) {
 		t.Fatalf("reopen changed the space: %v", err)
 	}
 
-	do(owned, "write", Input{Path: ".metatrash.json", Text: text(`{"purpose":"Acme work","children":{"site/":"the website"}}`)}, "")
-	do(owned, "write", Input{Path: ".metatrash.json", Text: github("dave-zap/site")}, "invalid_request")
-	do(owned, "write", Input{Path: ".metatrash.json", Text: text(`{"purpose":"x","extra":1}`)}, "invalid_request")
-	do(owned, "write", Input{Path: "site/.metatrash.json", Text: github("dave-zap/site")}, "")
-	do(owned, "write", Input{Path: "site/docs/.metatrash.json", Text: github("dave-zap/docs")}, "invalid_request")
-	do(owned, "write", Input{Path: "site/docs/.metatrash.json", Text: text(`{"purpose":"docs inside the repo"}`)}, "")
-	do(owned, "write", Input{Path: "other/.metatrash.json", Text: github("dave-zap/other")}, "")
+	do(owned, "write", Input{Path: ".mt.json", Text: text(`{"purpose":"Acme work","children":{"site/":"the website"}}`)}, "")
+	do(owned, "write", Input{Path: ".mt.json", Text: github("dave-zap/site")}, "invalid_request")
+	do(owned, "write", Input{Path: ".mt.json", Text: text(`{"purpose":"x","extra":1}`)}, "invalid_request")
+	do(owned, "write", Input{Path: "site/.mt.json", Text: github("dave-zap/site")}, "")
+	do(owned, "write", Input{Path: "site/docs/.mt.json", Text: github("dave-zap/docs")}, "invalid_request")
+	do(owned, "write", Input{Path: "site/docs/.mt.json", Text: text(`{"purpose":"docs inside the repo"}`)}, "")
+	do(owned, "write", Input{Path: "other/.mt.json", Text: github("dave-zap/other")}, "")
 	// Rewriting the same folder's config is not nesting.
-	do(owned, "write", Input{Path: "site/.metatrash.json", Text: text(`{"purpose":"site","services":[{"type":"github","repo":"dave-zap/site","push":"auto"}]}`)}, "")
+	do(owned, "write", Input{Path: "site/.mt.json", Text: text(`{"purpose":"site","services":[{"type":"github","repo":"dave-zap/site","push":"auto"}]}`)}, "")
 
 	// A folder around an existing GitHub folder is refused too.
-	do(owned, "write", Input{Path: "work/x/.metatrash.json", Text: github("dave-zap/x")}, "")
-	do(owned, "write", Input{Path: "work/.metatrash.json", Text: github("dave-zap/work")}, "invalid_request")
+	do(owned, "write", Input{Path: "work/x/.mt.json", Text: github("dave-zap/x")}, "")
+	do(owned, "write", Input{Path: "work/.mt.json", Text: github("dave-zap/work")}, "invalid_request")
 
 	// Config files never move; ordinary files cross the boundary freely.
-	do(owned, "move", Input{From: "site/.metatrash.json", To: "elsewhere/.metatrash.json"}, "protected_file")
+	do(owned, "move", Input{From: "site/.mt.json", To: "elsewhere/.mt.json"}, "protected_file")
 	do(owned, "write", Input{Path: "notes/a.md", Text: text("hello")}, "")
-	do(owned, "move", Input{From: "notes/a.md", To: "notes/.metatrash.json"}, "protected_file")
+	do(owned, "move", Input{From: "notes/a.md", To: "notes/.mt.json"}, "protected_file")
 	do(owned, "move", Input{From: "notes/a.md", To: "site/a.md"}, "")
 
 	// Delete: ordinary files, not folder files; AGENTS.md in a GitHub folder
@@ -200,7 +200,7 @@ func TestFolderConfigRules(t *testing.T) {
 	listed := do(owned, "list", Input{}, "").(ListResult)
 	for _, f := range listed.Files {
 		inRepo := strings.HasPrefix(f.Path, "site/") || strings.HasPrefix(f.Path, "work/x/")
-		repoSettings := f.Path == "site/.metatrash.json" || f.Path == "work/x/.metatrash.json"
+		repoSettings := f.Path == "site/.mt.json" || f.Path == "work/x/.mt.json"
 		kept := (isFolderConfig(f.Path) || isAgentsFile(f.Path)) && (!inRepo || repoSettings)
 		if f.Deletable == kept {
 			t.Fatalf("deletable wrong for %s", f.Path)
@@ -220,11 +220,11 @@ func TestFolderConfigRules(t *testing.T) {
 	do(owned, "read", Input{Path: "site/a.md", Revision: deleted.OldState}, "")
 	do(owned, "delete", Input{Path: "site/a.md"}, "not_found")
 	do(owned, "delete", Input{Path: "AGENTS.md"}, "protected_file")
-	do(owned, "delete", Input{Path: ".metatrash.json"}, "protected_file")
-	do(owned, "delete", Input{Path: "work/x/.metatrash.json"}, "protected_file")
-	do(owned, "write", Input{Path: "work/x/.metatrash.json", Text: text("{}\n")}, "")
-	do(owned, "write", Input{Path: "work/.metatrash.json", Text: github("dave-zap/work")}, "")
-	if _, err := s.dispatchRepository(ctx, owned, "test", "delete", Input{Path: "work/.metatrash.json", IfInState: deleted.OldState}); err == nil || err.(*Error).Code != "state_mismatch" {
+	do(owned, "delete", Input{Path: ".mt.json"}, "protected_file")
+	do(owned, "delete", Input{Path: "work/x/.mt.json"}, "protected_file")
+	do(owned, "write", Input{Path: "work/x/.mt.json", Text: text("{}\n")}, "")
+	do(owned, "write", Input{Path: "work/.mt.json", Text: github("dave-zap/work")}, "")
+	if _, err := s.dispatchRepository(ctx, owned, "test", "delete", Input{Path: "work/.mt.json", IfInState: deleted.OldState}); err == nil || err.(*Error).Code != "state_mismatch" {
 		t.Fatalf("stale delete: %v", err)
 	}
 
@@ -244,10 +244,10 @@ func TestFolderConfigRules(t *testing.T) {
 
 	// Configured spaces (here public) get a root config too, but no services.
 	public := s.repos["public"]
-	do(public, "read", Input{Path: ".metatrash.json"}, "")
-	do(public, "write", Input{Path: "code/.metatrash.json", Text: github("dave-zap/site")}, "invalid_request")
-	do(public, "write", Input{Path: "code/.metatrash.json", Text: text(`{"purpose":"shared snippets"}`)}, "")
-	do(public, "delete", Input{Path: "code/.metatrash.json"}, "protected_file")
+	do(public, "read", Input{Path: ".mt.json"}, "")
+	do(public, "write", Input{Path: "code/.mt.json", Text: github("dave-zap/site")}, "invalid_request")
+	do(public, "write", Input{Path: "code/.mt.json", Text: text(`{"purpose":"shared snippets"}`)}, "")
+	do(public, "delete", Input{Path: "code/.mt.json"}, "protected_file")
 
 	// The history of a deleted file stays in the log as a delete entry.
 	logText, err := gitLog(ctx, owned)

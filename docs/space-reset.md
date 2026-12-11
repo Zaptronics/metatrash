@@ -31,7 +31,7 @@ minute). A reset missed while the service was down runs when it starts.
 ## What a reset copies
 
 - Every file and folder, as the source is at that moment, with the same file IDs.
-- Folder settings (`.metatrash.json`) without `actions` and `services`: a spaces.json space has no owner to run
+- Folder settings (`.mt.json`) without `actions` and `services`: a spaces.json space has no owner to run
   folder actions for, and refuses settings that hold them. Locks, readOnly, forms, dashboards and the rest stay.
 - Virtual files (pictures, PDFs, Word files): their content is copied in the bucket from the source's place to
   `files/c-<name>/`, once; later resets copy only what is new. Visitors still can't upload virtual files to a

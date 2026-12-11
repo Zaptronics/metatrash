@@ -22,14 +22,14 @@ import (
 // folder_files.go). Agents read and write it; the service checks every write
 // so a mistake is reported instead of stored.
 //
-// The file is being renamed to .mt.json (Dave, 2026-11-16), in two releases
-// so a rollback never loses settings. This release (Core 0.123.0) reads
-// either name, prefers .mt.json where a folder has both, and keeps writing
-// the name a folder already has; folders without one still get
-// .metatrash.json. The next release renames every folder's file at startup
-// and makes .mt.json the name new folders get.
+// The file was renamed from .metatrash.json to .mt.json (Dave, 2026-11-16),
+// in two releases so a rollback never loses settings. Core 0.124.0 reads
+// either name, prefers .mt.json where a folder has both, and keeps writing the
+// name a folder already has. Core 0.133.0 renames every folder's file when a
+// space opens (folder_config_rename.go) and gives new folders .mt.json; either
+// name still reaches the folder's one file, for clients that send the old one.
 const (
-	folderConfigName       = ".metatrash.json" // the name new folders get
+	folderConfigName       = ".mt.json" // the name new folders get
 	folderConfigNewName    = ".mt.json"
 	folderConfigLegacyName = ".metatrash.json"
 )

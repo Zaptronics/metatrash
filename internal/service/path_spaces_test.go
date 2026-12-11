@@ -41,7 +41,7 @@ func TestUnicodeFileLifecycle(t *testing.T) {
 }
 
 func TestPathsWithSpaces(t *testing.T) {
-	for _, path := range []string{"test/Downloading Controller Logs with PyVMS-r1.pdf", "Controller Logs/notes.md", "a  b/c.txt", "a", "a/.metatrash.json", "café.pdf", "日本語/🗂️.pdf", "-a.pdf", " a.pdf", "a.pdf ", "notes:2026.txt", "what?.md", "a [1] #50% & \"quoted\".pdf", ".gitignore"} {
+	for _, path := range []string{"test/Downloading Controller Logs with PyVMS-r1.pdf", "Controller Logs/notes.md", "a  b/c.txt", "a", "a/.mt.json", "café.pdf", "日本語/🗂️.pdf", "-a.pdf", " a.pdf", "a.pdf ", "notes:2026.txt", "what?.md", "a [1] #50% & \"quoted\".pdf", ".gitignore"} {
 		if !validPath(path) {
 			t.Errorf("refused %q", path)
 		}

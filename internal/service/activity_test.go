@@ -80,7 +80,7 @@ func TestActivity(t *testing.T) {
 	}
 	wait(started)
 	got = activity(nil)
-	if it := got["conversion:a/one.md"]; it.State != "converted" || it.From != "a/assets/one.pdf" || !strings.Contains(it.Message, "one.pdf") {
+	if it := got["conversion:a/one.md"]; it.State != "converted" || it.From != "a/.mt.assets/one.pdf" || !strings.Contains(it.Message, "one.pdf") {
 		t.Fatalf("one.md: %+v", got)
 	}
 	if it := got["conversion:a/two.pdf"]; it.State != "converting" {

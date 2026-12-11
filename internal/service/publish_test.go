@@ -38,20 +38,20 @@ func TestPublishedVersionSettings(t *testing.T) {
 	person := context.WithValue(agent, personWriteKey{}, true)
 	text := func(s string) *string { return &s }
 	// These checks start from a root without the default locks.
-	do(person, "write", Input{Path: ".metatrash.json", Text: text("{}")}, "")
+	do(person, "write", Input{Path: ".mt.json", Text: text("{}")}, "")
 	do(agent, "write", Input{Path: "policies/leave.md", Text: text("Leave v1\n")}, "")
 	// acknowledge may sit on the root and nest; publishedVersion only goes up.
-	do(agent, "write", Input{Path: ".metatrash.json", Text: text(`{"services":[{"type":"acknowledge"}]}`)}, "")
-	do(agent, "write", Input{Path: "policies/.metatrash.json", Text: text(`{"services":[{"type":"acknowledge"}],"publishedVersion":2}`)}, "")
-	do(agent, "write", Input{Path: "policies/.metatrash.json", Text: text(`{"services":[{"type":"acknowledge"}],"publishedVersion":1}`)}, "invalid_request")
-	do(agent, "write", Input{Path: "policies/.metatrash.json", Text: text(`{"services":[{"type":"acknowledge"}],"publishedVersion":3}`)}, "")
+	do(agent, "write", Input{Path: ".mt.json", Text: text(`{"services":[{"type":"acknowledge"}]}`)}, "")
+	do(agent, "write", Input{Path: "policies/.mt.json", Text: text(`{"services":[{"type":"acknowledge"}],"publishedVersion":2}`)}, "")
+	do(agent, "write", Input{Path: "policies/.mt.json", Text: text(`{"services":[{"type":"acknowledge"}],"publishedVersion":1}`)}, "invalid_request")
+	do(agent, "write", Input{Path: "policies/.mt.json", Text: text(`{"services":[{"type":"acknowledge"}],"publishedVersion":3}`)}, "")
 	// A person can keep agents from publishing.
-	do(person, "write", Input{Path: "policies/.metatrash.json", Text: text(`{"services":[{"type":"acknowledge"}],"publishedVersion":3,"locked":{"publishedVersion":"agents"}}`)}, "")
-	do(agent, "write", Input{Path: "policies/.metatrash.json", Text: text(`{"services":[{"type":"acknowledge"}],"publishedVersion":4,"locked":{"publishedVersion":"agents"}}`)}, "locked_setting")
-	do(person, "write", Input{Path: "policies/.metatrash.json", Text: text(`{"services":[{"type":"acknowledge"}],"publishedVersion":4,"locked":{"publishedVersion":"agents"}}`)}, "")
+	do(person, "write", Input{Path: "policies/.mt.json", Text: text(`{"services":[{"type":"acknowledge"}],"publishedVersion":3,"locked":{"publishedVersion":"agents"}}`)}, "")
+	do(agent, "write", Input{Path: "policies/.mt.json", Text: text(`{"services":[{"type":"acknowledge"}],"publishedVersion":4,"locked":{"publishedVersion":"agents"}}`)}, "locked_setting")
+	do(person, "write", Input{Path: "policies/.mt.json", Text: text(`{"services":[{"type":"acknowledge"}],"publishedVersion":4,"locked":{"publishedVersion":"agents"}}`)}, "")
 	// Not inherited: a subfolder publishes on its own.
 	do(agent, "write", Input{Path: "policies/hr/a.md", Text: text("a\n")}, "")
-	r := do(agent, "read", Input{Path: "policies/hr/.metatrash.json"}, "").(ReadResult)
+	r := do(agent, "read", Input{Path: "policies/hr/.mt.json"}, "").(ReadResult)
 	if _, ok := configKeys(string(r.Effective))["publishedVersion"]; ok {
 		t.Fatalf("publishedVersion inherited: %s", r.Effective)
 	}
@@ -70,11 +70,11 @@ func TestPublishedVersions(t *testing.T) {
 	leave := do(ctx, "write", Input{Path: "policies/leave.md", Text: text("Leave v1\n")}, "").(WriteResult)
 	do(ctx, "write", Input{Path: "policies/travel.md", Text: text("Travel v1\n")}, "")
 	do(ctx, "write", Input{Path: "policies/logo.png.txt", Text: text("not a policy\n")}, "")
-	do(person, "write", Input{Path: "policies/.metatrash.json", Text: config("1")}, "")
+	do(person, "write", Input{Path: "policies/.mt.json", Text: config("1")}, "")
 	// A draft edit, then version 2 changes leave only.
 	do(ctx, "write", Input{Path: "policies/leave.md", Text: text("Leave typo\n")}, "")
 	do(ctx, "write", Input{Path: "policies/leave.md", Text: text("Leave v2\n")}, "")
-	do(person, "write", Input{Path: "policies/.metatrash.json", Text: config("2")}, "")
+	do(person, "write", Input{Path: "policies/.mt.json", Text: config("2")}, "")
 	do(ctx, "write", Input{Path: "policies/leave.md", Text: text("Leave draft\n")}, "")
 	do(ctx, "write", Input{Path: "policies/new.md", Text: text("Not yet published\n")}, "")
 

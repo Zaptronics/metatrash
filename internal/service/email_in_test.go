@@ -147,7 +147,7 @@ func emailWorld(t *testing.T) (*runnerWorld, *memoryObjects) {
 func TestReceiveEmail(t *testing.T) {
 	w, objects := emailWorld(t)
 	ctx := context.Background()
-	w.write("inbox/.metatrash.json", `{"services":[{"type":"email","block":["spam@example.com"]}],"actions":[{"name":"triage","on":"*.md","do":"Triage this finding."}]}`)
+	w.write("inbox/.mt.json", `{"services":[{"type":"email","block":["spam@example.com"]}],"actions":[{"name":"triage","on":"*.md","do":"Triage this finding."}]}`)
 	address, err := w.s.folderEmailAddress(ctx, w.repo, "inbox/", "")
 	if err != nil {
 		t.Fatal(err)
@@ -173,20 +173,20 @@ func TestReceiveEmail(t *testing.T) {
 	for _, want := range []string{
 		"---\ntype: email\n", `from: "André Inspector \u003cno-reply@sns.amazonaws.com\u003e"`, `message_id: "one@example.com"`, `thread: "` + id + `"`,
 		"checks: {spf: pass, dkim: pass, dmarc: pass, spam: pass, virus: pass}", "# CVE-2026-0001 in openssl", "Severity: HIGH",
-		"- [CVE report (high).pdf](assets/" + id + "/CVE-report-high-.pdf)", "- Original message: [message.eml](assets/" + id + "/message.eml)",
+		"- [CVE report (high).pdf](.mt.assets/" + id + "/CVE-report-high-.pdf)", "- Original message: [message.eml](.mt.assets/" + id + "/message.eml)",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("file lacks %q:\n%s", want, text)
 		}
 	}
-	pdf := w.do(ctx, "read", Input{Path: "inbox/assets/" + id + "/CVE-report-high-.pdf"}, "").(ReadResult)
+	pdf := w.do(ctx, "read", Input{Path: "inbox/.mt.assets/" + id + "/CVE-report-high-.pdf"}, "").(ReadResult)
 	if pdf.File.Virtual == nil || pdf.File.Virtual.Type != "application/pdf" {
 		t.Fatalf("attachment %+v", pdf.File)
 	}
 	if _, ok := objects.objects["files/"+w.repo.id+"/"+pdf.File.Virtual.SHA256]; !ok {
 		t.Error("attachment not in the bucket")
 	}
-	if !w.exists("inbox/assets/" + id + "/message.eml") {
+	if !w.exists("inbox/.mt.assets/" + id + "/message.eml") {
 		t.Error("original not kept")
 	}
 	// The folder's action runs on the new message, not on its attachments.
@@ -222,7 +222,7 @@ func TestReceiveEmail(t *testing.T) {
 	if _, err := w.s.receiveEmail(ctx, address, testEmail("v@example.com", "", "x", "x"), extension.EmailChecks{Virus: "FAIL"}); errorCode(err) != "refused" {
 		t.Errorf("virus: %v", err)
 	}
-	w.write("inbox/.metatrash.json", `{"services":[{"type":"email","allow":["sns.amazonaws.com"],"address":2}]}`)
+	w.write("inbox/.mt.json", `{"services":[{"type":"email","allow":["sns.amazonaws.com"],"address":2}]}`)
 	if _, err := w.s.receiveEmail(ctx, address, testEmail("four@example.com", "", "x", "x"), checks); errorCode(err) != "not_found" {
 		t.Errorf("retired address: %v", err)
 	}
@@ -257,7 +257,7 @@ func TestReceiveEmail(t *testing.T) {
 		}
 	}
 	// A GitHub folder cannot take email.
-	w.do(asOwner(ctx, w.repo), "write", Input{Path: "site/.metatrash.json", Text: ptr(`{"services":[{"type":"github","repo":"a/b"},{"type":"email"}]}`)}, "invalid_request")
+	w.do(asOwner(ctx, w.repo), "write", Input{Path: "site/.mt.json", Text: ptr(`{"services":[{"type":"github","repo":"a/b"},{"type":"email"}]}`)}, "invalid_request")
 }
 
 // senderProven: DMARC pass, or (no DMARC record) a DKIM pass where every
@@ -312,7 +312,7 @@ func errorCode(err error) string {
 
 func TestEmailInboundHTTP(t *testing.T) {
 	w, _ := emailWorld(t)
-	w.write("inbox/.metatrash.json", `{"services":[{"type":"email"}]}`)
+	w.write("inbox/.mt.json", `{"services":[{"type":"email"}]}`)
 	address, err := w.s.folderEmailAddress(context.Background(), w.repo, "inbox/", "")
 	if err != nil {
 		t.Fatal(err)
@@ -385,12 +385,12 @@ func TestEmailConfigSettings(t *testing.T) {
 func TestSeveralEmailAddresses(t *testing.T) {
 	w, _ := emailWorld(t)
 	ctx := context.Background()
-	w.write("inbox/.metatrash.json", `{"services":[{"type":"email"}]}`)
+	w.write("inbox/.mt.json", `{"services":[{"type":"email"}]}`)
 	before, err := w.s.folderEmailAddress(ctx, w.repo, "inbox/", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.write("inbox/.metatrash.json", `{"services":[{"type":"email"},{"type":"email","name":"alerts","allow":["sns.amazonaws.com"]}]}`)
+	w.write("inbox/.mt.json", `{"services":[{"type":"email"},{"type":"email","name":"alerts","allow":["sns.amazonaws.com"]}]}`)
 	plain, err := w.s.folderEmailAddress(ctx, w.repo, "inbox/", "")
 	if err != nil || plain != before {
 		t.Fatalf("unnamed address changed: %q %q %v", before, plain, err)

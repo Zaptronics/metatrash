@@ -31,7 +31,7 @@ import (
 // doclingPairLink starts a paired page; Slate Viewer 0.28.0 writes the same
 // for a PDF.
 func doclingPairLink(name, label string) string {
-	return "> [Open original " + label + "](assets/" + url.PathEscape(name) + ")\n\n"
+	return "> [Open original " + label + "](" + assetsFolderName + "/" + url.PathEscape(name) + ")\n\n"
 }
 
 // enqueueUpload converts an uploaded file and pairs it at path once

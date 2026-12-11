@@ -324,7 +324,7 @@ func TestRunnerWebTools(t *testing.T) {
 	w, search, objects, refs := webWorld(t)
 	srv, requests := webServer(t)
 	search.results = []webResult{{Title: "Leave guide", URL: srv.URL + "/old", Snippet: "Four weeks"}}
-	w.write("hr/.metatrash.json", `{"actions":[{"name":"research","on":"inbound/*.md","do":"Research the question and write notes."}]}`)
+	w.write("hr/.mt.json", `{"actions":[{"name":"research","on":"inbound/*.md","do":"Research the question and write notes."}]}`)
 	var page webFetchResult
 	w.model.turns = []func(agentRequest) (agentResponse, error){
 		func(req agentRequest) (agentResponse, error) {
@@ -470,7 +470,7 @@ func TestRunnerWebTools(t *testing.T) {
 
 func TestRunnerWebOff(t *testing.T) {
 	w, _, _, _ := webWorld(t)
-	w.write("hr/.metatrash.json", `{"actions":[{"name":"tidy","on":"inbound/*.md","do":"Tidy.","web":false}]}`)
+	w.write("hr/.mt.json", `{"actions":[{"name":"tidy","on":"inbound/*.md","do":"Tidy.","web":false}]}`)
 	w.model.turns = []func(agentRequest) (agentResponse, error){
 		func(req agentRequest) (agentResponse, error) {
 			for _, tool := range req.Tools {

@@ -83,7 +83,7 @@ type SpaceFiles interface {
 	// must still have (Base), "" for a file that must not exist yet, so a
 	// file changed since it was read refuses with conflict (409, every
 	// such path in the message). Texts are UTF-8 without NUL. The folder's
-	// locks apply as for the caller's own writes, and .metatrash.json
+	// locks apply as for the caller's own writes, and .mt.json
 	// files and virtual files can't be changed this way (a record pointer
 	// only by another Record, or Delete). Folder files for new folders are
 	// added as writes do; a folder stays when its last other file goes, and

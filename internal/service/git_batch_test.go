@@ -73,7 +73,7 @@ func TestGitBatchIgnoreSelection(t *testing.T) {
 		"site/.gitignore":     {Blob: store("*.log\n")},
 		"site/sub/.gitignore": {Blob: store("!keep.log\n")},
 		"site/a.log":          {}, "site/sub/a.log": {}, "site/sub/keep.log": {},
-		"site/a.md": {}, "site/.metatrash.json": {},
+		"site/a.md": {}, "site/.mt.json": {},
 		// No object outside the GitHub folder may be requested.
 		"other/.gitignore": {Blob: "invalid"},
 	}
@@ -81,7 +81,7 @@ func TestGitBatchIgnoreSelection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(send, []string{".gitignore", "a.md", "sub/.gitignore", "sub/keep.log"}) || !reflect.DeepEqual(skip, []string{".metatrash.json", "a.log", "sub/a.log"}) {
+	if !reflect.DeepEqual(send, []string{".gitignore", "a.md", "sub/.gitignore", "sub/keep.log"}) || !reflect.DeepEqual(skip, []string{".mt.json", "a.log", "sub/a.log"}) {
 		t.Fatalf("batched ignore selection: send=%v skip=%v", send, skip)
 	}
 	files["site/sub/.gitignore"] = record{Blob: strings.Repeat("0", 40)}

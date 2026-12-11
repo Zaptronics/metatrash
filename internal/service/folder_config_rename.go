@@ -11,9 +11,10 @@ import (
 // one commit (a move, so each file keeps its ID and history follows). Where a
 // folder already has a .mt.json (written while a server that knows only the
 // new name ran), that one wins and the old file goes; history keeps it. It
-// returns how many files changed.
+// returns how many files changed. provision calls it each time a space opens
+// (0.133.0); after the first time there is nothing left to rename.
 //
-// Core 0.123.0 reads both names, so a space renamed here still works after a
+// Core 0.124.0 reads both names, so a space renamed here still works after a
 // rollback to it.
 func (r *repository) renameFolderConfigs(ctx context.Context) (int, error) {
 	head, files, err := r.snapshot(ctx, "")

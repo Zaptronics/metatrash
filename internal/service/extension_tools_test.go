@@ -117,7 +117,7 @@ func TestModuleToolsInJobs(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.write("dev/locked.md", "locked\n")
-	w.write("dev/.metatrash.json", `{"actions":[{"name":"build","on":"inbound/*.md","do":"Build it.","tools":["read","demo"]},{"name":"plain","on":"plain/*.md","do":"Read it."}],"readOnly":{"locked.md":"agents"}}`)
+	w.write("dev/.mt.json", `{"actions":[{"name":"build","on":"inbound/*.md","do":"Build it.","tools":["read","demo"]},{"name":"plain","on":"plain/*.md","do":"Read it."}],"readOnly":{"locked.md":"agents"}}`)
 	w.write("dev/src/main.go", "package main\n")
 	w.write("dev/src/old.txt", "old\n")
 	w.write("other/secret.md", "secret\n")
@@ -169,7 +169,7 @@ func TestModuleToolsInJobs(t *testing.T) {
 			return useTools(
 				// A locked file refuses the whole set.
 				toolUse("t4", "demo_propose", map[string]any{"changes": []map[string]any{{"Path": "src/main.go", "Base": mainBlob, "Text": "package main\n\nfunc main() {}\n"}, {"Path": "locked.md", "Base": lockedBlob, "Text": "changed"}}}),
-				toolUse("t5", "demo_propose", map[string]any{"changes": []map[string]any{{"Path": ".metatrash.json", "Base": "", "Text": "{}"}}}),
+				toolUse("t5", "demo_propose", map[string]any{"changes": []map[string]any{{"Path": ".mt.json", "Base": "", "Text": "{}"}}}),
 				toolUse("t6", "demo_propose", map[string]any{"changes": []map[string]any{
 					{"Path": "src/main.go", "Base": mainBlob, "Text": "package main\n\nfunc main() {}\n"},
 					{"Path": "src/old.txt", "Base": oldBlob, "Delete": true},
@@ -200,7 +200,7 @@ func TestModuleToolsInJobs(t *testing.T) {
 	if w.read("dev/src/main.go") != "package main\n\nfunc main() {}\n" || w.exists("dev/src/old.txt") || w.read("dev/build/out.txt") != "ok\n" || w.read("dev/locked.md") != "locked\n" {
 		t.Error("the changes did not land as expected")
 	}
-	if !w.exists("dev/build/AGENTS.md") || !w.exists("dev/build/.metatrash.json") {
+	if !w.exists("dev/build/AGENTS.md") || !w.exists("dev/build/.mt.json") {
 		t.Error("the new folder has no folder files")
 	}
 	if len(calls) == 0 || calls[0].Agent != extension.AgentFolder || calls[0].UserID != w.repo.owner || calls[0].Job == "" {

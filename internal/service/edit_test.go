@@ -167,7 +167,7 @@ func TestEditSearchAndLineRanges(t *testing.T) {
 	do("edit", Input{Path: "missing.md", Edits: []Edit{{OldText: "a", NewText: "b"}}}, "not_found")
 	do("edit", Input{Path: "win.txt", Edits: []Edit{{OldText: "", NewText: "b"}}}, "invalid_request")
 	do("edit", Input{Path: "win.txt"}, "invalid_request")
-	do("edit", Input{Path: ".metatrash.json", Edits: []Edit{{OldText: "{", NewText: "[", ReplaceAll: true}}}, "invalid_request")
+	do("edit", Input{Path: ".mt.json", Edits: []Edit{{OldText: "{", NewText: "[", ReplaceAll: true}}}, "invalid_request")
 	big := strings.Repeat("x", 40000)
 	do("edit", Input{Path: "win.txt", Edits: []Edit{{OldText: "three", NewText: big}, {OldText: "one", NewText: big}}}, "payload_too_large")
 }

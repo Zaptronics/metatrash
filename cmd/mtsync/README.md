@@ -34,7 +34,7 @@ Linux and macOS.
   - Changed in the space: downloaded. Deleted there: deleted here (empty
     folders are removed).
   - Renamed here: a `move` in the space, so the file keeps its ID and history.
-  - A new empty folder here (mtsync 0.66.0): mtsync puts a `.metatrash.json`
+  - A new empty folder here (mtsync 0.66.0): mtsync puts a `.mt.json`
     (`{"inherit": true}`) in it, so the folder reaches the space, which adds
     its `AGENTS.md`. Not inside a GitHub folder, not in a read-only space, and
     including names with spaces, Unicode and punctuation. Reserved metadata paths are left alone.
@@ -54,10 +54,10 @@ Linux and macOS.
   space reached with a key, which holds text only, invalid or reserved paths) and editor or
   system files (`*.swp`, `*~`, `*.tmp`, `.DS_Store`, `Thumbs.db`, …). A `.git` folder is skipped entirely, so you can `git init` a synced folder for your own local history. Windows-incompatible names and case collisions are skipped on affected computers, with a sync error explaining the paths; unrelated files continue syncing. Neither local nor server copies are renamed or removed. Ordinary upload refusals
   are reported once and retried when the file changes. A folder's `AGENTS.md`
-  and `.metatrash.json` can't be deleted in a space, so deleting them locally
+  and `.mt.json` can't be deleted in a space, so deleting them locally
   brings them back; delete the folder's other files and the space removes
   them too.
-  A file the folder's `.metatrash.json` locks for everyone (`"readOnly":
+  A file the folder's `.mt.json` locks for everyone (`"readOnly":
   {"spec.md": "everyone"}`) can't change in the space: a local change is kept
   as a conflict copy and a deletion is undone, both with the space's version
   put back. Files locked only for agents sync normally.
@@ -244,7 +244,7 @@ where REVIEW is a JSON file or `-`: `{"status": "approved", "note": "Enjoy"}`
 or `"declined"` for a form, `{"marks": {"why": true}, "note": "..."}` for a
 quiz (a tick or cross for every free-text answer; the score decides).
 
-A GitHub folder (a folder whose `.metatrash.json` has a `github` service,
+A GitHub folder (a folder whose `.mt.json` has a `github` service,
 see the server's docs/github.md) can be pulled and pushed from this computer
 (mtsync 0.64.0), without asking an agent. FOLDER is the GitHub folder inside a
 registered folder:

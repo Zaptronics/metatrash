@@ -456,7 +456,7 @@ const tidyConfig = `{"actions":[{"name":"tidy-draft","on":"inbound/*.md","do":"R
 
 func TestRunnerTidyDraft(t *testing.T) {
 	w := newRunnerWorld(t)
-	w.write("hr/.metatrash.json", strings.Replace(tidyConfig, `"name":"tidy-draft",`, `"name":"tidy-draft","agentsMd":true,`, 1))
+	w.write("hr/.mt.json", strings.Replace(tidyConfig, `"name":"tidy-draft",`, `"name":"tidy-draft","agentsMd":true,`, 1))
 	w.write("hr/AGENTS.md", "# HR policies\n\nDrafts arrive in inbound/.\n")
 	w.write("other/secret.md", "not for the agent\n")
 	var state string
@@ -492,7 +492,7 @@ func TestRunnerTidyDraft(t *testing.T) {
 			return useTools(
 				toolUse("t5", "write", map[string]any{"path": "for-review/leave.md", "text": "# Leave\n\nTidy.\n", "ifInState": state}),
 				toolUse("t6", "move", map[string]any{"from": "inbound/leave.md", "to": "completed/leave.md", "ifInState": state}),
-				toolUse("t7", "write", map[string]any{"path": ".metatrash.json", "text": "{}", "ifInState": state}),
+				toolUse("t7", "write", map[string]any{"path": ".mt.json", "text": "{}", "ifInState": state}),
 				toolUse("t8", "append", map[string]any{"path": "runner.md", "text": "fake entry"}),
 				toolUse("t9", "list", map[string]any{"space": "public"}),
 			)(req)
@@ -568,7 +568,7 @@ func TestRunnerTidyDraft(t *testing.T) {
 
 func TestRunnerLimitsAndFailures(t *testing.T) {
 	w := newRunnerWorld(t)
-	w.write("hr/.metatrash.json", `{"actions":[{"name":"loop","on":"inbound/*.md","do":"Keep listing.","steps":2}]}`)
+	w.write("hr/.mt.json", `{"actions":[{"name":"loop","on":"inbound/*.md","do":"Keep listing.","steps":2}]}`)
 	busy := useTools(toolUse("x", "list", map[string]any{}))
 	w.model.turns = []func(agentRequest) (agentResponse, error){busy, busy, busy, busy}
 	w.write("hr/inbound/a.md", "a\n")
@@ -599,7 +599,7 @@ func TestRunnerLimitsAndFailures(t *testing.T) {
 
 func TestRunnerFolderHourLimit(t *testing.T) {
 	w := newRunnerWorld(t)
-	w.write("hr/.metatrash.json", tidyConfig)
+	w.write("hr/.mt.json", tidyConfig)
 	for i := 0; i < maxJobsPerFolderHour; i++ {
 		_ = w.store.add(context.Background(), agentJob{ID: fmt.Sprintf("%032d", i), SpaceID: w.repo.id, Folder: "hr/", Action: "tidy-draft", File: "hr/inbound/old.md", Status: jobDone, QueuedAt: time.Now()})
 	}
@@ -680,7 +680,7 @@ func TestRunnerChoosesAgent(t *testing.T) {
 	w := newRunnerWorld(t)
 	claude := testUserAgent(t, w.runner.settings, w.repo.owner, "Claude review", "anthropic", "claude-sonnet-5-5")
 	w.agents = append(w.agents, claude)
-	w.write("hr/.metatrash.json", `{"actions":[{"name":"tidy","on":"a/*.md","do":"Tidy."},{"name":"review","on":"b/*.md","do":"Review.","model":"anthropic/claude-sonnet-5-5"},{"name":"other","on":"c/*.md","do":"Go.","model":"minimax/MiniMax-M3.1-Flash"}]}`)
+	w.write("hr/.mt.json", `{"actions":[{"name":"tidy","on":"a/*.md","do":"Tidy."},{"name":"review","on":"b/*.md","do":"Review.","model":"anthropic/claude-sonnet-5-5"},{"name":"other","on":"c/*.md","do":"Go.","model":"minimax/MiniMax-M3.1-Flash"}]}`)
 	w.write("hr/a/1.md", "x\n")
 	w.wait(1)
 	w.write("hr/b/1.md", "x\n")
@@ -832,7 +832,7 @@ func TestRunnerContributorPays(t *testing.T) {
 	mine := testUserAgent(t, w.runner.settings, aliceID, "Alice MiniMax", "minimax", "MiniMax-M3")
 	mine.Default = true
 	w.agents = append(w.agents, mine)
-	w.write("hr/.metatrash.json", `{"actions":[{"name":"tidy","on":"in/*.md","do":"Tidy.","model":"minimax/MiniMax-M3","pays":"contributor"}]}`)
+	w.write("hr/.mt.json", `{"actions":[{"name":"tidy","on":"in/*.md","do":"Tidy.","model":"minimax/MiniMax-M3","pays":"contributor"}]}`)
 	w.writeAs(aliceID, "hr/in/a.md", "a\n")
 	skipped := w.job(1, "hr/in/a.md")
 	if skipped.Status != jobSkipped || skipped.Contributor != aliceID || !strings.Contains(skipped.Error, "alice has not opted in") || !strings.Contains(skipped.Error, "/spaces/#settings/services/actions/"+skipped.ID) || len(w.models) != 0 {
@@ -895,7 +895,7 @@ func TestRunnerMemberAction(t *testing.T) {
 	mine := testUserAgent(t, w.runner.settings, aliceID, "Alice Claude", "anthropic", "claude-sonnet-5-5")
 	mine.Default = true
 	w.agents = append(w.agents, mine)
-	w.writeAs(aliceID, "hr/.metatrash.json", `{"actions":[{"name":"mine","on":"in/*.md","do":"Tidy.","member":"alice"}]}`)
+	w.writeAs(aliceID, "hr/.mt.json", `{"actions":[{"name":"mine","on":"in/*.md","do":"Tidy.","member":"alice"}]}`)
 	w.writeAs(w.repo.owner, "hr/in/x.md", "x\n")
 	w.writeAs(aliceID, "hr/in/y.md", "y\n")
 	jobs := w.wait(1)

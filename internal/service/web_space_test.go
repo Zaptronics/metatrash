@@ -130,7 +130,7 @@ func TestWebReadableSpaceAgainstDatabase(t *testing.T) {
 }
 
 // writePrivateReadme gives the owner's space a README.md: since 0.45.0 a new
-// space starts with only its AGENTS.md and .metatrash.json.
+// space starts with only its AGENTS.md and .mt.json.
 func writePrivateReadme(w *oauthWorld) {
 	token := w.connect(w.owner, map[string]string{w.ownedID: "read_write"}, "")
 	state := w.tool(token, "list", map[string]any{"space": w.ownedName}, "")["state"]

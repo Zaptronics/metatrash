@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.133.0 - Folder settings are .mt.json, new pictures and attachments go to .mt.assets/ (2026-12-11)
+
+Release 2 of the rename (Dave, 2026-11-16; thread "Rename to hidden .mt system files"). **Needs Core 0.124.0 (Company 0.96.112) released and running first**: it reads both names, so rolling back from this release to it keeps every setting. Tier: Core. With Slate Viewer 0.90.0, in Company 0.96.122 (installed right after 0.96.121).
+
+- **Renamed when a space opens** (`git.go` `provision`, `folder_config_rename.go`): every folder's `.metatrash.json` becomes `.mt.json` in one commit per space ("rename every folder's .metatrash.json to .mt.json"), as moves, so each file keeps its ID and its history follows. Where a folder already had both, `.mt.json` stays and the old file goes (history keeps it). Afterwards there is nothing left to rename, so later starts commit nothing. A space that can't take the commit (storage limit) logs `settings files not renamed` and keeps working on the old name.
+- **New folders get `.mt.json`** (`folderConfigName`). Either name still reaches a folder's one file, for clients that send the old name (older mtsync, agents with old instructions).
+- **New files go to `.mt.assets/`** (`assetsFolderName`): converted originals and their figures (pairing, `docling_pair.go`, `docling_converter.go`; the page links `> [Open original PDF](.mt.assets/...)`), email attachments and the original message (`.mt.assets/<id>/`), form photos. Existing `assets/` folders stay where they are and keep working (notes link into them); an upload in either is never converted by itself.
+- **mtsync** gives a new local folder `.mt.json`. Tool schema 0.24.0: descriptions say `.mt.json`; `clients.mtsync.minVersion` 0.124.0 (the first that knows both names). The root AGENTS.md template and docs say `.mt.json` and `.mt.assets/`.
+- Tests: `TestRenamedFolderConfigs` (a space with old names, one folder with both, is renamed on opening, IDs kept, the stale copy dropped, once only, both names then reach the file and its lock), and the existing tests now expect the new names.
+- No database, grant or config change. See docs/release-0.133.0.md.
+
 ## 0.132.0 - Typed properties for a folder's notes (2026-12-11)
 
 Obsidian parity release F, the Core part, with Slate 0.36.0 (property panel, editable grids) and Slate Viewer 0.89.0 (lenses). Tier: Core (seeing and editing your own notes' properties is a personal need). In Company 0.96.121.
@@ -8,7 +19,7 @@ Obsidian parity release F, the Core part, with Slate 0.36.0 (property panel, edi
 - **`properties`** (GET `.../properties?folder=`, new; `properties.go`): `{folder, templates, declared, used, truncated}`. `declared` comes from the folder's default template, then its other templates (the first declaration of a name wins); `used` lists the front matter names the space's notes use (up to 5000 notes, at most 300 names, most used first) with a type guessed from their values, as dashboard queries guess them. A read ability; open to apps and the site API.
 - **`mtsync properties FOLDER`** (new, `-json`): the same answer for a synced folder, with paths relative to it; the desktop Slate Viewer asks it for a dashboard's lens. `cmd/mtsync/properties_test.go`.
 - `testdata/properties.json` (new): one fixture that Metatrash, Slate and Slate Viewer all run. `properties_test.go`: the fixture, and the route over REST (declared and used, a bad folder refused, the block stripped from a new file).
-- Claude ran gofmt, vet and `go test ./...` with the database tests against MariaDB. See docs/release-0.132.0.md.
+- Claude ran gofmt, vet and `go test ./...` with the database tests against MariaDB. See docs/released/release-0.132.0.md.
 
 ## 0.131.1 - A sign-in test that still expected one-day sessions (2026-12-11)
 

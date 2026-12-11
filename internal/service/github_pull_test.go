@@ -491,8 +491,8 @@ func siteFiles() map[string]fakeRepoFile {
 		deep:                       {text: "deep\n"},
 		"current":                  {text: "index.html", mode: "120000"},
 		"vendor/lib":               {text: "libcommit", mode: "160000"},
-		".metatrash.json":          {text: `{"purpose":"from the repo"}`},
-		"docs/.metatrash.json":     {text: `{"purpose":"docs"}`},
+		".mt.json":          {text: `{"purpose":"from the repo"}`},
+		"docs/.mt.json":     {text: `{"purpose":"docs"}`},
 		"export/ignored.txt":       {text: "left out of archives\n"},
 		"version.txt":              {text: "built from $Format:%H$\n"},
 	}
@@ -514,11 +514,11 @@ func TestGitHubPull(t *testing.T) {
 	}
 
 	// A first pull refuses files that do not match the repository, naming them.
-	w.write("site/.metatrash.json", `{"inherit":true,"purpose":"the website","services":[{"type":"github","repo":"dave-zap/site"}]}`)
+	w.write("site/.mt.json", `{"inherit":true,"purpose":"the website","services":[{"type":"github","repo":"dave-zap/site"}]}`)
 	w.write("site/README.md", "# Site\n")       // identical: fine
 	w.write("site/index.html", "<h1>Hi</h1>\n") // differs
 	w.write("site/todo.md", "mine\n")           // not in the repo
-	w.write("site/sub/.metatrash.json", `{"purpose":"settings stay"}`)
+	w.write("site/sub/.mt.json", `{"purpose":"settings stay"}`)
 	w.write("site/sub/AGENTS.md", folderAgentsStarter) // untouched starter: replaced by the pull
 	msg := w.pullMessage("site/")
 	for _, want := range []string{"site/index.html (differs from the repository)", "site/todo.md (not in the repository)", "first pull"} {
@@ -545,7 +545,7 @@ func TestGitHubPull(t *testing.T) {
 	wantSkipped := map[string]string{
 		"logo.png": "binary file", "latin1.txt": "Latin-1", "big.txt": "larger than",
 		strings.Repeat("d/", 8) + "too-deep.md": "name not allowed", "current": "symbolic link", "vendor/lib": "submodule",
-		".metatrash.json": "settings file", "docs/.metatrash.json": "settings file",
+		".mt.json": "settings file", "docs/.mt.json": "settings file",
 	}
 	if got.SkippedCount != len(wantSkipped) || len(reasons) != len(wantSkipped) {
 		t.Fatalf("skipped: %d %v", got.SkippedCount, reasons)
@@ -574,7 +574,7 @@ func TestGitHubPull(t *testing.T) {
 	if files["site/README.md"].ID != readmeID {
 		t.Fatal("identical file lost its ID")
 	}
-	if _, ok := files["site/sub/.metatrash.json"]; !ok {
+	if _, ok := files["site/sub/.mt.json"]; !ok {
 		t.Fatal("folder settings file removed")
 	}
 	if len(files) != len(kept)+3 {
@@ -681,7 +681,7 @@ func TestGitHubPull(t *testing.T) {
 		t.Fatalf("local changes, nothing new: %+v", r)
 	}
 	// Folder settings files are not repository files; changing them is fine.
-	w.write("site/sub/.metatrash.json", `{"purpose":"still fine"}`)
+	w.write("site/sub/.mt.json", `{"purpose":"still fine"}`)
 	w.write("site/README.md", "# Site v2\n")
 	w.do("delete", Input{Path: "site/extra.md"}, "")
 	w.write("site/docs/new.md", "New\n")
@@ -690,7 +690,7 @@ func TestGitHubPull(t *testing.T) {
 	}
 
 	// Another branch that does not exist: the message names the default branch.
-	w.write("site/.metatrash.json", `{"inherit":true,"services":[{"type":"github","repo":"dave-zap/site","branch":"dev"}]}`)
+	w.write("site/.mt.json", `{"inherit":true,"services":[{"type":"github","repo":"dave-zap/site","branch":"dev"}]}`)
 	if msg := w.pullMessage("site/"); !strings.Contains(msg, `no branch "dev"`) || !strings.Contains(msg, `default branch is "main"`) {
 		t.Fatalf("missing branch: %q", msg)
 	}
@@ -700,27 +700,27 @@ func TestGitHubPull(t *testing.T) {
 	if msg := w.pullMessage("site/"); !strings.Contains(msg, "first pull") || !strings.Contains(msg, "site/README.md (differs") {
 		t.Fatalf("branch change: %q", msg)
 	}
-	w.write("site/.metatrash.json", `{"inherit":true,"services":[{"type":"github","repo":"dave-zap/site"}]}`)
+	w.write("site/.mt.json", `{"inherit":true,"services":[{"type":"github","repo":"dave-zap/site"}]}`)
 	if r := w.pull("site/", ""); !r.UpToDate {
 		t.Fatalf("back on main: %+v", r)
 	}
 
 	// Repositories the app cannot reach, and ones that do not exist.
-	w.write("other/.metatrash.json", `{"inherit":true,"services":[{"type":"github","repo":"dave-zap/denied"}]}`)
+	w.write("other/.mt.json", `{"inherit":true,"services":[{"type":"github","repo":"dave-zap/denied"}]}`)
 	if msg := w.pullMessage("other/"); !strings.Contains(msg, "cannot reach dave-zap/denied") {
 		t.Fatalf("denied: %q", msg)
 	}
-	w.write("other/.metatrash.json", `{"inherit":true,"services":[{"type":"github","repo":"dave-zap/nothing"}]}`)
+	w.write("other/.mt.json", `{"inherit":true,"services":[{"type":"github","repo":"dave-zap/nothing"}]}`)
 	w.pull("other/", "forbidden")
 	w.host.commit("dave-zap/empty", "seed", map[string]fakeRepoFile{"a": {text: "a"}})
-	w.write("other/.metatrash.json", `{"inherit":true,"services":[{"type":"github","repo":"dave-zap/empty"}]}`)
+	w.write("other/.mt.json", `{"inherit":true,"services":[{"type":"github","repo":"dave-zap/empty"}]}`)
 	if msg := w.pullMessage("other/"); !strings.Contains(msg, "is empty") {
 		t.Fatalf("empty: %q", msg)
 	}
 
 	// A second GitHub folder pulls beside the first; both baselines stay.
 	w.host.commit("dave-zap/app", "main", map[string]fakeRepoFile{"main.go": {text: "package main\n"}})
-	w.write("deps/app/.metatrash.json", `{"inherit":true,"services":[{"type":"github","repo":"dave-zap/app"}]}`)
+	w.write("deps/app/.mt.json", `{"inherit":true,"services":[{"type":"github","repo":"dave-zap/app"}]}`)
 	if r := w.pull("deps/app", ""); r.Created != 1 || w.read("deps/app/main.go") != "package main\n" {
 		t.Fatalf("second folder: %+v", r)
 	}
@@ -765,8 +765,8 @@ func TestGitHubPullStorageLimits(t *testing.T) {
 		files[fmt.Sprintf("f%d.md", i)] = fakeRepoFile{text: fmt.Sprintf("file %d\n", i)}
 	}
 	w.host.commit("dave-zap/small", "main", files)
-	w.write("repo/.metatrash.json", `{"inherit":true,"services":[{"type":"github","repo":"dave-zap/small"}]}`)
-	// README.md, root .metatrash.json, repo/.metatrash.json + 6 = 9 > 8 files.
+	w.write("repo/.mt.json", `{"inherit":true,"services":[{"type":"github","repo":"dave-zap/small"}]}`)
+	// README.md, root .mt.json, repo/.mt.json + 6 = 9 > 8 files.
 	if msg := w.pullMessage("repo/"); !strings.Contains(msg, "does not fit") || !strings.Contains(msg, "9 files") {
 		t.Fatalf("file count: %q", msg)
 	}
@@ -785,7 +785,7 @@ func TestGitHubPullStorageLimits(t *testing.T) {
 		more[fmt.Sprintf("g%d.md", i)] = fakeRepoFile{text: strings.Repeat("g", 999)}
 	}
 	w.host.commit("dave-zap/bytes", "main", more)
-	w.write("repo/.metatrash.json", `{"inherit":true,"services":[{"type":"github","repo":"dave-zap/bytes"}]}`)
+	w.write("repo/.mt.json", `{"inherit":true,"services":[{"type":"github","repo":"dave-zap/bytes"}]}`)
 	w.do("delete", Input{Path: "repo/big.md"}, "")
 	for i := 0; i < 4; i++ {
 		w.do("delete", Input{Path: fmt.Sprintf("repo/f%d.md", i)}, "")
@@ -798,7 +798,7 @@ func TestGitHubPullStorageLimits(t *testing.T) {
 func TestGitHubPullRateLimit(t *testing.T) {
 	w := newPullWorld(t, nil)
 	w.host.commit("dave-zap/site", "main", map[string]fakeRepoFile{"a.md": {text: "a"}})
-	w.write("site/.metatrash.json", `{"inherit":true,"services":[{"type":"github","repo":"dave-zap/site"}]}`)
+	w.write("site/.mt.json", `{"inherit":true,"services":[{"type":"github","repo":"dave-zap/site"}]}`)
 	for i := 0; i < githubPullsPerSpace; i++ {
 		if _, err := w.s.pull(w.ctx, w.repo, "same", "site/"); err != nil {
 			t.Fatal(err)
@@ -814,7 +814,7 @@ func TestClassifyRepoEntries(t *testing.T) {
 	keep, skipped := classifyRepoEntries("x/", []githubTreeEntry{
 		{Path: "ok.md", Mode: "100644", Type: "blob", SHA: sha, Size: 1},
 		{Path: "dir", Mode: "040000", Type: "tree", SHA: sha},
-		{Path: ".metatrash.json/inside.md", Mode: "100644", Type: "blob", SHA: sha, Size: 1},
+		{Path: ".mt.json/inside.md", Mode: "100644", Type: "blob", SHA: sha, Size: 1},
 		{Path: "bad sha", Mode: "100644", Type: "blob", SHA: "nope"},
 		{Path: "odd", Mode: "100664", Type: "blob", SHA: sha},
 		{Path: ".git/config", Mode: "100644", Type: "blob", SHA: sha},
@@ -860,8 +860,8 @@ func TestGitHubPullAgainstDatabase(t *testing.T) {
 		state := w.tool(token, "list", map[string]any{"space": w.ownedName}, "")["state"]
 		w.tool(token, "write", map[string]any{"space": w.ownedName, "path": path, "text": text, "ifInState": state}, "")
 	}
-	write("site/.metatrash.json", `{"inherit":true,"services":[{"type":"github","repo":"dave-zap/site"}]}`)
-	write("tools/.metatrash.json", `{"inherit":true,"services":[{"type":"github","repo":"zaptronics/tools"}]}`)
+	write("site/.mt.json", `{"inherit":true,"services":[{"type":"github","repo":"dave-zap/site"}]}`)
+	write("tools/.mt.json", `{"inherit":true,"services":[{"type":"github","repo":"zaptronics/tools"}]}`)
 
 	// No GitHub connection on the owner's account yet.
 	res := w.mcp(token, "tools/call", map[string]any{"name": "pull", "arguments": map[string]any{"space": w.ownedName, "folder": "site/"}}, "")

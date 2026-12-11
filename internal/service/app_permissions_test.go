@@ -47,7 +47,7 @@ func TestAbilityBasics(t *testing.T) {
 			t.Errorf("%s: %v", op, got)
 		}
 	}
-	if opAbility("write", "x/.metatrash.json", "", "") != abFolderSettings || opAbility("execute_sql", "", "SELECT 1", "") != abReadTables || opAbility("execute_sql", "", "DELETE FROM t", "") != abChangeRows {
+	if opAbility("write", "x/.mt.json", "", "") != abFolderSettings || opAbility("execute_sql", "", "SELECT 1", "") != abReadTables || opAbility("execute_sql", "", "DELETE FROM t", "") != abChangeRows {
 		t.Fatal("op details")
 	}
 	if sqlAbility("INSERT") != abChangeRows || sqlAbility("CREATE") != abManageTables || sqlAbility("DROP") != abManageTables {

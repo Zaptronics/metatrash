@@ -21,7 +21,7 @@ import (
 //   - changeRows: INSERT, UPDATE, DELETE, REPLACE.
 //   - manageTables: create, change or drop tables, add or remove databases,
 //     lock tables.
-//   - folderSettings: .metatrash.json keys other than the ones below, a
+//   - folderSettings: .mt.json keys other than the ones below, a
 //     virtual file's source (configure), re-running folder actions.
 //   - spaceSettings (privileged): locks (locked, deleteLock), what visitors
 //     see (public), and, for an app of the space's owner, sharing on the web
@@ -251,7 +251,7 @@ func sqlAbility(verb string) ability {
 	return abManageTables
 }
 
-// privilegedKeys are the .metatrash.json keys only spaceSettings changes
+// privilegedKeys are the .mt.json keys only spaceSettings changes
 // (people always can, see locks.go).
 var privilegedKeys = map[string]bool{"locked": true, "deleteLock": true, "public": true}
 

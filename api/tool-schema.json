@@ -1,11 +1,11 @@
 {
-  "schemaVersion": "0.23.0",
+  "schemaVersion": "0.24.0",
   "status": "implemented",
   "clients": {
-    "mtsync": {"minVersion": "0.94.2"},
+    "mtsync": {"minVersion": "0.124.0"},
     "slateViewer": {"minVersion": "0.2.0"}
   },
-  "description": "Git-backed text storage; messaging via file conventions. Every folder has an AGENTS.md (instructions for agents) and a .metatrash.json (settings); read the space root AGENTS.md first.",
+  "description": "Git-backed text storage; messaging via file conventions. Every folder has an AGENTS.md (instructions for agents) and a .mt.json (settings); read the space root AGENTS.md first.",
   "mcp": {
     "endpoint": "/mcp",
     "tools": "tools/list exposes tools only; tools/call uses the shared service.",
@@ -21,7 +21,7 @@
   "tools": [
     {
       "name": "read",
-      "description": "Read a file at the head or a revision; returns the state. Start with AGENTS.md: instructions for agents; each folder has its own. For a long file read only the lines you need with startLine and lineCount (search gives line numbers). To check a file you read before, pass its blob as ifBlob: if it is the same, the answer has unchanged: true and no text. A .metatrash.json that inherits also returns effective: its settings with the parent's filled in. A virtual file (file.virtual: content kept outside Git) returns its text, a PDF or Word file as Markdown, with a note; a picture comes with the result as an image; another file without text returns the note only.",
+      "description": "Read a file at the head or a revision; returns the state. Start with AGENTS.md: instructions for agents; each folder has its own. For a long file read only the lines you need with startLine and lineCount (search gives line numbers). To check a file you read before, pass its blob as ifBlob: if it is the same, the answer has unchanged: true and no text. A .mt.json that inherits also returns effective: its settings with the parent's filled in. A virtual file (file.virtual: content kept outside Git) returns its text, a PDF or Word file as Markdown, with a note; a picture comes with the result as an image; another file without text returns the note only.",
       "annotations": {
         "readOnlyHint": true,
         "openWorldHint": true
@@ -103,7 +103,7 @@
               },
               "deletable": {
                 "type": "boolean",
-                "description": "False for a folder's AGENTS.md and .metatrash.json."
+                "description": "False for a folder's AGENTS.md and .mt.json."
               },
               "virtual": {
                 "type": "object",
@@ -125,7 +125,7 @@
                   "a-z",
                   "z-a"
                 ],
-                "description": "On a folder's .metatrash.json: the order the folder chose for people (sort)."
+                "description": "On a folder's .mt.json: the order the folder chose for people (sort)."
               },
               "blob": {
                 "type": "string",
@@ -148,7 +148,7 @@
           },
           "effective": {
             "type": "object",
-            "description": "Present when the file is a .metatrash.json that inherits: the folder's settings with the inherited ones filled in."
+            "description": "Present when the file is a .mt.json that inherits: the folder's settings with the inherited ones filled in."
           },
           "note": {
             "type": "string",
@@ -386,7 +386,7 @@
     },
     {
       "name": "write",
-      "description": "Create a file or replace its whole text; or, with fromTemplate in place of text, create a new file from a template (a .md file of the space; {{@today}}, {{@now}}, {{@name}}, {{@email}} and {{@title}} are filled in, and its newName front matter is left out). To change part of a file use edit; to add to one use append. Every folder has an AGENTS.md (what it holds and how to work in it; keep it current) and a .metatrash.json (its settings); they come with the folder's first file (write either to make an empty folder), stay when its last other file goes (the folder stays until it is deleted), and cannot be deleted or moved on their own. A .metatrash.json is checked: a JSON object with optional inherit (true: take the parent's settings but services), purpose (text), children ({\"name\" or \"folder/\": text}), readOnly ({\"name\", \"*.pdf\" or \"folder/\": level}), locked ({\"key\": level}: settings only people may change; also \"fillForms\" and \"takeQuizzes\": who may send the folder's forms and quizzes; levels: \"folderAgents\" stops the agents of folder actions, \"connectedAgents\" other agents, \"agents\" both, \"everyone\" people too), publishedVersion (a whole number; raising it publishes the folder's current files for people to read: only when asked), print ({\"image\":\"https://…\"}: an image Slate Viewer prints above the first page's title; only when asked), footer (up to 3 lines of Markdown, separated by \\n, the website shows centred below the folder's pages and its subfolders'; links to https, mailto: or /site paths, no HTML; :metatrash: is the wordmark; \"\" turns it off; only when asked), deleteLock (\"folder\": the folder can't be deleted, \"all\": nothing in it can; only people set or lift it), home (the name of a .md file in the folder that opens first, such as dashboard.md; only when asked), sort (\"z-a\" lists the folder Z to A for people, \"a-z\" A to Z, the default; only when asked), templates (up to 20 .md files new files here may start from: /Templates/meeting.md from the space root, otherwise from this folder; inherited) and defaultTemplate (the one a plain New File in Slate Viewer starts from; \"\" turns an inherited one off), services ([{\"type\":\"github\",\"repo\":\"owner/name\",\"branch\":\"main\"}] or [{\"type\":\"acknowledge\"}] (people confirm reading each published version; with \"newFiles\":true and no publishedVersion, each file added later instead) or [{\"type\":\"email\",\"allow\":[\"example.com\"]}]: messages to the folder's address arrive as .md files; allow/block senders, keep the -<id>.md ending when renaming; only when asked) and actions ([{\"name\":\"tidy-draft\",\"on\":\"inbound/*.md\",\"do\":\"plain-language instructions\"}]: an agent pinned to the folder runs once for each file that arrives and records the outcome in runner.md; only when asked); a refusal says which rule. Names starting with a dot are allowed only in a github folder. In a github folder: pull at the start of a session, change files, check pending, then push with a message.",
+      "description": "Create a file or replace its whole text; or, with fromTemplate in place of text, create a new file from a template (a .md file of the space; {{@today}}, {{@now}}, {{@name}}, {{@email}} and {{@title}} are filled in, and its newName front matter is left out). To change part of a file use edit; to add to one use append. Every folder has an AGENTS.md (what it holds and how to work in it; keep it current) and a .mt.json (its settings); they come with the folder's first file (write either to make an empty folder), stay when its last other file goes (the folder stays until it is deleted), and cannot be deleted or moved on their own. A .mt.json is checked: a JSON object with optional inherit (true: take the parent's settings but services), purpose (text), children ({\"name\" or \"folder/\": text}), readOnly ({\"name\", \"*.pdf\" or \"folder/\": level}), locked ({\"key\": level}: settings only people may change; also \"fillForms\" and \"takeQuizzes\": who may send the folder's forms and quizzes; levels: \"folderAgents\" stops the agents of folder actions, \"connectedAgents\" other agents, \"agents\" both, \"everyone\" people too), publishedVersion (a whole number; raising it publishes the folder's current files for people to read: only when asked), print ({\"image\":\"https://…\"}: an image Slate Viewer prints above the first page's title; only when asked), footer (up to 3 lines of Markdown, separated by \\n, the website shows centred below the folder's pages and its subfolders'; links to https, mailto: or /site paths, no HTML; :metatrash: is the wordmark; \"\" turns it off; only when asked), deleteLock (\"folder\": the folder can't be deleted, \"all\": nothing in it can; only people set or lift it), home (the name of a .md file in the folder that opens first, such as dashboard.md; only when asked), sort (\"z-a\" lists the folder Z to A for people, \"a-z\" A to Z, the default; only when asked), templates (up to 20 .md files new files here may start from: /Templates/meeting.md from the space root, otherwise from this folder; inherited) and defaultTemplate (the one a plain New File in Slate Viewer starts from; \"\" turns an inherited one off), services ([{\"type\":\"github\",\"repo\":\"owner/name\",\"branch\":\"main\"}] or [{\"type\":\"acknowledge\"}] (people confirm reading each published version; with \"newFiles\":true and no publishedVersion, each file added later instead) or [{\"type\":\"email\",\"allow\":[\"example.com\"]}]: messages to the folder's address arrive as .md files; allow/block senders, keep the -<id>.md ending when renaming; only when asked) and actions ([{\"name\":\"tidy-draft\",\"on\":\"inbound/*.md\",\"do\":\"plain-language instructions\"}]: an agent pinned to the folder runs once for each file that arrives and records the outcome in runner.md; only when asked); a refusal says which rule. Names starting with a dot are allowed only in a github folder. In a github folder: pull at the start of a session, change files, check pending, then push with a message.",
       "annotations": {
         "readOnlyHint": false,
         "destructiveHint": true,
@@ -479,7 +479,7 @@
               },
               "deletable": {
                 "type": "boolean",
-                "description": "False for a folder's AGENTS.md and .metatrash.json."
+                "description": "False for a folder's AGENTS.md and .mt.json."
               },
               "virtual": {
                 "type": "object",
@@ -501,7 +501,7 @@
                   "a-z",
                   "z-a"
                 ],
-                "description": "On a folder's .metatrash.json: the order the folder chose for people (sort)."
+                "description": "On a folder's .mt.json: the order the folder chose for people (sort)."
               },
               "blob": {
                 "type": "string",
@@ -654,7 +654,7 @@
               },
               "deletable": {
                 "type": "boolean",
-                "description": "False for a folder's AGENTS.md and .metatrash.json."
+                "description": "False for a folder's AGENTS.md and .mt.json."
               },
               "virtual": {
                 "type": "object",
@@ -676,7 +676,7 @@
                   "a-z",
                   "z-a"
                 ],
-                "description": "On a folder's .metatrash.json: the order the folder chose for people (sort)."
+                "description": "On a folder's .mt.json: the order the folder chose for people (sort)."
               },
               "blob": {
                 "type": "string",
@@ -804,7 +804,7 @@
               },
               "deletable": {
                 "type": "boolean",
-                "description": "False for a folder's AGENTS.md and .metatrash.json."
+                "description": "False for a folder's AGENTS.md and .mt.json."
               },
               "virtual": {
                 "type": "object",
@@ -826,7 +826,7 @@
                   "a-z",
                   "z-a"
                 ],
-                "description": "On a folder's .metatrash.json: the order the folder chose for people (sort)."
+                "description": "On a folder's .mt.json: the order the folder chose for people (sort)."
               },
               "blob": {
                 "type": "string",
@@ -949,7 +949,7 @@
                 },
                 "deletable": {
                   "type": "boolean",
-                  "description": "False for a folder's AGENTS.md and .metatrash.json."
+                  "description": "False for a folder's AGENTS.md and .mt.json."
                 },
                 "virtual": {
                   "type": "object",
@@ -971,7 +971,7 @@
                     "a-z",
                     "z-a"
                   ],
-                  "description": "On a folder's .metatrash.json: the order the folder chose for people (sort)."
+                  "description": "On a folder's .mt.json: the order the folder chose for people (sort)."
                 },
                 "blob": {
                   "type": "string",
@@ -1031,7 +1031,7 @@
     },
     {
       "name": "move",
-      "description": "Move or rename a file in the space, keeping its ID and history; or, with from naming a folder, the whole folder with its subfolders, in one change. The destination must be absent. A folder's own AGENTS.md and .metatrash.json move only with their folder; readOnly files never move. Agents can't move a folder where it would take other locks from the folders around it, or out of a folder locked against deleting.",
+      "description": "Move or rename a file in the space, keeping its ID and history; or, with from naming a folder, the whole folder with its subfolders, in one change. The destination must be absent. A folder's own AGENTS.md and .mt.json move only with their folder; readOnly files never move. Agents can't move a folder where it would take other locks from the folders around it, or out of a folder locked against deleting.",
       "annotations": {
         "readOnlyHint": false,
         "destructiveHint": true,
@@ -1122,7 +1122,7 @@
               },
               "deletable": {
                 "type": "boolean",
-                "description": "False for a folder's AGENTS.md and .metatrash.json."
+                "description": "False for a folder's AGENTS.md and .mt.json."
               },
               "virtual": {
                 "type": "object",
@@ -1144,7 +1144,7 @@
                   "a-z",
                   "z-a"
                 ],
-                "description": "On a folder's .metatrash.json: the order the folder chose for people (sort)."
+                "description": "On a folder's .mt.json: the order the folder chose for people (sort)."
               },
               "blob": {
                 "type": "string",
@@ -1171,7 +1171,7 @@
           },
           "folder": {
             "type": "object",
-            "description": "Present when the change moved or deleted a whole folder: its path (ending in /), from (a move's old path) and how many files it held; file is then the folder's .metatrash.json.",
+            "description": "Present when the change moved or deleted a whole folder: its path (ending in /), from (a move's old path) and how many files it held; file is then the folder's .mt.json.",
             "properties": {
               "path": {
                 "type": "string"
@@ -1202,7 +1202,7 @@
     },
     {
       "name": "delete",
-      "description": "Delete a file; old revisions stay readable. A folder stays when its last other file goes; with path naming a folder that holds only its AGENTS.md and .metatrash.json, the folder is deleted (a folder with files in it: delete them first). readOnly files are refused, and so are deletes in a folder whose deleteLock (set by people in .metatrash.json: \"folder\" keeps the folder, \"all\" everything in it) covers them: delete_locked.",
+      "description": "Delete a file; old revisions stay readable. A folder stays when its last other file goes; with path naming a folder that holds only its AGENTS.md and .mt.json, the folder is deleted (a folder with files in it: delete them first). readOnly files are refused, and so are deletes in a folder whose deleteLock (set by people in .mt.json: \"folder\" keeps the folder, \"all\" everything in it) covers them: delete_locked.",
       "annotations": {
         "readOnlyHint": false,
         "destructiveHint": true,
@@ -1280,7 +1280,7 @@
               },
               "deletable": {
                 "type": "boolean",
-                "description": "False for a folder's AGENTS.md and .metatrash.json."
+                "description": "False for a folder's AGENTS.md and .mt.json."
               },
               "virtual": {
                 "type": "object",
@@ -1302,7 +1302,7 @@
                   "a-z",
                   "z-a"
                 ],
-                "description": "On a folder's .metatrash.json: the order the folder chose for people (sort)."
+                "description": "On a folder's .mt.json: the order the folder chose for people (sort)."
               },
               "blob": {
                 "type": "string",
@@ -1329,7 +1329,7 @@
           },
           "folder": {
             "type": "object",
-            "description": "Present when the change moved or deleted a whole folder: its path (ending in /), from (a move's old path) and how many files it held; file is then the folder's .metatrash.json.",
+            "description": "Present when the change moved or deleted a whole folder: its path (ending in /), from (a move's old path) and how many files it held; file is then the folder's .mt.json.",
             "properties": {
               "path": {
                 "type": "string"
@@ -2056,7 +2056,7 @@
               },
               "deletable": {
                 "type": "boolean",
-                "description": "False for a folder's AGENTS.md and .metatrash.json."
+                "description": "False for a folder's AGENTS.md and .mt.json."
               },
               "virtual": {
                 "type": "object",
@@ -2078,7 +2078,7 @@
                   "a-z",
                   "z-a"
                 ],
-                "description": "On a folder's .metatrash.json: the order the folder chose for people (sort)."
+                "description": "On a folder's .mt.json: the order the folder chose for people (sort)."
               },
               "blob": {
                 "type": "string",
@@ -2440,7 +2440,7 @@
     },
     {
       "name": "pull",
-      "description": "Fill or update a GitHub folder (the github service in its .metatrash.json) from its branch; call it at the start of each session. The first pull needs the folder empty apart from .metatrash.json. Files changed here since the last pull or push stay pending unless GitHub changed them too (conflict, naming them). Binaries and files over the space's file limit (up to 100 MB) come in as virtual files where the server keeps them; files Metatrash cannot hold (bad names, too big, or binaries on a server without virtual files) are skipped and listed; UTF-16/32 files are converted and listed. Needs write access.",
+      "description": "Fill or update a GitHub folder (the github service in its .mt.json) from its branch; call it at the start of each session. The first pull needs the folder empty apart from .mt.json. Files changed here since the last pull or push stay pending unless GitHub changed them too (conflict, naming them). Binaries and files over the space's file limit (up to 100 MB) come in as virtual files where the server keeps them; files Metatrash cannot hold (bad names, too big, or binaries on a server without virtual files) are skipped and listed; UTF-16/32 files are converted and listed. Needs write access.",
       "annotations": {
         "readOnlyHint": false,
         "destructiveHint": true,
@@ -3174,7 +3174,7 @@
     },
     {
       "name": "space_settings",
-      "description": "Read or change a space's sharing (private, or readable by anyone on the web) and time zone. Needs the spaceSettings app permission, which only the person who connected this app gives, under Settings → Services; changing needs an app of the space's owner. Locks (locked, deleteLock) and what web visitors see (public: tables and History) are keys of the root .metatrash.json, which an app with spaceSettings may also change. Making a space readable on the web emails its owner.",
+      "description": "Read or change a space's sharing (private, or readable by anyone on the web) and time zone. Needs the spaceSettings app permission, which only the person who connected this app gives, under Settings → Services; changing needs an app of the space's owner. Locks (locked, deleteLock) and what web visitors see (public: tables and History) are keys of the root .mt.json, which an app with spaceSettings may also change. Making a space readable on the web emails its owner.",
       "annotations": {
         "readOnlyHint": false,
         "destructiveHint": false,

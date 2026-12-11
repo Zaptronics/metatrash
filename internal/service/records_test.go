@@ -278,7 +278,7 @@ func TestRecordPointerHTTP(t *testing.T) {
 // A folder action's job reads a record pointer as its payer.
 func TestRecordPointerInJobs(t *testing.T) {
 	w := newRecordWorld(t)
-	w.write("hr/.metatrash.json", `{"actions":[{"name":"look","on":"inbound/*.md","do":"Read the task.","tools":["read"]}]}`)
+	w.write("hr/.mt.json", `{"actions":[{"name":"look","on":"inbound/*.md","do":"Read the task.","tools":["read"]}]}`)
 	rec := extension.Record{Record: "r1", Section: "s1"}
 	if _, err := w.apply([]extension.FileChange{{Path: "hr/tasks/leave.md", Record: &rec}}); err != nil {
 		t.Fatal(err)

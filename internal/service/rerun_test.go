@@ -11,7 +11,7 @@ import (
 func TestRerunAction(t *testing.T) {
 	w := newRunnerWorld(t)
 	ctx := context.Background()
-	w.write("hr/.metatrash.json", tidyConfig)
+	w.write("hr/.mt.json", tidyConfig)
 	w.write("hr/inbound/a.md", "a\n")
 	w.write("hr/inbound/b.md", "b\n")
 	w.write("hr/notes.md", "not covered\n")
@@ -72,7 +72,7 @@ func TestRerunAction(t *testing.T) {
 	}
 
 	// A member's own action: only that member, on their agent.
-	w.writeAs(aliceID, "ops/.metatrash.json", `{"actions":[{"name":"mine","on":"*.md","do":"Tidy.","member":"alice"}]}`)
+	w.writeAs(aliceID, "ops/.mt.json", `{"actions":[{"name":"mine","on":"*.md","do":"Tidy.","member":"alice"}]}`)
 	w.writeAs(w.repo.owner, "ops/x.md", "x\n")
 	if _, err := w.s.rerunAction(ctx, w.repo, w.repo.owner, rerunRequest{Folder: "ops/", Action: "mine"}); code(err) != "forbidden" {
 		t.Errorf("owner on alice's action: %v", err)
@@ -81,7 +81,7 @@ func TestRerunAction(t *testing.T) {
 		t.Errorf("alice on her action: %+v %v", res, err)
 	}
 	// A scheduled action has no files to run again.
-	w.write("sched/.metatrash.json", `{"actions":[{"name":"daily","every":"day 06:00","do":"Summarise."}]}`)
+	w.write("sched/.mt.json", `{"actions":[{"name":"daily","every":"day 06:00","do":"Summarise."}]}`)
 	if _, err := w.s.rerunAction(ctx, w.repo, w.repo.owner, rerunRequest{Folder: "sched/", Action: "daily"}); code(err) != "invalid_request" {
 		t.Errorf("scheduled: %v", err)
 	}
@@ -98,18 +98,18 @@ func TestFolderSort(t *testing.T) {
 		t.Errorf("bad sort: %v", err)
 	}
 	w := newRunnerWorld(t)
-	w.write("notes/.metatrash.json", `{"sort":"z-a"}`)
+	w.write("notes/.mt.json", `{"sort":"z-a"}`)
 	w.write("notes/a.md", "a\n")
 	_, files, err := w.repo.snapshot(context.Background(), "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if files["notes/.metatrash.json"].Sort != "z-a" || files["notes/a.md"].Sort != "" || files[".metatrash.json"].Sort != "" {
-		t.Errorf("sort marks: %q %q %q", files["notes/.metatrash.json"].Sort, files["notes/a.md"].Sort, files[".metatrash.json"].Sort)
+	if files["notes/.mt.json"].Sort != "z-a" || files["notes/a.md"].Sort != "" || files[".mt.json"].Sort != "" {
+		t.Errorf("sort marks: %q %q %q", files["notes/.mt.json"].Sort, files["notes/a.md"].Sort, files[".mt.json"].Sort)
 	}
-	w.write("notes/.metatrash.json", `{}`)
+	w.write("notes/.mt.json", `{}`)
 	_, files, _ = w.repo.snapshot(context.Background(), "")
-	if files["notes/.metatrash.json"].Sort != "" {
+	if files["notes/.mt.json"].Sort != "" {
 		t.Error("sort mark kept after it was removed")
 	}
 }

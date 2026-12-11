@@ -52,7 +52,7 @@ func TestParseEvery(t *testing.T) {
 
 func TestRunnerSchedule(t *testing.T) {
 	w := newRunnerWorld(t)
-	w.write("hr/.metatrash.json", `{"actions":[{"name":"digest","every":"day 06:00","do":"Write today's digest to digest.md."}]}`)
+	w.write("hr/.mt.json", `{"actions":[{"name":"digest","every":"day 06:00","do":"Write today's digest to digest.md."}]}`)
 	row := w.waitSchedule(func(s actionSchedule) bool { return s.Action == "digest" })
 	if row.Folder != "hr/" || row.Every != "day 06:00" || !row.NextRun.After(time.Now()) || row.NextRun.In(w.runner.settings.zone).Hour() != 6 {
 		t.Fatalf("schedule %+v", row)
@@ -107,7 +107,7 @@ func TestRunnerSchedule(t *testing.T) {
 		t.Errorf("%d jobs after the run", n)
 	}
 	// Removing the action removes its schedule.
-	w.write("hr/.metatrash.json", `{}`)
+	w.write("hr/.mt.json", `{}`)
 	deadline := time.Now().Add(5 * time.Second)
 	for len(w.store.scheduleList(w.repo.id, time.Time{})) != 0 {
 		if time.Now().After(deadline) {

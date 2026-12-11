@@ -93,19 +93,19 @@ func TestDoclingPairing(t *testing.T) {
 	if _, ok := now["policies/Leave Request.pdf"]; ok {
 		t.Fatal("PDF left in place")
 	}
-	moved, ok := now["policies/assets/Leave Request.pdf"]
+	moved, ok := now["policies/.mt.assets/Leave Request.pdf"]
 	if !ok || moved.ID != up.File.ID || moved.Virtual == nil {
 		t.Fatalf("PDF not moved with its ID: %+v", moved)
 	}
-	if _, ok := now["policies/assets/AGENTS.md"]; !ok {
+	if _, ok := now["policies/.mt.assets/AGENTS.md"]; !ok {
 		t.Error("assets/ folder has no AGENTS.md")
 	}
 	page := w.do(ctx, "read", Input{Path: "policies/Leave Request.md"}, "").(ReadResult)
-	if !strings.HasPrefix(page.File.Text, "> [Open original PDF](assets/Leave%20Request.pdf)\n\n# Leave policy\n") || page.File.Virtual != nil {
+	if !strings.HasPrefix(page.File.Text, "> [Open original PDF](.mt.assets/Leave%20Request.pdf)\n\n# Leave policy\n") || page.File.Virtual != nil {
 		t.Fatalf("page: %q", page.File.Text)
 	}
 	// The original in assets/ still reads as Docling's Markdown and is not paired again.
-	orig := w.do(ctx, "read", Input{Path: "policies/assets/Leave Request.pdf"}, "").(ReadResult)
+	orig := w.do(ctx, "read", Input{Path: "policies/.mt.assets/Leave Request.pdf"}, "").(ReadResult)
 	if !strings.Contains(orig.Note, "converted with Docling") {
 		t.Fatalf("original: %+v", orig)
 	}
@@ -179,7 +179,7 @@ func TestDoclingPairing(t *testing.T) {
 	if n := waitFor("pairing docx", paired); n != 1 {
 		t.Fatalf("docx paired %d", n)
 	}
-	if got := w.do(ctx, "read", Input{Path: "minutes/Board 2026.md"}, "").(ReadResult); !strings.HasPrefix(got.File.Text, "> [Open original Word file](assets/Board%202026.docx)\n\n# Leave policy") {
+	if got := w.do(ctx, "read", Input{Path: "minutes/Board 2026.md"}, "").(ReadResult); !strings.HasPrefix(got.File.Text, "> [Open original Word file](.mt.assets/Board%202026.docx)\n\n# Leave policy") {
 		t.Fatalf("docx page: %q", got.File.Text)
 	}
 

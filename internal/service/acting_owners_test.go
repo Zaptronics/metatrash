@@ -144,7 +144,7 @@ func TestActingOwnerAgainstDatabase(t *testing.T) {
 	// Folder actions, as the owner (0.110.1): nobody signs in as the organisation.
 	state = siteJSON(t, siteCall(w, "GET", site+"/files", "", adminSession, ""))["state"].(string)
 	actions := `{"text": "{\"actions\": [{\"name\": \"intake\", \"on\": \"intake/*.md\", \"do\": \"Check it.\"}]}\n", "ifInState": "` + state + `"}`
-	if res := siteCall(w, "PUT", site+"/file?path=.metatrash.json", actions, adminSession, csrf); res.Code != 200 && res.Code != 201 {
+	if res := siteCall(w, "PUT", site+"/file?path=.mt.json", actions, adminSession, csrf); res.Code != 200 && res.Code != 201 {
 		t.Fatalf("admin adds an action: %d %s", res.Code, res.Body)
 	}
 

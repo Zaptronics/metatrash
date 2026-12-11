@@ -152,18 +152,18 @@ func TestOAuthProtectedMCPAgainstDatabase(t *testing.T) {
 	state := readme["state"]
 	written := w.tool(token, "write", map[string]any{"space": w.ownedID, "path": "notes/a.md", "text": "hello", "ifInState": state, "createOnly": true}, "")
 	w.tool(token, "move", map[string]any{"space": w.ownedID, "from": "notes/a.md", "to": "notes/b.md", "ifInState": written["newState"]}, "")
-	if list := w.tool(token, "list", map[string]any{"space": w.ownedID, "prefix": "notes/"}, ""); len(list["files"].([]any)) != 3 { // b.md and the folder's AGENTS.md and .metatrash.json
+	if list := w.tool(token, "list", map[string]any{"space": w.ownedID, "prefix": "notes/"}, ""); len(list["files"].([]any)) != 3 { // b.md and the folder's AGENTS.md and .mt.json
 		t.Fatal("owned list")
 	}
 	w.tool(token, "history", map[string]any{"space": w.ownedID, "id": written["file"].(map[string]any)["id"]}, "")
-	// The root .metatrash.json exists; a GitHub folder can be designated and a file deleted.
-	root := w.tool(token, "read", map[string]any{"space": w.ownedName, "path": ".metatrash.json"}, "")
+	// The root .mt.json exists; a GitHub folder can be designated and a file deleted.
+	root := w.tool(token, "read", map[string]any{"space": w.ownedName, "path": ".mt.json"}, "")
 	if root["file"].(map[string]any)["text"].(string) != folderConfigEmpty {
 		t.Fatalf("root config: %v", root)
 	}
-	designated := w.tool(token, "write", map[string]any{"space": w.ownedName, "path": "site/.metatrash.json", "text": `{"inherit":true,"purpose":"site","services":[{"type":"github","repo":"dave-zap/site"}]}`, "ifInState": root["state"]}, "")
+	designated := w.tool(token, "write", map[string]any{"space": w.ownedName, "path": "site/.mt.json", "text": `{"inherit":true,"purpose":"site","services":[{"type":"github","repo":"dave-zap/site"}]}`, "ifInState": root["state"]}, "")
 	removed := w.tool(token, "delete", map[string]any{"space": w.ownedName, "path": "notes/b.md", "ifInState": designated["newState"]}, "")
-	w.tool(token, "delete", map[string]any{"space": w.ownedName, "path": ".metatrash.json", "ifInState": removed["newState"]}, "protected_file")
+	w.tool(token, "delete", map[string]any{"space": w.ownedName, "path": ".mt.json", "ifInState": removed["newState"]}, "protected_file")
 	// Public space follows its anonymous rules; key-protected and unconnected spaces are invisible.
 	w.tool(token, "list", map[string]any{"space": "public"}, "")
 	w.tool(token, "list", map[string]any{"space": "private"}, "not_found")
@@ -552,13 +552,13 @@ func TestPublicSpaceSyncPeopleAgainstDatabase(t *testing.T) {
 		}
 	}
 	folder := randomName(t, "locks-") + "/"
-	lock := `{"readOnly":{"AGENTS.md":"everyone",".metatrash.json":"agents"}}`
+	lock := `{"readOnly":{"AGENTS.md":"everyone",".mt.json":"agents"}}`
 	put(listed, folder+"a.md", "a\n", 200, "")
 
 	setPeople(w.owner.Username)
-	put(listed, folder+".metatrash.json", lock, 200, "")
+	put(listed, folder+".mt.json", lock, 200, "")
 	put(stranger, folder+"AGENTS.md", "planted\n", 403, "read_only_file")
-	put(stranger, folder+".metatrash.json", `{}`, 403, "read_only_file")
+	put(stranger, folder+".mt.json", `{}`, 403, "read_only_file")
 	// The website's editor is held to the same rule.
 	site := func(user userAccount, path, text string, want int) {
 		t.Helper()
@@ -570,18 +570,18 @@ func TestPublicSpaceSyncPeopleAgainstDatabase(t *testing.T) {
 			t.Fatalf("site write %s: wanted %d, got %d %s", path, want, res.Code, res.Body)
 		}
 	}
-	site(w.member, folder+".metatrash.json", `{}`, 403)
-	site(w.owner, folder+".metatrash.json", `{"readOnly":{"AGENTS.md":"everyone",".metatrash.json":"agents"},"purpose":"x"}`, 200)
+	site(w.member, folder+".mt.json", `{}`, 403)
+	site(w.owner, folder+".mt.json", `{"readOnly":{"AGENTS.md":"everyone",".mt.json":"agents"},"purpose":"x"}`, 200)
 	put(listed, folder+"AGENTS.md", "nobody\n", 403, "read_only_file") // everyone means the listed person too
-	put(listed, folder+".metatrash.json", `{}`, 200, "")               // until they lift it
+	put(listed, folder+".mt.json", `{}`, 200, "")               // until they lift it
 	put(stranger, folder+"AGENTS.md", "unlocked\n", 200, "")
 
 	// With nobody listed, no Sync connection can lift a lock.
 	setPeople()
-	put(listed, folder+".metatrash.json", lock, 200, "") // adding a lock needs no person
-	put(listed, folder+".metatrash.json", `{}`, 403, "read_only_file")
+	put(listed, folder+".mt.json", lock, 200, "") // adding a lock needs no person
+	put(listed, folder+".mt.json", `{}`, 403, "read_only_file")
 	setPeople(w.owner.Username)
-	put(listed, folder+".metatrash.json", `{}`, 200, "")
+	put(listed, folder+".mt.json", `{}`, 200, "")
 }
 
 func TestConfigPeople(t *testing.T) {

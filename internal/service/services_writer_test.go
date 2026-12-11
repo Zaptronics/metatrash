@@ -20,7 +20,7 @@ func TestGitHubServicesOwnerOnly(t *testing.T) {
 	ownersAgent := context.WithValue(ctx, mcpIdentityKey{}, mcpIdentity{oauth: &oauthIdentity{UserID: owned.owner}})
 	write := func(c context.Context, text, code string) {
 		t.Helper()
-		do(c, "write", Input{Path: "site/.metatrash.json", Text: &text}, code)
+		do(c, "write", Input{Path: "site/.mt.json", Text: &text}, code)
 	}
 	site := `{"inherit":true,"services":[{"type":"github","repo":"alice-org/site"}]}`
 	// The audit's proof path: a member points a folder at another repository.
@@ -41,8 +41,8 @@ func TestGitHubServicesOwnerOnly(t *testing.T) {
 	write(member, `{"inherit":true,"purpose":"The website","services":[{"type":"github","repo":"Alice-Org/Site"}]}`, "")
 	// Another folder: a member can't add one there either; the owner's agent can.
 	other := `{"inherit":true,"services":[{"type":"github","repo":"alice-org/infra"}]}`
-	do(member, "write", Input{Path: "infra/.metatrash.json", Text: &other}, "forbidden")
-	do(ownersAgent, "write", Input{Path: "infra/.metatrash.json", Text: &other}, "")
+	do(member, "write", Input{Path: "infra/.mt.json", Text: &other}, "forbidden")
+	do(ownersAgent, "write", Input{Path: "infra/.mt.json", Text: &other}, "")
 	// Removing takes access away: a member may.
 	write(member, `{"inherit":true,"purpose":"The website"}`, "")
 	write(member, site, "forbidden")

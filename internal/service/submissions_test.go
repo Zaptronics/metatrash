@@ -95,7 +95,7 @@ func TestFormSubmissionsAgainstDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	f, ok := files[wantPath]
-	if !ok || files["leave/AGENTS.md"].ID == "" || files["leave/.metatrash.json"].ID == "" {
+	if !ok || files["leave/AGENTS.md"].ID == "" || files["leave/.mt.json"].ID == "" {
 		t.Fatalf("review files: %v", files)
 	}
 	b, _ := repo.blob(ctx, f.Blob)
@@ -144,7 +144,7 @@ func TestFormSubmissionsAgainstDatabase(t *testing.T) {
 	}
 
 	// In a folder that asks people to read it, sending the form confirms it.
-	put("hr/.metatrash.json", `{"services":[{"type":"acknowledge"}],"publishedVersion":1}`)
+	put("hr/.mt.json", `{"services":[{"type":"acknowledge"}],"publishedVersion":1}`)
 	before := call(person, "GET", "acknowledgements", "", 200)["outstanding"].(float64)
 	if before < 1 {
 		t.Fatalf("before sending: %v", before)

@@ -90,15 +90,15 @@ func TestConverterExtension(t *testing.T) {
 		t.Fatalf("documents: %+v", seen)
 	}
 	_, files, _ := w.repo.snapshot(ctx, "")
-	fig, ok := files["flows/assets/Flow Chart/figure-0001.png"]
+	fig, ok := files["flows/.mt.assets/Flow Chart/figure-0001.png"]
 	if !ok || fig.Virtual == nil || fig.Virtual.Type != "image/png" {
 		t.Fatalf("figure not kept beside the page: %+v", fig)
 	}
-	if _, ok := files["flows/assets/Flow Chart.pdf"]; !ok {
-		t.Fatal("original not moved into assets/")
+	if _, ok := files["flows/.mt.assets/Flow Chart.pdf"]; !ok {
+		t.Fatal("original not moved into .mt.assets/")
 	}
 	page := w.do(ctx, "read", Input{Path: "flows/Flow Chart.md"}, "").(ReadResult)
-	if !strings.Contains(page.File.Text, "](assets/Flow%20Chart/figure-0001.png)") || !strings.HasPrefix(page.File.Text, "> [Open original PDF](assets/Flow%20Chart.pdf)") {
+	if !strings.Contains(page.File.Text, "](.mt.assets/Flow%20Chart/figure-0001.png)") || !strings.HasPrefix(page.File.Text, "> [Open original PDF](.mt.assets/Flow%20Chart.pdf)") {
 		t.Fatalf("page: %q", page.File.Text)
 	}
 	figureObjects := 0
@@ -197,7 +197,7 @@ func TestConverterFigureRules(t *testing.T) {
 			t.Errorf("accepted %v", bad[0].Name)
 		}
 	}
-	if got := pageFigures("a ![](assets/figure-0002.png) b", "My Report"); got != "a ![](assets/My%20Report/figure-0002.png) b" {
+	if got := pageFigures("a ![](assets/figure-0002.png) b", "My Report"); got != "a ![](.mt.assets/My%20Report/figure-0002.png) b" {
 		t.Errorf("page links: %q", got)
 	}
 	if sha, ok := isDoclingKey(strings.Repeat("a", 64) + ".docling-abcdef012345/figure-0003.png"); !ok || sha != strings.Repeat("a", 64) {

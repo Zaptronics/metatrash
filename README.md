@@ -92,7 +92,7 @@ connection you or a member approved. Clicking the highlighted globe makes it pri
 
 ## GitHub folders
 
-Connect GitHub on Your account → Services, then give a folder a `.metatrash.json` with
+Connect GitHub on Your account → Services, then give a folder a `.mt.json` with
 `{"services":[{"type":"github","repo":"owner/name"}]}`. Agents `pull` the
 repository into the folder, edit files, call `pending` to see what would be
 sent and `push` with a message. Commits are made by the Metatrash app, which

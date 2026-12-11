@@ -19,9 +19,9 @@ for example, have agents triage security notices as they arrive.
   in_reply_to, reply_to_file, thread, attachments, checks), a heading, then
   the body. The body is the plain-text part when there is one, otherwise the
   HTML part converted to Markdown. Times are UTC.
-- `inbox/assets/<id>/<attachment>`: each attachment, kept as a virtual file.
+- `inbox/.mt.assets/<id>/<attachment>`: each attachment, kept as a virtual file.
   PDFs and Word files are converted by Docling when it is set up.
-- `inbox/assets/<id>/message.eml`: the original message, kept as proof.
+- `inbox/.mt.assets/<id>/message.eml`: the original message, kept as proof.
 
 `<id>` is 12 hex digits of the Message-ID. It is how a reply finds the
 message it answers anywhere in the space, even after agents have moved files
@@ -40,7 +40,7 @@ messages a folder and 1,000 a space per hour. Anything left out is listed
 under **Attachments** in the file. Without a virtual-file bucket
 (`agents.downloads`), only the Markdown is kept.
 
-## Settings (`.metatrash.json`, owned spaces only)
+## Settings (`.mt.json`, owned spaces only)
 
 | Key | Meaning |
 | --- | --- |

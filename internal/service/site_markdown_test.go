@@ -28,7 +28,7 @@ func TestPrefersMarkdown(t *testing.T) {
 }
 
 func TestLLMSText(t *testing.T) {
-	files := map[string]record{"README.md": {}, "AGENTS.md": {}, ".metatrash.json": {}, "guides/AGENTS.md": {}, "guides/b.md": {}, "guides/a b.md": {}, "about.md": {}, "data.json": {}}
+	files := map[string]record{"README.md": {}, "AGENTS.md": {}, ".mt.json": {}, "guides/AGENTS.md": {}, "guides/b.md": {}, "guides/a b.md": {}, "about.md": {}, "data.json": {}}
 	got := string(llmsText("Docs", "https://metatrash.com/docs/", files, ""))
 	want := `# Docs
 

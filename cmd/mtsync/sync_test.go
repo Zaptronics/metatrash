@@ -206,7 +206,7 @@ func TestSyncBothWays(t *testing.T) {
 
 	// First pass downloads the space.
 	h.sync()
-	if got := strings.Join(localPaths(t, h.dir), " "); got != ".metatrash.json AGENTS.md" {
+	if got := strings.Join(localPaths(t, h.dir), " "); got != ".mt.json AGENTS.md" {
 		t.Fatalf("initial files: %s", got)
 	}
 	if text, _ := h.localText("AGENTS.md"); text != h.remoteText("AGENTS.md") {
@@ -511,7 +511,7 @@ func TestSyncRestoresLockedFiles(t *testing.T) {
 	}
 }
 
-// A new empty local folder gets a .metatrash.json, so it reaches the space,
+// A new empty local folder gets a .mt.json, so it reaches the space,
 // which adds its AGENTS.md (0.66.0).
 func TestSyncStartsEmptyFolders(t *testing.T) {
 	server, _ := testSpace(t)
@@ -524,12 +524,12 @@ func TestSyncStartsEmptyFolders(t *testing.T) {
 	h.sync()
 	h.sync()
 	_, remote := h.remote()
-	for _, p := range []string{"notes/drafts/.metatrash.json", "notes/drafts/AGENTS.md", "notes/.metatrash.json", "notes/AGENTS.md", "New folder/.metatrash.json", "New folder/AGENTS.md", ".hidden/.metatrash.json", ".hidden/AGENTS.md"} {
+	for _, p := range []string{"notes/drafts/.mt.json", "notes/drafts/AGENTS.md", "notes/.mt.json", "notes/AGENTS.md", "New folder/.mt.json", "New folder/AGENTS.md", ".hidden/.mt.json", ".hidden/AGENTS.md"} {
 		if _, ok := remote[p]; !ok {
 			t.Fatalf("%s not in the space: %v", p, h.logs)
 		}
 	}
-	if text := h.remoteText("notes/drafts/.metatrash.json"); text != newFolderConfig {
+	if text := h.remoteText("notes/drafts/.mt.json"); text != newFolderConfig {
 		t.Fatalf("settings %q", text)
 	}
 	if _, ok := h.localText("notes/drafts/AGENTS.md"); !ok {

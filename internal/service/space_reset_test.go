@@ -56,7 +56,7 @@ func TestSpaceReset(t *testing.T) {
 	// The source: pages, a folder with an action, a picture and a Word file,
 	// and a database table.
 	w.write("about.md", "# Grandiose Bridges\n")
-	w.write(".metatrash.json", `{"purpose":"Demo","home":"about.md","actions":[{"name":"desk","on":"inbox/*.md","do":"Answer it."}]}`)
+	w.write(".mt.json", `{"purpose":"Demo","home":"about.md","actions":[{"name":"desk","on":"inbox/*.md","do":"Answer it."}]}`)
 	head, _ := src.head(ctx)
 	pic, err := s.putVirtual(ctx, src, src.id, "Marketing/logo.png", head, testPNG, "image/png", "", "")
 	if err != nil {
@@ -107,7 +107,7 @@ func TestSpaceReset(t *testing.T) {
 		}
 	}
 	// Settings keep everything but the actions.
-	root := pubDo("read", Input{Path: ".metatrash.json"}, "").(ReadResult).File.Text
+	root := pubDo("read", Input{Path: ".mt.json"}, "").(ReadResult).File.Text
 	var settings map[string]any
 	if err := json.Unmarshal([]byte(root), &settings); err != nil || settings["actions"] != nil || settings["purpose"] != "Demo" || settings["home"] != "about.md" {
 		t.Errorf("root settings %q", root)
@@ -202,7 +202,7 @@ func TestSpaceReset(t *testing.T) {
 	note := "hello\n"
 	pubDo("write", Input{Path: "Company/visitor.md", Text: &note}, "")
 	changed := strings.Replace(root, "Demo", "Trashed", 1)
-	pubDo("write", Input{Path: ".metatrash.json", Text: &changed}, "")
+	pubDo("write", Input{Path: ".mt.json", Text: &changed}, "")
 	pubDo("delete", Input{Path: "Marketing/logo.png"}, "")
 	if err := s.virtualUploadReady(pub, "Marketing/new.png"); err == nil || err.(*Error).Code != "forbidden" {
 		t.Errorf("upload in the public space: %v", err)
@@ -224,7 +224,7 @@ func TestSpaceReset(t *testing.T) {
 	if _, ok := files["Marketing/logo.png"]; !ok {
 		t.Error("the deleted picture is not back")
 	}
-	if got := pubDo("read", Input{Path: ".metatrash.json"}, "").(ReadResult).File.Text; got != root {
+	if got := pubDo("read", Input{Path: ".mt.json"}, "").(ReadResult).File.Text; got != root {
 		t.Errorf("root settings not put back: %q", got)
 	}
 
@@ -259,7 +259,7 @@ func TestSpaceReset(t *testing.T) {
 	if out, err := git(ctx, pub.path, "", nil, "rev-parse", branch+"^"); err != nil || strings.TrimSpace(string(out)) != srcHead {
 		t.Errorf("reset commit's parent %q %v, want %s", out, err, srcHead)
 	}
-	if got := pubDo("read", Input{Path: ".metatrash.json"}, "").(ReadResult).File.Text; got != root {
+	if got := pubDo("read", Input{Path: ".mt.json"}, "").(ReadResult).File.Text; got != root {
 		t.Errorf("history reset settings %q", got)
 	}
 	if res := web("/spaces/public/Marketing/logo.png?raw"); res.Code != 200 {

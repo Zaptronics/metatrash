@@ -77,7 +77,7 @@ func TestAcknowledgementsAgainstDatabase(t *testing.T) {
 	if got := call(reader, "GET", "acknowledgements", "", 200); len(got["folders"].([]any)) != 0 || got["outstanding"].(float64) != 0 {
 		t.Fatalf("before publishing: %v", got)
 	}
-	put("policies/.metatrash.json", `{"services":[{"type":"acknowledge"}],"publishedVersion":1}`)
+	put("policies/.mt.json", `{"services":[{"type":"acknowledge"}],"publishedVersion":1}`)
 	got := call(reader, "GET", "acknowledgements", "", 200)
 	if got["outstanding"].(float64) != 2 {
 		t.Fatalf("v1: %v", got)
@@ -98,7 +98,7 @@ func TestAcknowledgementsAgainstDatabase(t *testing.T) {
 	if got := call(reader, "GET", "acknowledgements", "", 200); got["outstanding"].(float64) != 0 {
 		t.Fatalf("draft: %v", got)
 	}
-	put("policies/.metatrash.json", `{"services":[{"type":"acknowledge"}],"publishedVersion":2}`)
+	put("policies/.mt.json", `{"services":[{"type":"acknowledge"}],"publishedVersion":2}`)
 	got = call(reader, "GET", "acknowledgements", "", 200)
 	files := got["folders"].([]any)[0].(map[string]any)["files"].([]any)
 	outstanding := map[string]bool{}

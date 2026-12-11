@@ -156,7 +156,7 @@ func TestQuizzesAgainstDatabase(t *testing.T) {
 	quiz := strings.Replace(wfhQuiz, "%s", "/"+w.member.Username+"/"+review.Slug+"/quizzes/", 1)
 	put(author, base, "policies/wfh.md", "# Working from home\n")
 	put(author, base, "policies/wfh-quiz.md", quiz)
-	put(author, base, "policies/.metatrash.json", `{"services":[{"type":"acknowledge"}],"publishedVersion":1}`)
+	put(author, base, "policies/.mt.json", `{"services":[{"type":"acknowledge"}],"publishedVersion":1}`)
 	send := func(token string, answers map[string]any, want int) map[string]any {
 		t.Helper()
 		return call(token, "POST", base+"submissions", mustJSON(map[string]any{"path": "policies/wfh-quiz.md", "answers": answers, "version": 1}), want)
@@ -277,12 +277,12 @@ func TestQuizzesAgainstDatabase(t *testing.T) {
 	// A new version of the policy asks to read it again, not for the quiz;
 	// a changed quiz asks for the quiz again, and needs a new key.
 	put(author, base, "policies/wfh.md", "# Working from home\n\nNew rules.\n")
-	put(author, base, "policies/.metatrash.json", `{"services":[{"type":"acknowledge"}],"publishedVersion":2}`)
+	put(author, base, "policies/.mt.json", `{"services":[{"type":"acknowledge"}],"publishedVersion":2}`)
 	if file, q, outstanding := policy(); outstanding != 1 || file["outstanding"] != true || q["status"] != "passed" {
 		t.Fatalf("policy changed: %v %v %v", file, q, outstanding)
 	}
 	put(author, base, "policies/wfh-quiz.md", quiz+"\nOne more: {{yesno name=more}}\n")
-	put(author, base, "policies/.metatrash.json", `{"services":[{"type":"acknowledge"}],"publishedVersion":3}`)
+	put(author, base, "policies/.mt.json", `{"services":[{"type":"acknowledge"}],"publishedVersion":3}`)
 	if _, q, outstanding := policy(); outstanding != 2 || q["status"] != "new" || q["older"] != true {
 		t.Fatalf("quiz changed: %v %v", q, outstanding)
 	}
@@ -297,10 +297,10 @@ func TestQuizzesAgainstDatabase(t *testing.T) {
 	// A quiz can cover files of another published folder; readFirst: false
 	// lets it be taken before they are read.
 	put(author, base, "other/rules.md", "# Rules\n")
-	put(author, base, "other/.metatrash.json", `{"services":[{"type":"acknowledge"}],"publishedVersion":1}`)
+	put(author, base, "other/.mt.json", `{"services":[{"type":"acknowledge"}],"publishedVersion":1}`)
 	rulesText := strings.Replace(strings.Replace(quiz, "form: wfh-quiz", "form: rules-quiz", 1), "covers: wfh.md", "covers: /other/\nreadFirst: false", 1)
 	put(author, base, "policies/rules-quiz.md", rulesText)
-	put(author, base, "policies/.metatrash.json", `{"services":[{"type":"acknowledge"}],"publishedVersion":4}`)
+	put(author, base, "policies/.mt.json", `{"services":[{"type":"acknowledge"}],"publishedVersion":4}`)
 	got := call(person, "GET", base+"acknowledgements", "", 200)
 	var rulesQuiz, rules map[string]any
 	for _, folder := range got["folders"].([]any) {

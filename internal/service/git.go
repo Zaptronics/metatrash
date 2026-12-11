@@ -581,6 +581,16 @@ func provision(ctx context.Context, path string, limits Storage, rootAgents []by
 		if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
 			return nil, fmt.Errorf("invalid repository directory")
 		}
+		// Release 2 of the rename (0.133.0): every folder's .metatrash.json
+		// becomes .mt.json, once, in one commit. 0.124.0 reads both, so a
+		// rollback to it keeps every setting.
+		if _, err := r.renameFolderConfigs(ctx); err != nil {
+			var p *Error
+			if !errors.As(err, &p) {
+				return nil, err
+			}
+			log.Printf("space %s (%s): settings files not renamed: %s", name, filepath.Base(path), p.Message)
+		}
 		if err := r.addMissingFolderFiles(ctx, r.rootAgents); err != nil {
 			var p *Error
 			if !errors.As(err, &p) {

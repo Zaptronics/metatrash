@@ -7,7 +7,7 @@ import (
 )
 
 // Deleting a folder (0.107.0, small bugs batch item 7). A folder is the files
-// under its path, with its own AGENTS.md and .metatrash.json, which a file
+// under its path, with its own AGENTS.md and .mt.json, which a file
 // delete never removes: since 0.108.0 a folder stays when its last other file
 // goes, so this is the only way a folder goes (and with it a file delete or
 // move of the folder's path, for a folder holding only those two files, see

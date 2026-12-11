@@ -125,9 +125,9 @@ func TestNewFilesFromTemplates(t *testing.T) {
 	write("Templates/meeting.md", "---\nnewName: \"{{@today}} Meeting\"\n---\n\n# {{@title}}\n\nDate: {{@today}} at {{ @now }}\nBy: {{@name}} <{{@email}}>\nKeep {{@other}} and {{text name=x}}.\n")
 	write("Templates/decision.md", "# Decision\n\nDecided on {{@today}}.\n")
 	write("Templates/leave.md", "---\nform: leave\nsubmitTo: done/\n---\nName: {{text name=n}}\n")
-	write("Meetings/.metatrash.json", `{"templates": ["/Templates/meeting.md", "/Templates/decision.md"], "defaultTemplate": "/Templates/meeting.md"}`)
-	write("Meetings/2026/.metatrash.json", `{"inherit": true}`)
-	write("Other/.metatrash.json", `{"inherit": true, "templates": ["../Templates/decision.md"]}`)
+	write("Meetings/.mt.json", `{"templates": ["/Templates/meeting.md", "/Templates/decision.md"], "defaultTemplate": "/Templates/meeting.md"}`)
+	write("Meetings/2026/.mt.json", `{"inherit": true}`)
+	write("Other/.mt.json", `{"inherit": true, "templates": ["../Templates/decision.md"]}`)
 
 	// The default template, named by newName, in an inheriting subfolder.
 	w := create(templateRequest{Folder: "Meetings/2026/"}, "")
@@ -158,7 +158,7 @@ func TestNewFilesFromTemplates(t *testing.T) {
 	create(templateRequest{Folder: ""}, "no_default_template")
 	// Missing, form and non-Markdown templates.
 	create(templateRequest{Template: "Templates/gone.md", Folder: "Meetings/", Name: "x"}, "template_not_found")
-	create(templateRequest{Template: "Meetings/.metatrash.json", Folder: "Meetings/", Name: "x"}, "template_not_found")
+	create(templateRequest{Template: "Meetings/.mt.json", Folder: "Meetings/", Name: "x"}, "template_not_found")
 	create(templateRequest{Template: "Templates/leave.md", Folder: "Meetings/", Name: "x"}, "form_template")
 	// A template in another space can't be named: paths are this space's.
 	create(templateRequest{Template: "/dave/hr/Templates/a.md", Folder: "Meetings/", Name: "x"}, "template_not_found")
@@ -188,10 +188,10 @@ func TestNewFilesFromTemplates(t *testing.T) {
 	do("write", Input{Path: "Meetings/Agent notes.md", FromTemplate: "Templates/meeting.md", IfInState: v.NewState}, "destination_exists")
 
 	// A lock on templates holds for agents.
-	write("Locked/.metatrash.json", `{"inherit": true, "templates": ["/Templates/meeting.md"], "locked": {"templates": "agents"}}`)
+	write("Locked/.mt.json", `{"inherit": true, "templates": ["/Templates/meeting.md"], "locked": {"templates": "agents"}}`)
 	state = do("list", Input{}, "").(ListResult).State
 	changed := `{"inherit": true, "templates": ["/Templates/decision.md"], "locked": {"templates": "agents"}}`
-	if _, err := s.Dispatch(agent, "public", "write", Input{Path: "Locked/.metatrash.json", Text: &changed, IfInState: state}); err == nil || !strings.Contains(err.Error(), `"templates" is locked`) {
+	if _, err := s.Dispatch(agent, "public", "write", Input{Path: "Locked/.mt.json", Text: &changed, IfInState: state}); err == nil || !strings.Contains(err.Error(), `"templates" is locked`) {
 		t.Fatalf("an agent changed locked templates: %v", err)
 	}
 }

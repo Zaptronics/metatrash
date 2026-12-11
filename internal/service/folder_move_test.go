@@ -19,10 +19,10 @@ func TestFolderMoveAndDeleteLock(t *testing.T) {
 	do(agent, "write", Input{Path: "a/sub/y.md", Text: text("y\n")}, "")
 	id := mustFiles(t, owned)["a/sub/y.md"].ID
 	m := do(agent, "move", Input{From: "a", To: "b/c"}, "").(Mutation)
-	if m.Folder == nil || m.Folder.Path != "b/c/" || m.Folder.From != "a/" || m.Folder.Files != 6 || m.File.Path != "b/c/.metatrash.json" {
+	if m.Folder == nil || m.Folder.Path != "b/c/" || m.Folder.From != "a/" || m.Folder.Files != 6 || m.File.Path != "b/c/.mt.json" {
 		t.Fatalf("folder move: %+v %+v", m, m.Folder)
 	}
-	if got := paths(t, owned); got != ".metatrash.json AGENTS.md b/.metatrash.json b/AGENTS.md b/c/.metatrash.json b/c/AGENTS.md b/c/sub/.metatrash.json b/c/sub/AGENTS.md b/c/sub/y.md b/c/x.md" {
+	if got := paths(t, owned); got != ".mt.json AGENTS.md b/.mt.json b/AGENTS.md b/c/.mt.json b/c/AGENTS.md b/c/sub/.mt.json b/c/sub/AGENTS.md b/c/sub/y.md b/c/x.md" {
 		t.Fatalf("after folder move: %s", got)
 	}
 	if mustFiles(t, owned)["b/c/sub/y.md"].ID != id {
@@ -40,18 +40,18 @@ func TestFolderMoveAndDeleteLock(t *testing.T) {
 
 	// An agent can't move a folder out from under its parent's locks; a
 	// person can.
-	do(person, "write", Input{Path: "p/.metatrash.json", Text: text(`{"inherit":true,"purpose":"P","locked":{"purpose":"agents"}}`)}, "")
+	do(person, "write", Input{Path: "p/.mt.json", Text: text(`{"inherit":true,"purpose":"P","locked":{"purpose":"agents"}}`)}, "")
 	do(agent, "write", Input{Path: "p/q/n.md", Text: text("n\n")}, "")
 	do(agent, "move", Input{From: "p/q", To: "r"}, "locked_setting")
 	do(agent, "move", Input{From: "p/q", To: "p/q2"}, "")
 	do(person, "move", Input{From: "p/q2", To: "r"}, "")
 
 	// deleteLock: only a person sets or lifts it; checked values.
-	do(agent, "write", Input{Path: "keep/.metatrash.json", Text: text(`{"inherit":true,"deleteLock":"all"}`)}, "locked_setting")
-	do(person, "write", Input{Path: "keep/.metatrash.json", Text: text(`{"inherit":true,"deleteLock":"some"}`)}, "invalid_request")
-	do(person, "write", Input{Path: "keep/.metatrash.json", Text: text(`{"inherit":true,"deleteLock":"all"}`)}, "")
-	do(agent, "write", Input{Path: "keep/.metatrash.json", Text: text(`{"inherit":true,"deleteLock":"all","purpose":"Kept"}`)}, "")
-	do(agent, "write", Input{Path: "keep/.metatrash.json", Text: text(`{"inherit":true,"purpose":"Kept"}`)}, "locked_setting")
+	do(agent, "write", Input{Path: "keep/.mt.json", Text: text(`{"inherit":true,"deleteLock":"all"}`)}, "locked_setting")
+	do(person, "write", Input{Path: "keep/.mt.json", Text: text(`{"inherit":true,"deleteLock":"some"}`)}, "invalid_request")
+	do(person, "write", Input{Path: "keep/.mt.json", Text: text(`{"inherit":true,"deleteLock":"all"}`)}, "")
+	do(agent, "write", Input{Path: "keep/.mt.json", Text: text(`{"inherit":true,"deleteLock":"all","purpose":"Kept"}`)}, "")
+	do(agent, "write", Input{Path: "keep/.mt.json", Text: text(`{"inherit":true,"purpose":"Kept"}`)}, "locked_setting")
 	do(agent, "write", Input{Path: "keep/a.md", Text: text("a\n")}, "")
 	do(agent, "write", Input{Path: "keep/in/b.md", Text: text("b\n")}, "")
 	// "all": no file at any depth, no subfolder, not the folder, not a
@@ -67,7 +67,7 @@ func TestFolderMoveAndDeleteLock(t *testing.T) {
 
 	// "folder": its files and subfolders go, the folder doesn't, nor does
 	// a folder holding it.
-	do(person, "write", Input{Path: "top/box/.metatrash.json", Text: text(`{"inherit":true,"deleteLock":"folder"}`)}, "")
+	do(person, "write", Input{Path: "top/box/.mt.json", Text: text(`{"inherit":true,"deleteLock":"folder"}`)}, "")
 	do(agent, "write", Input{Path: "top/box/a.md", Text: text("a\n")}, "")
 	do(agent, "write", Input{Path: "top/box/in/b.md", Text: text("b\n")}, "")
 	do(agent, "delete", Input{Path: "top/box/a.md"}, "")
@@ -77,9 +77,9 @@ func TestFolderMoveAndDeleteLock(t *testing.T) {
 	do(agent, "delete", Input{Path: "top/box"}, "delete_locked")
 
 	// A person turns it off, and the folder goes.
-	do(person, "write", Input{Path: "top/box/.metatrash.json", Text: text(`{"inherit":true}`)}, "")
+	do(person, "write", Input{Path: "top/box/.mt.json", Text: text(`{"inherit":true}`)}, "")
 	do(person, "deleteFolder", Input{Path: "top"}, "")
-	do(person, "write", Input{Path: "keep/.metatrash.json", Text: text(`{"inherit":true}`)}, "")
+	do(person, "write", Input{Path: "keep/.mt.json", Text: text(`{"inherit":true}`)}, "")
 	do(agent, "delete", Input{Path: "keep/in/b.md"}, "")
 	if _, ok := mustFiles(t, owned)["top/AGENTS.md"]; ok {
 		t.Fatal("top/ not deleted")
