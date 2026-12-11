@@ -635,7 +635,7 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 		sendError(w, err)
 		return
 	}
-	if isOutsider(r.Context()) && (op == "history" || r.URL.Query().Has("revision")) {
+	if isOutsider(r.Context()) && (op == "history" || op == "deleted" || op == "usage" || r.URL.Query().Has("revision")) {
 		// History is the members' unless the space opens it (public_access.go).
 		p, err := h.service.publicSettings(r.Context(), repo)
 		if err != nil {

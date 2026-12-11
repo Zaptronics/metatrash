@@ -224,6 +224,9 @@ func TestPublicAccessAgainstDatabase(t *testing.T) {
 			t.Fatalf("%s sees tables: %v", name, dbs)
 		}
 		wantCode(t, siteCall(w, "GET", site+"/history?id="+noteID, "", c, ""), 403, "history_hidden")
+		// Deleted files and the usage split are history too (0.134.0).
+		wantCode(t, siteCall(w, "GET", site+"/deleted", "", c, ""), 403, "history_hidden")
+		wantCode(t, siteCall(w, "GET", site+"/usage", "", c, ""), 403, "history_hidden")
 		files := siteJSON(t, siteCall(w, "GET", site+"/files", "", c, ""))
 		if files["history"] != false {
 			t.Fatalf("%s: list doesn't say history is hidden: %v", name, files["history"])
@@ -239,6 +242,9 @@ func TestPublicAccessAgainstDatabase(t *testing.T) {
 	wantCode(t, siteCall(w, "GET", site+"/content?path=notes.md&revision="+old, "", nil, ""), 403, "history_hidden")
 	if res := siteCall(w, "GET", site+"/file?path=notes.md&revision="+old, "", session, ""); res.Code != 200 {
 		t.Fatalf("owner old revision: %d", res.Code)
+	}
+	if res := siteCall(w, "GET", site+"/deleted", "", session, ""); res.Code != 200 {
+		t.Fatalf("owner deleted list: %d %s", res.Code, res.Body.String())
 	}
 	if files := siteJSON(t, siteCall(w, "GET", site+"/files", "", session, "")); files["history"] != nil {
 		t.Fatalf("owner's list marks history: %v", files["history"])

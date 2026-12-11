@@ -10,7 +10,8 @@ branch `obsidian-e` from `mtnames-r2`). With Slate Viewer 0.91.0, in Company 0.9
   (website only; the owner or someone acting for the owner). `wipe_history.go`: `wipeHistoryAs` names an owner's backup
   `<space>-owner-<time>.git`; `wipeLoop` removes those after 7 days.
 - Routes in `http.go`, `site_api.go`, `app_abilities.go` (`deleted`, `usage`: read; `restore`, `reconvert`: write;
-  `wipe-history` POST: space settings). `api/tool-schema.json`: `restMappings` for the five.
+  `wipe-history` POST: space settings). `deleted` and `usage` are History: visitors of a space shared on the web get
+  403 `history_hidden` unless it opens its History (`public_access_test.go`). `api/tool-schema.json`: `restMappings` for the five.
 - `internal/service/testdata/converted-pages.json` (new), shared with Slate Viewer `tests/fixtures/`.
 
 **Database**: none. **Config**: none.
