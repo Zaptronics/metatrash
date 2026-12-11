@@ -113,6 +113,7 @@ func wipeMatcher(files string) func(string) bool {
 // wipeLoop acts on wipe requests until the service stops.
 func (s *Service) wipeLoop() {
 	for {
+		s.pruneOwnerWipeBackups()
 		entries, _ := os.ReadDir(s.resets.dir)
 		sort.Slice(entries, func(i, j int) bool { return entries[i].Name() < entries[j].Name() })
 		for _, e := range entries {
@@ -184,6 +185,12 @@ type wipeCommit struct {
 // wipeHistory rewrites r's history (see the top of this file) and keeps the
 // old repository in <data>/history-backups/.
 func (s *Service) wipeHistory(ctx context.Context, r *repository, before time.Time, files string) (wipeResult, error) {
+	return s.wipeHistoryAs(ctx, r, before, files, "-")
+}
+
+// wipeHistoryAs is wipeHistory with the backup named <space>-<mark>-<time>
+// ("-" for the console's, ownerWipeMark for an owner's, space_history.go).
+func (s *Service) wipeHistoryAs(ctx context.Context, r *repository, before time.Time, files, mark string) (wipeResult, error) {
 	var result wipeResult
 	name := r.id
 	if !r.owned {
@@ -221,7 +228,7 @@ func (s *Service) wipeHistory(ctx context.Context, r *repository, before time.Ti
 		if err := os.MkdirAll(backups, 0o700); err != nil {
 			return nil, err
 		}
-		stamp := name + "-" + s.now().UTC().Format("20060102T150405Z")
+		stamp := name + mark + s.now().UTC().Format("20060102T150405Z")
 		result.Backup = filepath.Join(backups, stamp+".git")
 		for n := 2; ; n++ {
 			if _, err := os.Lstat(result.Backup); os.IsNotExist(err) {

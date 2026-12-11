@@ -2185,6 +2185,32 @@
       "query": ["folder"],
       "note": "Note properties (0.132.0): {folder, templates, declared: [{name, type, options?, readOnly?}] from the folder's templates' properties: blocks (default template first), used: [{name, type, count}] (property names the space's notes use, most used first, type from their values), truncated?}. Types: text, number, date, time, tick, list, choice."
     },
+    "reconvert": {
+      "method": "POST",
+      "path": "/api/v1/spaces/{space}/reconvert",
+      "note": "Write a converted page again from its original (0.134.0): body {path, ifInState, replace}. The page's front matter names its original (original:, converter:, converted:, hash:). Uses the original's newest conversion: POST convert?path=<original> first for a fresh one. 409 page_edited when the page was changed after it was converted (send replace: true to overwrite; History keeps the old text), converting, not_converted; 404 original_missing; 422 not_converted_page. Answers {path, original, edited, figures, oldState, newState}."
+    },
+    "deletedFiles": {
+      "method": "GET",
+      "path": "/api/v1/spaces/{space}/deleted",
+      "query": ["folder"],
+      "note": "Files deleted from the space, or from folder (ends in /), that are not back (0.134.0): {space, state, files: [{path, id, revision, deleted, by, bytes, virtual}], truncated}, newest delete first, at most 200."
+    },
+    "restoreFile": {
+      "method": "POST",
+      "path": "/api/v1/spaces/{space}/restore",
+      "note": "Put a deleted file back as it was before revision deleted it (0.134.0): body {path, revision, ifInState} from the deleted list. Refused when a file is at that path now. Answers like write."
+    },
+    "usageSplit": {
+      "method": "GET",
+      "path": "/api/v1/spaces/{space}/usage",
+      "note": "What the space takes up, in bytes (0.134.0): {current (files as they are now), history (older versions and deleted files), databases, total, git, files, measured}."
+    },
+    "wipeHistory": {
+      "method": "POST",
+      "path": "/api/v1/spaces/{space}/wipe-history",
+      "note": "Website only, for the space's owner (or someone acting for the owner): wipe history before a date (0.134.0). Body {before: \"2026-12-01\", or \"\" for all of it, confirm: true}. Runs in the background: 202 {running, before, started}; GET says how it went {running, finished, commitsBefore, commitsAfter, error}. Files stay as they are; earlier versions, and files deleted before then, are gone."
+    },
     "edit": {
       "method": "POST",
       "path": "/api/v1/spaces/{space}/edit",

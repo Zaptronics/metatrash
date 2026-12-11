@@ -112,6 +112,8 @@ type Service struct {
 	storage storageMeter
 	// resets runs spaces.json spaces' scheduled resets (space_reset.go).
 	resets spaceResets
+	// wipes are owners' history wipes from the website (space_history.go).
+	wipes ownerWipes
 	// working commits people's autosaved files (working_files.go).
 	working workingTimers
 	live    liveDocuments

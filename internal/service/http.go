@@ -493,6 +493,35 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 		if r.Method == "POST" {
 			op = "reconvert"
 		}
+	case "deleted", "usage":
+		// Deleted files and the space's usage split (0.134.0,
+		// space_history.go), in owned spaces.
+		if !accountResource {
+			sendError(w, missing())
+			return
+		}
+		if r.Method == "GET" {
+			op = resource
+		}
+	case "restore":
+		if !accountResource {
+			sendError(w, missing())
+			return
+		}
+		allow = "POST"
+		if r.Method == "POST" {
+			op = "restore"
+		}
+	case "wipe-history":
+		// The owner wipes history before a date (0.134.0): the website only.
+		if !siteRequest(r.Context()) {
+			sendError(w, missing())
+			return
+		}
+		allow = "GET, POST"
+		if r.Method == "GET" || r.Method == "POST" {
+			op = "wipeHistory"
+		}
 	case "publishing":
 		// What sharing the space on the web shows (0.121.0,
 		// public_access.go): the website, for the space's owner.
@@ -590,7 +619,7 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 			return
 		}
 	}
-	write := op == "write" || op == "edit" || op == "append" || op == "move" || op == "delete" || op == "deleteFolder" || op == "pull" || op == "push" || op == "reviews" || op == "upload" || op == "configure" || op == "rerun" || op == "fromTemplate" || op == "today" || op == "import" || op == "convert" || op == "reconvert" || op == "table_lock" || op == "manage_database" || op == "execute_sql" && sqlNeedsWrite(sqlText) || op == "publishing" && r.Method == "POST"
+	write := op == "write" || op == "edit" || op == "append" || op == "move" || op == "delete" || op == "deleteFolder" || op == "pull" || op == "push" || op == "reviews" || op == "upload" || op == "configure" || op == "rerun" || op == "fromTemplate" || op == "today" || op == "import" || op == "convert" || op == "reconvert" || op == "restore" || op == "wipeHistory" && r.Method == "POST" || op == "table_lock" || op == "manage_database" || op == "execute_sql" && sqlNeedsWrite(sqlText) || op == "publishing" && r.Method == "POST"
 	repo, space, err := access(write)
 	if err != nil {
 		var p *Error
@@ -679,6 +708,18 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 		return
 	case "reconvert":
 		h.serveReconvert(w, r, repo)
+		return
+	case "deleted":
+		h.serveDeleted(w, r, repo, space)
+		return
+	case "restore":
+		h.serveRestore(w, r, repo, space)
+		return
+	case "usage":
+		h.serveUsage(w, r, repo, space)
+		return
+	case "wipeHistory":
+		h.serveWipeHistory(w, r, repo)
 		return
 	case "fromTemplate":
 		h.serveFromTemplate(w, r, repo, space)
