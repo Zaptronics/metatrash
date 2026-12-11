@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.135.0 - Deleting an account asks extensions first; leftovers from the security audits (2026-12-11)
+
+Thread "Fix the roadmap items for Sunday's release". Tier: Core (a hook any extension can use, and fixes that matter to one person running their own instance); Company 0.96.123 uses the hook to cancel a deleted account's Paddle subscription. With Slate Viewer 0.92.0. **On top of 0.134.0**; Company 0.96.123 is installed straight after 0.96.122.
+
+- **`Hooks.AccountDeleting`** (`extension/extension.go`, new): asked while an account is being deleted, after Core's own checks (owned spaces) and before anything is recorded, with the account's row locked. An error refuses the deletion with that error; the account stays as it was. The delete's time limit is 40 seconds (was 10) so an extension can call a payment provider.
+- **One sender per inbound email** (`email_parse.go`, `email_in.go`): a message with several `From:` headers, or one header naming several addresses, has no single sender. Every address it names is checked against a folder's block list, and a folder that takes email only from allowed senders refuses it (403 `sender_refused`), so an allowed address can't be slipped in beside another.
+- **mtsync** reads a folder's status file again (up to four tries) when it is caught halfway through being written, instead of reporting a broken folder.
+- Tests: `TestDeleteAccountAgainstDatabase` (the hook refuses, nothing is recorded; then it allows), `TestEmailSeveralSenders`.
+- No database, grant or config change. See docs/release-0.135.0.md.
+
 ## 0.134.0 - Converted pages know their original, deleted files come back, owners wipe history (2026-12-11)
 
 Obsidian parity release E, the Core part, with Slate Viewer 0.91.0. Tier: Core (each is something one person running their own instance needs; organisation admins get the owner's wipe through acting-for-owner, no Company code). **On top of 0.133.0 (rename release 2)**; both in Company 0.96.122.
