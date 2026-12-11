@@ -83,6 +83,9 @@ func TestDoclingPairing(t *testing.T) {
 		return res
 	}
 
+	// A note linking to the upload before it comes (0.134.0: its links follow the page).
+	index := "[Leave](Leave%20Request.pdf) and [[Leave Request.pdf]]\n"
+	w.do(ctx, "write", Input{Path: "policies/index.md", Text: &index}, "")
 	// An upload is converted, then paired: one move and one write.
 	up := put("policies/Leave Request.pdf", "%PDF-1.4 leave", "")
 	waitFor("conversion", converted)
@@ -101,8 +104,45 @@ func TestDoclingPairing(t *testing.T) {
 		t.Error("assets/ folder has no AGENTS.md")
 	}
 	page := w.do(ctx, "read", Input{Path: "policies/Leave Request.md"}, "").(ReadResult)
-	if !strings.HasPrefix(page.File.Text, "> [Open original PDF](.mt.assets/Leave%20Request.pdf)\n\n# Leave policy\n") || page.File.Virtual != nil {
+	body := "# Leave policy\n\n| Kind | Days |\n| --- | --- |\n| annual | 20 |\n"
+	wantFront := "---\noriginal: .mt.assets/Leave Request.pdf\nconverter: metatrash-docling 3 docling test\nconverted: " + time.Now().UTC().Format("2006-01-02") + "\nhash: " + convertedHash(body) + "\n---\n"
+	if page.File.Text != wantFront+body || page.File.Virtual != nil {
 		t.Fatalf("page: %q", page.File.Text)
+	}
+	if cp, ok := readConvertedPage("policies/Leave Request.md", page.File.Text); !ok || cp.Original != "policies/.mt.assets/Leave Request.pdf" || cp.Body != body || cp.Hash != convertedHash(body) {
+		t.Fatalf("converted page read back: %+v %v", cp, ok)
+	}
+	if got := w.do(ctx, "read", Input{Path: "policies/index.md"}, "").(ReadResult); got.File.Text != "[Leave](Leave%20Request.md) and [[Leave Request]]\n" {
+		t.Fatalf("links not moved to the page: %q", got.File.Text)
+	}
+
+	// Converting again (0.134.0): an unedited page is written from the new conversion.
+	q.run = func(ctx context.Context, name string) (string, error) { return "# Leave policy, 2027\n", nil }
+	if !q.enqueueFresh(w.repo, *moved.Virtual) {
+		t.Fatal("fresh conversion refused")
+	}
+	waitFor("conversion again", converted)
+	head, _ := w.repo.head(ctx)
+	res, err := w.s.reconvert(ctx, w.repo, reconvertRequest{Path: "policies/Leave Request.md", IfInState: head})
+	if err != nil || res.Edited {
+		t.Fatalf("reconvert: %+v %v", res, err)
+	}
+	again := w.do(ctx, "read", Input{Path: "policies/Leave Request.md"}, "").(ReadResult)
+	if !strings.HasSuffix(again.File.Text, "---\n# Leave policy, 2027\n") || !strings.Contains(again.File.Text, "hash: "+convertedHash("# Leave policy, 2027\n")) || !strings.HasPrefix(again.File.Text, "---\noriginal: .mt.assets/Leave Request.pdf\n") {
+		t.Fatalf("reconverted page: %q", again.File.Text)
+	}
+	// An edited page is refused unless replace is set.
+	edited := strings.Replace(again.File.Text, "2027", "2027 (my notes)", 1)
+	w.do(ctx, "write", Input{Path: "policies/Leave Request.md", Text: &edited}, "")
+	head, _ = w.repo.head(ctx)
+	if _, err := w.s.reconvert(ctx, w.repo, reconvertRequest{Path: "policies/Leave Request.md", IfInState: head}); err == nil || !strings.Contains(err.Error(), "changed after it was converted") {
+		t.Fatalf("edited page not refused: %v", err)
+	}
+	if res, err := w.s.reconvert(ctx, w.repo, reconvertRequest{Path: "policies/Leave Request.md", IfInState: head, Replace: true}); err != nil || !res.Edited {
+		t.Fatalf("replace: %+v %v", res, err)
+	}
+	if got := w.do(ctx, "read", Input{Path: "policies/Leave Request.md"}, "").(ReadResult); strings.Contains(got.File.Text, "my notes") {
+		t.Fatalf("edited page not replaced: %q", got.File.Text)
 	}
 	// The original in assets/ still reads as Docling's Markdown and is not paired again.
 	orig := w.do(ctx, "read", Input{Path: "policies/.mt.assets/Leave Request.pdf"}, "").(ReadResult)
@@ -179,7 +219,7 @@ func TestDoclingPairing(t *testing.T) {
 	if n := waitFor("pairing docx", paired); n != 1 {
 		t.Fatalf("docx paired %d", n)
 	}
-	if got := w.do(ctx, "read", Input{Path: "minutes/Board 2026.md"}, "").(ReadResult); !strings.HasPrefix(got.File.Text, "> [Open original Word file](.mt.assets/Board%202026.docx)\n\n# Leave policy") {
+	if got := w.do(ctx, "read", Input{Path: "minutes/Board 2026.md"}, "").(ReadResult); !strings.HasPrefix(got.File.Text, "---\noriginal: .mt.assets/Board 2026.docx\nconverter: \"metatrash-docling 4 docling test formats pdf,docx,pptx,xlsx\"\n") {
 		t.Fatalf("docx page: %q", got.File.Text)
 	}
 

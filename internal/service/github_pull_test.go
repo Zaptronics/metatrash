@@ -491,8 +491,8 @@ func siteFiles() map[string]fakeRepoFile {
 		deep:                       {text: "deep\n"},
 		"current":                  {text: "index.html", mode: "120000"},
 		"vendor/lib":               {text: "libcommit", mode: "160000"},
-		".mt.json":          {text: `{"purpose":"from the repo"}`},
-		"docs/.mt.json":     {text: `{"purpose":"docs"}`},
+		".mt.json":                 {text: `{"purpose":"from the repo"}`},
+		"docs/.mt.json":            {text: `{"purpose":"docs"}`},
 		"export/ignored.txt":       {text: "left out of archives\n"},
 		"version.txt":              {text: "built from $Format:%H$\n"},
 	}

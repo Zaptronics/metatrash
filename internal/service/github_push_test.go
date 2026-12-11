@@ -252,7 +252,7 @@ func pushRepoFiles() map[string]fakeRepoFile {
 		"setup.ps1":                {text: utf16Script},
 		"current":                  {text: "README.md", mode: "120000"},
 		"vendor/lib":               {text: "libcommit", mode: "160000"},
-		".mt.json":          {text: `{"purpose":"the repository's own"}`},
+		".mt.json":                 {text: `{"purpose":"the repository's own"}`},
 	}
 }
 
@@ -287,10 +287,10 @@ func TestGitHubPush(t *testing.T) {
 	w.write("site/run.sh", "#!/bin/sh\necho edited\n")
 	w.do("delete", Input{Path: "site/docs/guide.md"}, "")
 	w.write("site/docs/new.md", "New page\n")
-	w.write("site/dist/out.js", "built\n")                 // ignored, not tracked
-	w.write("site/keep.log", "tracked, so pushed\n")       // tracked: .gitignore does not apply
-	w.write("site/latin1.txt", "café, now UTF-8\n")        // replaces a file pull skipped
-	w.write("site/sub/.mt.json", `{"purpose":"x"}`) // Metatrash settings, never pushed
+	w.write("site/dist/out.js", "built\n")           // ignored, not tracked
+	w.write("site/keep.log", "tracked, so pushed\n") // tracked: .gitignore does not apply
+	w.write("site/latin1.txt", "café, now UTF-8\n")  // replaces a file pull skipped
+	w.write("site/sub/.mt.json", `{"purpose":"x"}`)  // Metatrash settings, never pushed
 	p = w.pending("site/")
 	changes := changeMap(p.Changes)
 	want := map[string]string{"site/README.md": "modified", "site/run.sh": "modified", "site/docs/guide.md": "deleted", "site/docs/new.md": "added", "site/keep.log": "modified", "site/latin1.txt": "modified"}

@@ -573,7 +573,7 @@ func TestPublicSpaceSyncPeopleAgainstDatabase(t *testing.T) {
 	site(w.member, folder+".mt.json", `{}`, 403)
 	site(w.owner, folder+".mt.json", `{"readOnly":{"AGENTS.md":"everyone",".mt.json":"agents"},"purpose":"x"}`, 200)
 	put(listed, folder+"AGENTS.md", "nobody\n", 403, "read_only_file") // everyone means the listed person too
-	put(listed, folder+".mt.json", `{}`, 200, "")               // until they lift it
+	put(listed, folder+".mt.json", `{}`, 200, "")                      // until they lift it
 	put(stranger, folder+"AGENTS.md", "unlocked\n", 200, "")
 
 	// With nobody listed, no Sync connection can lift a lock.

@@ -98,7 +98,7 @@ func TestConverterExtension(t *testing.T) {
 		t.Fatal("original not moved into .mt.assets/")
 	}
 	page := w.do(ctx, "read", Input{Path: "flows/Flow Chart.md"}, "").(ReadResult)
-	if !strings.Contains(page.File.Text, "](.mt.assets/Flow%20Chart/figure-0001.png)") || !strings.HasPrefix(page.File.Text, "> [Open original PDF](.mt.assets/Flow%20Chart.pdf)") {
+	if !strings.Contains(page.File.Text, "](.mt.assets/Flow%20Chart/figure-0001.png)") || !strings.HasPrefix(page.File.Text, "---\noriginal: .mt.assets/Flow Chart.pdf\nconverter: test-compactor 1\n") {
 		t.Fatalf("page: %q", page.File.Text)
 	}
 	figureObjects := 0

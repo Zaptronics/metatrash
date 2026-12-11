@@ -482,6 +482,17 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 		} else if r.Method == "GET" {
 			op = "convertStatus"
 		}
+	case "reconvert":
+		// Write a converted page again from its original (0.134.0,
+		// converted_pages.go), in owned spaces.
+		if !accountResource {
+			sendError(w, missing())
+			return
+		}
+		allow = "POST"
+		if r.Method == "POST" {
+			op = "reconvert"
+		}
 	case "publishing":
 		// What sharing the space on the web shows (0.121.0,
 		// public_access.go): the website, for the space's owner.
@@ -579,7 +590,7 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 			return
 		}
 	}
-	write := op == "write" || op == "edit" || op == "append" || op == "move" || op == "delete" || op == "deleteFolder" || op == "pull" || op == "push" || op == "reviews" || op == "upload" || op == "configure" || op == "rerun" || op == "fromTemplate" || op == "today" || op == "import" || op == "convert" || op == "table_lock" || op == "manage_database" || op == "execute_sql" && sqlNeedsWrite(sqlText) || op == "publishing" && r.Method == "POST"
+	write := op == "write" || op == "edit" || op == "append" || op == "move" || op == "delete" || op == "deleteFolder" || op == "pull" || op == "push" || op == "reviews" || op == "upload" || op == "configure" || op == "rerun" || op == "fromTemplate" || op == "today" || op == "import" || op == "convert" || op == "reconvert" || op == "table_lock" || op == "manage_database" || op == "execute_sql" && sqlNeedsWrite(sqlText) || op == "publishing" && r.Method == "POST"
 	repo, space, err := access(write)
 	if err != nil {
 		var p *Error
@@ -665,6 +676,9 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 		return
 	case "convert", "convertStatus":
 		h.serveConvert(w, r, repo)
+		return
+	case "reconvert":
+		h.serveReconvert(w, r, repo)
 		return
 	case "fromTemplate":
 		h.serveFromTemplate(w, r, repo, space)

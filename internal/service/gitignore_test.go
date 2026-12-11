@@ -85,14 +85,14 @@ func TestGitignoreMatchesGit(t *testing.T) {
 
 func TestRepoFiles(t *testing.T) {
 	r, files := testRepoWith(t, map[string]string{
-		"site/.mt.json":      `{"services":[{"type":"github","repo":"a/b"}]}`,
-		"site/.gitignore":           "*.log\nnode_modules/\n",
-		"site/index.html":           "x",
-		"site/debug.log":            "x",
-		"site/node_modules/a.js":    "x",
-		"site/docs/.mt.json": `{"purpose":"docs"}`,
-		"site/docs/a.md":            "x",
-		"other/a.md":                "x",
+		"site/.mt.json":          `{"services":[{"type":"github","repo":"a/b"}]}`,
+		"site/.gitignore":        "*.log\nnode_modules/\n",
+		"site/index.html":        "x",
+		"site/debug.log":         "x",
+		"site/node_modules/a.js": "x",
+		"site/docs/.mt.json":     `{"purpose":"docs"}`,
+		"site/docs/a.md":         "x",
+		"other/a.md":             "x",
 	})
 	send, skip, err := r.repoFiles(t.Context(), files, "site/")
 	if err != nil {

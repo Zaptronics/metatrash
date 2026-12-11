@@ -162,7 +162,8 @@ func (q *doclingQueue) pair(ctx context.Context, r *repository, v VirtualInfo, p
 		if len(figures) > 0 {
 			pageText = pageFigures(text, stem)
 		}
-		body := doclingPairLink(name, doclingFormats[f.Virtual.Type].label) + pageText
+		// 0.134.0: front matter says where the page came from (converted_pages.go).
+		body := convertedFrontMatter(assetsFolderName+"/"+name, q.converterName(), time.Now(), pageText) + pageText
 		if int64(len(body)) > r.limits.MaxFileBytes {
 			outcomes = append(outcomes, pairOutcome{path: p, why: "its Markdown is larger than a file in this space may be"})
 			continue
@@ -186,6 +187,12 @@ func (q *doclingQueue) pair(ctx context.Context, r *repository, v VirtualInfo, p
 			return outcomes, err
 		}
 		head = written.(WriteResult).NewState
+		// Links that reached the upload now reach its page (0.134.0).
+		if moved, _, err := r.redirectLinks(ctx, head, p, page, github); err != nil {
+			log.Printf("docling: space %s: links to %s left as they were: %v", r.id, path.Base(p), err)
+		} else {
+			head = moved
+		}
 		files[original], files[page] = f, record{}
 		outcomes = append(outcomes, pairOutcome{path: p, page: page, original: original})
 	}

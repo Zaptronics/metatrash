@@ -218,7 +218,7 @@ func opAbility(op, path, sqlText, method string) ability {
 			return abFolderSettings
 		}
 		return abWriteFiles
-	case "upload", "fromTemplate", "today", "import", "convert", "convertStatus", "pull", "push", "reviews":
+	case "upload", "fromTemplate", "today", "import", "convert", "convertStatus", "reconvert", "pull", "push", "reviews":
 		return abWriteFiles
 	case "move", "delete", "deleteFolder":
 		return abDeleteFiles
