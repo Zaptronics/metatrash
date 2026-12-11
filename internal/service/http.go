@@ -415,6 +415,17 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 		if r.Method == "POST" {
 			op = "today"
 		}
+	case "import":
+		// An Obsidian vault from a zip (0.131.0, obsidian_import.go).
+		allow = "POST"
+		if r.Method == "POST" {
+			op = "import"
+		}
+	case "vault-report":
+		// What to look at in an imported vault (0.131.0, vault_report.go).
+		if r.Method == "GET" {
+			op = "vaultReport"
+		}
 	case "query":
 		// A dashboard card's query (0.99.0): a read, sent as JSON.
 		allow = "POST"
@@ -563,7 +574,7 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 			return
 		}
 	}
-	write := op == "write" || op == "edit" || op == "append" || op == "move" || op == "delete" || op == "deleteFolder" || op == "pull" || op == "push" || op == "reviews" || op == "upload" || op == "configure" || op == "rerun" || op == "fromTemplate" || op == "today" || op == "convert" || op == "table_lock" || op == "manage_database" || op == "execute_sql" && sqlNeedsWrite(sqlText) || op == "publishing" && r.Method == "POST"
+	write := op == "write" || op == "edit" || op == "append" || op == "move" || op == "delete" || op == "deleteFolder" || op == "pull" || op == "push" || op == "reviews" || op == "upload" || op == "configure" || op == "rerun" || op == "fromTemplate" || op == "today" || op == "import" || op == "convert" || op == "table_lock" || op == "manage_database" || op == "execute_sql" && sqlNeedsWrite(sqlText) || op == "publishing" && r.Method == "POST"
 	repo, space, err := access(write)
 	if err != nil {
 		var p *Error
@@ -655,6 +666,12 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 		return
 	case "today":
 		h.serveToday(w, r, repo, space)
+		return
+	case "import":
+		h.serveImport(w, r, repo, space)
+		return
+	case "vaultReport":
+		h.serveVaultReport(w, r, repo, space)
 		return
 	}
 	in, err := parseQuery(r.URL.RawQuery, op)

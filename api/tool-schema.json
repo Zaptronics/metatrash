@@ -2167,6 +2167,18 @@
       "body": ["template", "folder", "name", "ifInState", "today", "now"],
       "note": "A new file from a template (0.103.0): template is a .md file of the space (left out: the folder's defaultTemplate); folder ends in / (\"\" for the top); without name the template's newName names it, numbered when taken. Answers 201 with the write result."
     },
+    "importVault": {
+      "method": "POST",
+      "path": "/api/v1/spaces/{space}/import",
+      "query": ["folder"],
+      "note": "An Obsidian vault from a zip (0.131.0): the body is the zip (application/zip, at most 100 MB; send a bigger vault in several zips). Files keep their places under folder (ends in /, \"\" for the top); .obsidian/, .trash/, other hidden files and zip litter are left out; nothing already there is replaced. Text files become ordinary files, others virtual files, unconverted. One commit. Answers {space, folder, oldState, newState, imported, notes, attachments, skipped: [{path, why, reason}]}, 201 when it added files."
+    },
+    "vaultReport": {
+      "method": "GET",
+      "path": "/api/v1/spaces/{space}/vault-report",
+      "query": ["folder"],
+      "note": "What to look at in a folder holding an Obsidian vault (0.131.0): {folder, notes, otherFiles, obsidianFolders, unresolved: [{file, link}] (up to 1000), unresolvedCount, unsupported: [{kind, files, count}]} with kinds canvas, base, excalidraw, kanban, dataview, tasks, query, templater, templateWords."
+    },
     "edit": {
       "method": "POST",
       "path": "/api/v1/spaces/{space}/edit",

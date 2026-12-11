@@ -1,0 +1,88 @@
+{
+  "about": "Obsidian release D (Core 0.131.0, Viewer 0.88.0). skip: what an import leaves out of a vault's zip, by path inside the zip (Go vaultSkip, Viewer vaultZip.ts vaultSkip). reports: what a vault check finds in a folder (Go buildVaultReport, desktop vault.rs vault_report). Every file in files is the whole space; only Markdown files have text.",
+  "skip": [
+    {"path": "Note.md", "skip": ""},
+    {"path": "Projects/Alpha.md", "skip": ""},
+    {"path": "attachments/pic.png", "skip": ""},
+    {"path": "Board.canvas", "skip": ""},
+    {"path": ".obsidian/app.json", "skip": "obsidian"},
+    {"path": ".obsidian/plugins/dataview/main.js", "skip": "obsidian"},
+    {"path": "Vault/.obsidian/workspace.json", "skip": "obsidian"},
+    {"path": "Vault/.OBSIDIAN/app.json", "skip": "obsidian"},
+    {"path": ".trash/Old note.md", "skip": "trash"},
+    {"path": "Vault/.trash/pic.png", "skip": "trash"},
+    {"path": "__MACOSX/Vault/._Note.md", "skip": "junk"},
+    {"path": "Vault/.DS_Store", "skip": "junk"},
+    {"path": "Vault/Thumbs.db", "skip": "junk"},
+    {"path": "Vault/desktop.ini", "skip": "junk"},
+    {"path": "Vault/._Note.md", "skip": "junk"},
+    {"path": ".git/config", "skip": "hidden"},
+    {"path": "Vault/.github/workflows/x.yml", "skip": "hidden"},
+    {"path": "Vault/.hidden.md", "skip": "hidden"},
+    {"path": "Vault/a.b/c.md", "skip": ""}
+  ],
+  "reports": [
+    {
+      "name": "links that reach files, and ones that don't",
+      "folder": "Vault/",
+      "files": {
+        "Vault/Home.md": "# Home\n\n[[Projects/Alpha]] and [[Beta]] and [[Gamma]].\n\n![[pic.png]] ![[missing.png]]\n\n[Alpha](Projects/Alpha.md) [Up](../Outside.md) [Gone](Gone.md) [Web](https://example.com) [Here](#heading)\n\n[[#Heading in this note]] [[Alpha#Section|shown]]\n",
+        "Vault/Projects/Alpha.md": "---\naliases: [First project]\n---\n# Alpha\n\n[[First project]] [[Home]] [Home](../Home.md) [Folder](../Projects/)\n",
+        "Vault/Projects/Beta.md": "Beta links to `[[Not a link]]` and\n\n```\n[[Not a link either]]\n```\n",
+        "Vault/attachments/pic.png": null,
+        "Outside.md": "outside the vault\n",
+        "Vault/.obsidian/app.json": null,
+        "Vault/.trash/Gamma.md": "deleted\n",
+        "Vault/AGENTS.md": "# Agent instructions\n",
+        "Vault/.metatrash.json": null,
+        "Vault/Obsidian import report.md": "[[Nowhere]]\n"
+      },
+      "expect": {
+        "notes": 3,
+        "otherFiles": 1,
+        "obsidianFolders": [".obsidian/", ".trash/"],
+        "unresolved": [
+          {"file": "Vault/Home.md", "link": "Gamma"},
+          {"file": "Vault/Home.md", "link": "missing.png"},
+          {"file": "Vault/Home.md", "link": "Gone.md"}
+        ],
+        "unsupported": []
+      }
+    },
+    {
+      "name": "features Collumii doesn't show as Obsidian does",
+      "folder": "",
+      "files": {
+        "Board.canvas": null,
+        "Books.base": null,
+        "Drawing.excalidraw.md": "---\nexcalidraw-plugin: parsed\n---\n# Text Elements\n",
+        "Sketch.md": "---\nexcalidraw-plugin: raw\n---\n",
+        "Tasks board.md": "---\nkanban-plugin: basic\n---\n## Todo\n",
+        "Reading.md": "```dataview\nTABLE author FROM #book\n```\n\n~~~dataviewjs\ndv.list()\n~~~\n",
+        "Todo.md": "```tasks\nnot done\n```\n",
+        "Search.md": "```query\ntag:#book\n```\n",
+        "Templates/Daily.md": "# <% tp.date.now() %>\n\nCreated {{date:YYYY-MM-DD}} at {{time}}: {{title}}\n",
+        "Templates/Plain.md": "Hello {{date}}\n",
+        "Code.md": "```js\n// {{date}} <% x %> inside code\n```\n",
+        "Fine.md": "{{@today:YYYY-MM-DD}} is Collumii's own date\n"
+      },
+      "expect": {
+        "notes": 10,
+        "otherFiles": 2,
+        "obsidianFolders": [],
+        "unresolved": [],
+        "unsupported": [
+          {"kind": "canvas", "files": ["Board.canvas"]},
+          {"kind": "base", "files": ["Books.base"]},
+          {"kind": "excalidraw", "files": ["Drawing.excalidraw.md", "Sketch.md"]},
+          {"kind": "kanban", "files": ["Tasks board.md"]},
+          {"kind": "dataview", "files": ["Reading.md"]},
+          {"kind": "tasks", "files": ["Todo.md"]},
+          {"kind": "query", "files": ["Search.md"]},
+          {"kind": "templater", "files": ["Templates/Daily.md"]},
+          {"kind": "templateWords", "files": ["Templates/Daily.md", "Templates/Plain.md"]}
+        ]
+      }
+    }
+  ]
+}

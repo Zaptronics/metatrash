@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.131.0 - Import an Obsidian vault from a zip, and check a vault folder (2026-12-11)
+
+Obsidian parity release D, the Core part (build plan "Obsidian parity: build plan"), with Slate Viewer 0.88.0 (Import from Obsidian, Check Folder as Obsidian Vault). Tier: Core (bringing your own notes into your own instance is a personal need). In Company 0.96.120; 0.128.0 stays for rename release 2.
+
+- **`import`** (POST `.../import?folder=`, new; `obsidian_import.go`): a vault as a zip body (at most 100 MB; Slate Viewer splits bigger ones into several zips of whole files). Files keep their places under `folder`; `.obsidian/`, `.trash/`, other hidden names and zip litter are left out; nothing already there is replaced (capitals ignored), so a zip sent again adds only what is missing. Text becomes ordinary files, everything else virtual files, never converted. Locks, file-name rules and the space's limits apply; GitHub folders are refused; at most 1 GB unpacked per zip. One commit. Answers `{imported, notes, attachments, skipped: [{path, why, reason}], oldState, newState}`, 201 when it added files.
+- **`vault-report`** (GET `.../vault-report?folder=`, new; `vault_report.go`): counts, Obsidian's own folders found, links that reach no file (wiki links and embeds through the links index's resolver; Markdown links), and files using canvas, base, Excalidraw, Kanban, Dataview, Tasks or query blocks, Templater or Obsidian's `{{date}}`/`{{time}}`/`{{title}}`.
+- Shared fixture `internal/service/testdata/obsidian-vault.json` (Go, Slate Viewer TypeScript and Rust). Tool schema restMappings `importVault`, `vaultReport`.
+- Tests: `TestVaultSkipFixture`, `TestVaultReportFixture`, `TestVaultEntryName`, `TestImportVaultOverREST`; `go test ./...` passes (database tests run in CI). No database, grant or config change. See docs/release-0.131.0.md.
+
 ## 0.130.1 - Newer golang.org/x/net and x/text (govulncheck) (2026-12-10)
 
 0.130.0 was tagged but its release stopped at the new govulncheck job: Core calls two known vulnerabilities. GO-2026-6860 (quadratic time coalescing text nodes in `golang.org/x/net/html`, reached from `htmlToMarkdown`) is fixed in x/net v0.62.0, and GO-2026-5970 (an infinite loop on invalid input in `golang.org/x/text`, reached from `legacySlug`'s `norm.Form.String`) in x/text v0.39.0. go.mod now has x/net v0.62.0 and x/text v0.43.0 (which that x/net needs; x/text is a direct dependency now), x/sync v0.24.0 and x/sys v0.49.0, and its language version is 1.26.0 (x/net v0.62.0 asks for it; the toolchain stays go1.27.5). Otherwise the same as 0.130.0. Claude built, vetted and ran `go test ./...` with Go 1.27.5. See docs/release-0.130.1.md.

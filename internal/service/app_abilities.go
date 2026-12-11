@@ -211,14 +211,14 @@ func needAbility(ctx context.Context, a ability) error {
 // (writeSQL, checkLocks).
 func opAbility(op, path, sqlText, method string) ability {
 	switch op {
-	case "read", "list", "history", "links", "find", "tags", "search", "export", "activity", "pending", "notices", "acknowledgements", "submissions", "submit", "email", "recent":
+	case "read", "list", "history", "links", "find", "tags", "vaultReport", "search", "export", "activity", "pending", "notices", "acknowledgements", "submissions", "submit", "email", "recent":
 		return abReadFiles
 	case "write", "edit", "append":
 		if isFolderConfig(path) {
 			return abFolderSettings
 		}
 		return abWriteFiles
-	case "upload", "fromTemplate", "today", "convert", "convertStatus", "pull", "push", "reviews":
+	case "upload", "fromTemplate", "today", "import", "convert", "convertStatus", "pull", "push", "reviews":
 		return abWriteFiles
 	case "move", "delete", "deleteFolder":
 		return abDeleteFiles
