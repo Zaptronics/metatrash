@@ -67,7 +67,7 @@ func TestSiteSessionPickerFieldsAgainstDatabase(t *testing.T) {
 		t.Fatalf("refused logouts signed out: %v", out)
 	}
 	res := siteCall(w, "POST", "/api/v1/site/logout", "", memberSession, memberCSRF)
-	if res.Code != 204 || !strings.Contains(res.Header().Get("Set-Cookie"), sessionCookie+"=;") {
+	if res.Code != 204 || !strings.Contains(strings.Join(res.Header().Values("Set-Cookie"), "\n"), sessionCookie+"=;") {
 		t.Fatalf("logout: %d %v %s", res.Code, res.Header(), res.Body)
 	}
 	if out := siteJSON(t, siteCall(w, "GET", "/api/v1/site/session", "", memberSession, "")); out["signedIn"] != false {
