@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.138.1 - mtsync program test passes on Windows (2026-12-12)
+
+Thread "Stay signed in as several accounts". Test-only fix; no change to the server or mtsync. **On top of 0.138.0**, which was tagged but failed Core CI on the Windows runner.
+
+- `TestProgramsStayOnlineOnly` wrote `tools/setup.exe.`, a name Windows cannot create, so mtsync (correctly) reported it as un-syncable on that computer and the test failed. It now uses `tools/Setup.EXE`; trailing dots and spaces stay covered by `TestFileTypes`.
+
 ## 0.138.0 - When files last changed, for sorting by date (2026-12-12)
 
 Thread "Build Obsidian release G". Tier: Core (sorting your own notes by date). With Slate 0.38.0 and Slate Viewer 0.94.0, in Company 0.96.126. **On top of 0.137.0**.

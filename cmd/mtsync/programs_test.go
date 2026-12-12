@@ -5,11 +5,11 @@ import "testing"
 func TestProgramsStayOnlineOnly(t *testing.T) {
 	server, _ := testSpace(t)
 	h := newHarness(t, server, "writer", t.TempDir())
-	h.agentWrite("tools/setup.exe.", "MZ not really\n")
+	h.agentWrite("tools/Setup.EXE", "MZ not really\n")
 	h.agentWrite("tools/invoice.lnk", "shortcut\n")
 	h.agentWrite("tools/build.ps1", "Write-Host hi\n")
 	h.sync()
-	for _, name := range []string{"tools/invoice.lnk", "tools/setup.exe."} {
+	for _, name := range []string{"tools/invoice.lnk", "tools/Setup.EXE"} {
 		if _, ok := h.localText(name); ok {
 			t.Fatalf("%s was downloaded", name)
 		}
