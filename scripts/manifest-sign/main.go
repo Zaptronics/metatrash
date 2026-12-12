@@ -2,10 +2,11 @@
 // release workflow from one anybody with write access to the repository uploaded (security
 // audit 2026-12-03 F-03: macOS and Linux have no Authenticode to fall back on).
 //
-//	go run ./scripts/manifest-sign new
+//	go run ./scripts/manifest-sign new [PUBLICFILE]
 //	    makes a key pair: the private key (base64 Ed25519 seed) on stdout, for
-//	    `gh secret set MTSYNC_MANIFEST_KEY --env release`, and the public key on stderr,
-//	    for Slate Viewer's MANIFEST_KEYS. Nothing is written to disk.
+//	    `gh secret set MTSYNC_MANIFEST_KEY --env release`, and the public key on stderr
+//	    (and in PUBLICFILE when given), for Slate Viewer's MANIFEST_KEYS. The private key is
+//	    never written to disk.
 //	go run ./scripts/manifest-sign sign FILE
 //	    writes FILE.sig (base64 Ed25519 signature of FILE's exact bytes) with the private key
 //	    in $MTSYNC_MANIFEST_KEY. Fails when the key is missing, so a release is never
@@ -33,13 +34,19 @@ func main() {
 
 func run(args []string) error {
 	switch {
-	case len(args) == 1 && args[0] == "new":
+	case (len(args) == 1 || len(args) == 2) && args[0] == "new":
 		pub, priv, err := ed25519.GenerateKey(rand.Reader)
 		if err != nil {
 			return err
 		}
+		public := base64.StdEncoding.EncodeToString(pub)
+		if len(args) == 2 {
+			if err := os.WriteFile(args[1], []byte(public+"\n"), 0o644); err != nil {
+				return err
+			}
+		}
 		fmt.Println(base64.StdEncoding.EncodeToString(priv.Seed()))
-		fmt.Fprintln(os.Stderr, "public key (send this to Claude for Slate Viewer):", base64.StdEncoding.EncodeToString(pub))
+		fmt.Fprintln(os.Stderr, "public key (for Slate Viewer's MANIFEST_KEYS):", public)
 		return nil
 	case len(args) == 2 && args[0] == "sign":
 		seed, err := base64.StdEncoding.DecodeString(strings.TrimSpace(os.Getenv("MTSYNC_MANIFEST_KEY")))
@@ -57,7 +64,7 @@ func run(args []string) error {
 	case len(args) == 3 && args[0] == "verify":
 		return verify(args[1], args[2])
 	}
-	return errors.New("usage: manifest-sign new | sign FILE | verify FILE PUBLICKEY")
+	return errors.New("usage: manifest-sign new [PUBLICFILE] | sign FILE | verify FILE PUBLICKEY")
 }
 
 func verify(file, public string) error {
