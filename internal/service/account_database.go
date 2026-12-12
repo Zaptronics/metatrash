@@ -69,6 +69,10 @@ type accountDatabase struct {
 	working     bool
 	liveOnce    sync.Once
 	live        bool
+	// settings: the database keeps account settings (account_settings.go,
+	// 0.139.0), looked up once.
+	settingsOnce sync.Once
+	settings     bool
 }
 
 func readLimitedFile(path string, limit int64) ([]byte, error) {

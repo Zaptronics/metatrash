@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.139.0 - Settings kept with the account (2026-12-13)
+
+Thread "Fix findings from the 0.96.126 test run". Tier: Core (the same tools on every computer you sign in from). With Slate Viewer 0.96.0, in Company 0.96.127. **On top of 0.138.1**. Guide: [docs/release-0.139.0.md](docs/release-0.139.0.md).
+
+- **`GET/PUT /api/v1/site/settings`** (`account_settings.go`): small website settings kept with the signed-in account, any JSON up to 16 KiB under a name (at most 32 per account; `null` forgets one). Slate Viewer 0.96.0 keeps the tool layout there, so a new browser has it.
+- **Database**: new table `metatrash_account_settings` (`deploy/account-settings.sql`, additive, schema stays v25; also in `deploy/account-schema.sql`) and its grants (`deploy/account-grants.sql`). Until both are applied the routes answer 404 `settings_unavailable` and the website keeps settings in the browser. Deleting an account deletes its settings.
+- Tests: `TestAccountSettingsAgainstDatabase`.
+
 ## 0.138.1 - mtsync program test passes on Windows (2026-12-12)
 
 Thread "Stay signed in as several accounts". Test-only fix; no change to the server or mtsync. **On top of 0.138.0**, which was tagged but failed Core CI on the Windows runner.

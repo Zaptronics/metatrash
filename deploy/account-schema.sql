@@ -538,6 +538,17 @@ CREATE TABLE IF NOT EXISTS metatrash_live_updates (
 -- for existing databases; additive, so the schema version stays 25).
 ALTER TABLE metatrash_oauth_grant_spaces
     ADD COLUMN IF NOT EXISTS abilities SMALLINT UNSIGNED NULL;
+-- 0.139.0: settings kept with the account (also deploy/account-settings.sql for existing
+-- databases; additive, so the schema version stays 25).
+CREATE TABLE IF NOT EXISTS metatrash_account_settings (
+    user_id CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    name VARCHAR(40) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    data TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+    updated_at BIGINT NOT NULL,
+    PRIMARY KEY (user_id, name),
+    CONSTRAINT metatrash_account_settings_user FOREIGN KEY (user_id)
+        REFERENCES metatrash_users (user_id) ON DELETE RESTRICT ON UPDATE RESTRICT
+) ENGINE=InnoDB;
 INSERT INTO metatrash_account_meta VALUES (1,25,'empty');
 CREATE TABLE IF NOT EXISTS metatrash_schema_components (
  component VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,

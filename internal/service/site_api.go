@@ -251,6 +251,11 @@ func (h *httpAdapter) serveSiteAPI(w http.ResponseWriter, r *http.Request, clien
 		h.serveSiteAccount(w, r, user, signedIn, token, client, strings.TrimPrefix(rest, "account"))
 		return
 	}
+	if rest == "settings" {
+		// Settings kept with the account (0.139.0, account_settings.go).
+		h.serveAccountSettings(w, r, user, signedIn)
+		return
+	}
 	if rest == "working" {
 		// The person's unsaved files (0.119.0, working_files.go).
 		h.serveWorkingList(w, r, user, signedIn)

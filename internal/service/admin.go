@@ -780,6 +780,8 @@ var accountGrants = []string{
 	"metatrash_working_files SELECT", "metatrash_working_files INSERT", "metatrash_working_files DELETE",
 	"metatrash_working_files UPDATE (mode)", "metatrash_working_files UPDATE (base_state)", "metatrash_working_files UPDATE (base_text)", "metatrash_working_files UPDATE (text)",
 	"metatrash_working_files UPDATE (pending)", "metatrash_working_files UPDATE (conflict)", "metatrash_working_files UPDATE (note)", "metatrash_working_files UPDATE (dirty_since)", "metatrash_working_files UPDATE (updated_at)",
+	"metatrash_account_settings SELECT", "metatrash_account_settings INSERT", "metatrash_account_settings DELETE",
+	"metatrash_account_settings UPDATE (data)", "metatrash_account_settings UPDATE (updated_at)",
 }
 
 // checkPrivileges compares the login's privileges in this database with

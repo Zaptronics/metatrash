@@ -77,3 +77,6 @@ GRANT SELECT, INSERT, DELETE ON metatrash.metatrash_live_documents TO 'metatrash
 GRANT UPDATE (space_ref, crlf, base_state, base_text, text, text_version, version, pending, conflict, note, authors, dirty_since, updated_at)
     ON metatrash.metatrash_live_documents TO 'metatrash_accounts'@'localhost';
 GRANT SELECT, INSERT, DELETE ON metatrash.metatrash_live_updates TO 'metatrash_accounts'@'localhost';
+-- 0.139.0: account settings (after deploy/account-settings.sql adds the table).
+GRANT SELECT, INSERT, DELETE ON metatrash.metatrash_account_settings TO 'metatrash_accounts'@'localhost';
+GRANT UPDATE (data, updated_at) ON metatrash.metatrash_account_settings TO 'metatrash_accounts'@'localhost';
