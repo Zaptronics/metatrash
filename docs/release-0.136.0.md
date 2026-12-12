@@ -18,7 +18,7 @@ to disk, the public key goes to a file for Slate Viewer. Company 0.96.125's guid
 the public key into Slate Viewer's `MANIFEST_KEYS` (`src-tauri/src/updates.rs`) before Viewer 0.93.1 is tagged:
 
 ```powershell
-go run -C 'C:\Claude\zt\metatrash' ./scripts/manifest-sign new "$env:TEMP\mtsync-manifest.pub" | gh secret set MTSYNC_MANIFEST_KEY --env release --repo davezap/metatrash
+go run -C 'C:\Claude\zt\metatrash' ./scripts/manifest-sign new "$env:TEMP\mtsync-manifest.pub" | gh secret set MTSYNC_MANIFEST_KEY --env release --repo Zaptronics/metatrash
 ```
 
 **Database**: none. **Config**: none.
