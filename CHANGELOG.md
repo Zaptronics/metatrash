@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.137.0 - Stay signed in to several accounts in one browser (2026-12-12)
+
+Thread "Stay signed in as several accounts" (Dave 2026-12-12). Tier: Core (sessions and sign-in; one person running their own instance with a work and a home account needs it too). With Slate Viewer 0.94.0, in Company 0.96.126. **On top of 0.136.0**.
+
+- **Several accounts per browser** (`browser_accounts.go`): like Google, signing in to another account no longer signs the first one out. Up to 5 accounts per browser; each keeps its own ordinary session (own ten-minute confirm, own row on Security, own expiry, own organisation sign-in checks). The session cookie still holds the account the pages use; the new `__Host-metatrash-accounts` cookie (HttpOnly, Secure, SameSite=Strict) holds the others' tokens, most recently used first. Switching swaps a token between the two cookies and changes nothing on the server. Signing in to an account already signed in here replaces its older session; a sixth account signs out the one used longest ago. Listing accounts doesn't count as using them, so idle ones still expire.
+- **Site API**: `GET /api/v1/site/session` adds `accounts` (the other accounts signed in here: `account`, `email`) and `maxAccounts`; if the account in use ended while others are still signed in, it takes the one used most recently. `POST /api/v1/site/accounts/switch` and `/accounts/signout` with `{"account": name}` switch to, or sign out of, one account (signing out of the one in use hands over to the one used just before). `POST /api/v1/site/logout` and the `/logout` form now sign out **every** account in the browser, so a shared computer is left signed out.
+- **Another tab switched**: a write from a page of an account that is still signed in here, after another tab switched, answers `409 account_switched` ("You switched to ... in another tab. Reload this page ...") instead of "The page is out of date".
+- **Add another account**: `GET /login/another` is the sign-in page while signed in, saying the account in use stays signed in. The code page for another address says the same instead of "signs it in ... instead".
+- **Extensions**: `extension.BrowserSessions.StartSession(w, r, token)` (implemented by the HTTP a handler gets) starts a session the same way, for Microsoft and Google sign-in. When the request comes back from the identity provider's site it carries none of the browser's Strict cookies, so the session waits in `__Host-metatrash-adding` (Strict, 5 minutes) and the next request from this site adds it beside the accounts already signed in (before this, such a sign-in replaced the browser's session cookie and left the old session running until it expired).
+- Tests: `TestBrowserAccounts`, `TestSignInFromAnotherSiteKeepsAccounts`; `TestCrossSiteLinkAndSwitchingAccounts` now expects the first account to stay signed in.
+- No database, grant or config change.
+
 ## 0.136.0 - Security sweep leftovers: mail budgets, mtsync keeps programs online, pinned CI (2026-12-12)
 
 Thread "Sweep source and infrastructure for security issues" (security sweep 2026-12-10, audit 2026-12-03 leftovers). Tier: Core (each protects one person running their own instance). With Slate 0.37.1 and Slate Viewer 0.93.1, in Company 0.96.125. **On top of 0.135.0**.

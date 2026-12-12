@@ -102,8 +102,13 @@ func TestCrossSiteLinkAndSwitchingAccounts(t *testing.T) {
 	if user, ok, _ := s.accounts.currentUser(t.Context(), guest.Value); !ok || user.Email != "guest@example.com" {
 		t.Fatalf("switched to %q", user.Email)
 	}
-	if _, ok, _ := s.accounts.currentUser(t.Context(), owner.Value); ok {
-		t.Fatal("previous session still signed in after switching")
+	// The owner stays signed in among the browser's other accounts
+	// (0.137.0): the accounts cookie holds its session.
+	if _, ok, _ := s.accounts.currentUser(t.Context(), owner.Value); !ok {
+		t.Fatal("previous session signed out by signing in to another account")
+	}
+	if others := cookie(w, accountsCookie); others == nil || others.Value != owner.Value || !others.HttpOnly || !others.Secure || others.SameSite != http.SameSiteStrictMode {
+		t.Fatalf("accounts cookie: %+v", others)
 	}
 }
 

@@ -130,6 +130,9 @@ func (x extensionHTTP) User() extension.User          { return x.user }
 func (x extensionHTTP) Session() string               { return x.session }
 func (x extensionHTTP) SessionCookie() string         { return x.h.sessionCookieName() }
 func (x extensionHTTP) NoticeCookie() string          { return x.h.noticeCookieName() }
+func (x extensionHTTP) StartSession(w http.ResponseWriter, r *http.Request, token string) {
+	x.h.startSession(w, r, token)
+}
 func (x extensionHTTP) FrontendEntry(name string) *extension.AssetEntry {
 	b := x.h.frontendEntry(name)
 	if b == nil {

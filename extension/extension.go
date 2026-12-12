@@ -124,6 +124,16 @@ type HTTP interface {
 	RenderMessage(http.ResponseWriter, int, string, string, string, string)
 	DecodeJSON(io.Reader, any) error
 }
+
+// BrowserSessions is also implemented by the HTTP a handler gets (Core
+// 0.137.0): StartSession makes token, from IssueSession, the session the
+// browser's pages use. The account signed in before stays signed in among
+// the browser's other accounts, so the account menu can switch back, and
+// an older session of token's own account ends. Use it in place of setting
+// SessionCookie and ending the previous session.
+type BrowserSessions interface {
+	StartSession(http.ResponseWriter, *http.Request, string)
+}
 type Handler func(http.ResponseWriter, *http.Request, HTTP)
 type Route struct {
 	Path, Method string

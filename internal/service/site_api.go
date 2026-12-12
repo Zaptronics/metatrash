@@ -94,6 +94,11 @@ type siteSession struct {
 	// DocsSpace is that space's owner/slug (0.111.1), so the space picker
 	// can keep the docs under Help and out of the spaces people visited.
 	DocsSpace string `json:"docsSpace,omitempty"`
+	// Accounts are the other accounts signed in in this browser, which the
+	// account menu switches to (0.137.0); MaxAccounts is how many accounts
+	// one browser may hold, this one included.
+	Accounts    []browserAccount `json:"accounts"`
+	MaxAccounts int              `json:"maxAccounts,omitempty"`
 }
 
 func (h *httpAdapter) siteCSRF(token string) string {
@@ -142,6 +147,23 @@ func (h *httpAdapter) serveSiteAPI(w http.ResponseWriter, r *http.Request, clien
 		sendError(w, problem(503, "unavailable", "Your account is temporarily unavailable."))
 		return
 	}
+	// The account in use ended (signed out in another tab, expired) while
+	// others are still signed in here: the page's next look at the session
+	// takes the one used most recently, as signing that account out would.
+	if !signedIn && read && strings.TrimPrefix(r.URL.Path, "/api/v1/site/") == "session" {
+		lookup, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+		others, _ := h.liveOthers(lookup, r, token)
+		cancel()
+		if len(others) > 0 {
+			token, user, signedIn = others[0].token, others[0].user, true
+			accountCookie(w, h.sessionCookieName(), token, int(sessionMaxLifetime/time.Second))
+			rest := make([]string, 0, len(others)-1)
+			for _, o := range others[1:] {
+				rest = append(rest, o.token)
+			}
+			h.setOtherTokens(w, rest)
+		}
+	}
 	limitKey := "site:" + client
 	if signedIn {
 		limitKey = "site:user:" + user.ID
@@ -157,9 +179,12 @@ func (h *httpAdapter) serveSiteAPI(w http.ResponseWriter, r *http.Request, clien
 	// card's POST .../sql is the same (0.114.0): signed out, a change is
 	// still refused, by the write access its SQL needs.
 	readingPost := r.Method == http.MethodPost && (strings.HasSuffix(r.URL.Path, "/query") || strings.HasSuffix(r.URL.Path, "/sql"))
+	// Switching to or signing out of another account of this browser works
+	// signed out too (the Origin checks above stand in for CSRF there).
+	browserAccounts := strings.HasPrefix(r.URL.Path, "/api/v1/site/accounts/")
 	if !read {
 		if !signedIn {
-			if !readingPost {
+			if !readingPost && !browserAccounts {
 				message := "Sign in to change files."
 				if strings.HasSuffix(r.URL.Path, "/notices") {
 					message = "Sign in to acknowledge this notice."
@@ -168,6 +193,10 @@ func (h *httpAdapter) serveSiteAPI(w http.ResponseWriter, r *http.Request, clien
 				return
 			}
 		} else if !hmac.Equal([]byte(r.Header.Get(siteCSRFHeader)), []byte(h.siteCSRF(token))) {
+			if h.switchedElsewhere(r, token) {
+				sendError(w, problem(409, "account_switched", "You switched to "+accountName(user)+" in another tab. Reload this page to carry on as "+accountName(user)+"."))
+				return
+			}
 			sendError(w, problem(403, "forbidden", "The page is out of date. Reload it and try again."))
 			return
 		}
@@ -189,6 +218,14 @@ func (h *httpAdapter) serveSiteAPI(w http.ResponseWriter, r *http.Request, clien
 			sendError(w, err)
 			return
 		}
+		// The browser's other signed-in accounts, for the account menu.
+		value.Accounts = []browserAccount{}
+		if others, err := h.liveOthers(r.Context(), r, token); err == nil {
+			for _, o := range others {
+				value.Accounts = append(value.Accounts, browserAccount{Account: accountName(o.user), Email: o.user.Email})
+			}
+		}
+		value.MaxAccounts = maxBrowserAccounts
 		sendJSON(w, 200, value)
 		return
 	}
@@ -200,8 +237,14 @@ func (h *httpAdapter) serveSiteAPI(w http.ResponseWriter, r *http.Request, clien
 			sendError(w, problem(405, "invalid_request", "Use POST."))
 			return
 		}
-		h.service.accounts.signOut(w, cookieToken(r, loginCookie), token)
+		// Sign out means every account signed in in this browser, as on
+		// Google: a shared computer is left signed out (0.137.0).
+		h.signOutAll(w, r, cookieToken(r, loginCookie), token)
 		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if browserAccounts {
+		h.serveBrowserAccounts(w, r, user, signedIn, token, strings.TrimPrefix(rest, "accounts/"))
 		return
 	}
 	if rest == "account" || strings.HasPrefix(rest, "account/") {

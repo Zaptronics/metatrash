@@ -64,6 +64,11 @@ type loginView struct {
 	// for another address waits: entering it switches accounts.
 	SignedInAs string
 	Notice     string
+	// Adding is the sign-in page for another account while SignedInAs
+	// stays signed in (/login/another, 0.137.0); Full says this browser
+	// already holds maxBrowserAccounts accounts, so signing in once more
+	// signs out the one used longest ago.
+	Adding, Full bool
 }
 
 func accountCookie(w http.ResponseWriter, name, value string, age int) {
@@ -231,7 +236,7 @@ func (a *accounts) loginPage(browser string) loginView {
 func (h *httpAdapter) serveAccounts(w http.ResponseWriter, r *http.Request, client string) bool {
 	path := r.URL.Path
 	oldPage := accountPages[path] || settingsAddress(path) != ""
-	if !oldPage && path != "/login" && !loginPosts[path] && h.extensionLogin(path) == nil && path != "/logout" {
+	if !oldPage && path != "/login" && path != "/login/another" && !loginPosts[path] && h.extensionLogin(path) == nil && path != "/logout" {
 		return false
 	}
 	loginCookie, sessionCookie := loginCookie, sessionCookie
@@ -268,7 +273,7 @@ func (h *httpAdapter) serveAccounts(w http.ResponseWriter, r *http.Request, clie
 		sendError(w, invalid("Account routes do not accept query parameters."))
 		return true
 	}
-	if path == "/login" || oldPage {
+	if path == "/login" || path == "/login/another" || oldPage {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			w.Header().Set("Allow", "GET, HEAD")
 			sendError(w, problem(405, "invalid_request", "Use GET or HEAD."))
@@ -299,6 +304,24 @@ func (h *httpAdapter) serveAccounts(w http.ResponseWriter, r *http.Request, clie
 			return true
 		}
 		browser := cookieToken(r, loginCookie)
+		if signedIn && path == "/login/another" {
+			// Add another account (the account menu): the sign-in page,
+			// with the account in use staying signed in (0.137.0).
+			others := len(h.otherTokens(r, session))
+			if browser == "" {
+				var err error
+				if browser, err = randomHex(32); err != nil {
+					sendError(w, err)
+					return true
+				}
+			}
+			accountCookie(w, loginCookie, browser, 1200)
+			page := a.loginPage(browser)
+			page.SignedInAs, page.Adding = user.Email, true
+			page.Full = others+1 >= maxBrowserAccounts
+			h.renderLogin(w, r, 200, page)
+			return true
+		}
 		if signedIn {
 			// A code was sent for another address from this signed-in
 			// browser: show where to enter it, saying that it switches
@@ -428,7 +451,7 @@ func (h *httpAdapter) serveAccounts(w http.ResponseWriter, r *http.Request, clie
 		return true
 	}
 	if path == "/logout" {
-		a.signOut(w, browser, session)
+		h.signOutAll(w, r, browser, session)
 		http.Redirect(w, r, h.basePath+"/login", http.StatusSeeOther)
 		return true
 	}
@@ -559,11 +582,11 @@ func (h *httpAdapter) serveAccounts(w http.ResponseWriter, r *http.Request, clie
 		}
 	}
 	note("ok")
-	// Revoke this browser's previous session when replacing it.
-	a.endSession(session)
-	// The cookie lasts as long as the session can; the server ends it sooner
-	// when it isn't used (sessionLifetime).
-	accountCookie(w, sessionCookie, token, int(sessionMaxLifetime/time.Second))
+	// The account signed in before stays signed in among this browser's
+	// other accounts (0.137.0, browser_accounts.go). The cookie lasts as
+	// long as the session can; the server ends it sooner when it isn't used
+	// (sessionLifetime).
+	h.keepSignedIn(w, r, token, session)
 	accountCookie(w, loginCookie, "", -1)
 	h.afterSignIn(w, r)
 	return true

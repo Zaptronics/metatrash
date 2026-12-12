@@ -207,6 +207,11 @@ func (h *httpAdapter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		sendError(w, invalid("Credentials belong in the Authorization header, never in the URL."))
 		return
 	}
+	// A sign-in that came back from another site (Microsoft, Google) left
+	// its session waiting (0.137.0): the first request from this site, which
+	// carries the browser's Strict cookies, keeps the account signed in
+	// before beside it.
+	r = h.takeWaitingSession(w, r)
 	// Go resolves the public module directly from its canonical repository.
 	if r.URL.Path == "/metatrash" && r.URL.RawQuery == "go-get=1" && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")

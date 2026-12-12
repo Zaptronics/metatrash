@@ -16,7 +16,7 @@
 <div class="auth-head"><h1>Check your email.</h1><p>We’ve sent a six-digit code to <strong class="account-email">{{.Email}}</strong>.</p></div>
 {{if .Message}}<p class="problem" role="alert">{{.Message}}</p>{{end}}
 {{if .Notice}}<p class="note" role="status">{{.Notice}}</p>{{end}}
-{{if .SignedInAs}}<p class="note" role="status" data-signed-in-as>This browser is signed in as <strong class="account-email">{{.SignedInAs}}</strong>. Entering the code signs it in as <strong class="account-email">{{.Email}}</strong> instead. <a href="{{.BasePath}}/account">Stay signed in as {{.SignedInAs}}</a></p>{{end}}
+{{if .SignedInAs}}<p class="note" role="status" data-signed-in-as>This browser is signed in as <strong class="account-email">{{.SignedInAs}}</strong>. Entering the code signs in <strong class="account-email">{{.Email}}</strong> as well, and {{.SignedInAs}} stays signed in: switch between them from your account menu. <a href="{{.BasePath}}/account">Go back to {{.SignedInAs}}</a></p>{{end}}
 <form method="post" action="{{.BasePath}}/login/verify"><input type="hidden" name="csrf" value="{{.CSRF}}"><label for="code">Login code</label><input id="code" class="code-input" name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="one-time-code" placeholder="000000" required autofocus><button class="btn primary block" type="submit">Verify and sign in</button></form>
 <p class="hint">Enter it within ten minutes. Check your spam folder if it hasn’t arrived.</p>
 <div class="after-code">
@@ -25,9 +25,10 @@
 <form class="try-another" method="post" action="{{.BasePath}}/login/restart"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="link-button" type="submit">Try another way</button> <span class="hint">Use a passkey, an authenticator app, a recovery code or another email address.</span></form>
 </div>
 {{else}}
-{{if .Waiting}}{{with index .Waiting 0}}<div class="auth-head"><h1>Finish signing in with {{.Provider}}</h1><p>One more step, the first time only.</p></div>{{end}}{{else}}<div class="auth-head"><h1>Sign in or register</h1><p>A space of your own. No password needed.</p></div>{{end}}
+{{if .Waiting}}{{with index .Waiting 0}}<div class="auth-head"><h1>Finish signing in with {{.Provider}}</h1><p>One more step, the first time only.</p></div>{{end}}{{else if .Adding}}<div class="auth-head"><h1>Add another account</h1><p>Stay signed in to both and switch in a click.</p></div>{{else}}<div class="auth-head"><h1>Sign in or register</h1><p>A space of your own. No password needed.</p></div>{{end}}
 {{if .Message}}<p class="problem" role="alert">{{.Message}}</p>{{end}}
 {{if .Notice}}<p class="note" role="status">{{.Notice}}</p>{{end}}
+{{if .Adding}}<p class="note" role="status" data-adding-account>You’re signed in as <strong class="account-email">{{.SignedInAs}}</strong>, and you stay signed in. Sign in to another account here, then switch between them from your account menu. {{if .Full}}This browser already has the most accounts it can hold, so signing in again signs out the one you used longest ago. {{end}}<a href="{{.BasePath}}/account">Go back to {{.SignedInAs}}</a></p>{{end}}
 {{if .ForgetPasskey}}<div hidden data-passkey-forget="{{.ForgetPasskey}}" data-rp-id="{{.PasskeyRPID}}"></div>{{end}}
 {{range .Waiting}}<div class="note waiting" role="status"><p>{{.Provider}} says you are <strong class="account-email">{{.Label}}</strong>. Before Metatrash lets a {{.Provider}} account sign you in, you confirm your email address once: choose <strong>Email me a code</strong> below and enter the code we send.</p><p>If you already have a Metatrash account with that address, the code signs you in to it. If you don’t, it creates your account. Then choose <strong>Link this {{.Provider}} account</strong>, and from then on {{.Provider}} alone signs you in.</p></div>{{end}}
 {{if or .LoginPasskey .Providers}}<div class="quick">
