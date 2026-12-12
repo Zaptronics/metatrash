@@ -269,5 +269,10 @@ type Write struct {
 	// SpaceBytes is what the space takes up before the change, as last
 	// measured (Core 0.108.0): set for a solo space, 0 otherwise.
 	SpaceBytes int64
+	// Settings is true when the change edits, moves or deletes a folder's
+	// settings file (.mt.json, .metatrash.json), which holds its locks,
+	// access and actions (Core 0.136.0). A new folder's first settings file
+	// doesn't count.
+	Settings bool
 }
 type Module func(Host) (Hooks, error)

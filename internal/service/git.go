@@ -58,7 +58,7 @@ type repository struct {
 	// writeGate, when set, may refuse a change before it is committed
 	// (owned spaces, billing_gates.go): what its new objects take up, and
 	// whether it only removes files.
-	writeGate func(ctx context.Context, bytes int64, onlyRemoves bool) error
+	writeGate func(ctx context.Context, bytes int64, onlyRemoves, settings bool) error
 	// usage is what the space takes up (owned spaces, storage.go).
 	usage spaceUsage
 	quota repositoryBytes
@@ -433,7 +433,7 @@ func (r *repository) commitFilesLocked(ctx context.Context, old string, files ma
 		return "", err
 	}
 	if r.writeGate != nil {
-		if err := r.writeGate(ctx, stageSize, onlyRemoves(texts, service, changes)); err != nil {
+		if err := r.writeGate(ctx, stageSize, onlyRemoves(texts, service, changes), changesSettings(changes)); err != nil {
 			return "", err
 		}
 	}
@@ -652,6 +652,17 @@ func renameRetry(from, to string) error {
 }
 
 // onlyRemoves reports whether a change deletes files and adds nothing.
+// changesSettings says whether changes edit, move or delete a folder's
+// settings file; creating one (a new folder's) doesn't count.
+func changesSettings(changes []commitChange) bool {
+	for _, c := range changes {
+		if c.operation != "create" && isFolderConfig(c.path) {
+			return true
+		}
+	}
+	return false
+}
+
 func onlyRemoves(texts map[string]string, service map[string][]byte, changes []commitChange) bool {
 	if len(texts) != 0 || len(service) != 0 || len(changes) == 0 {
 		return false

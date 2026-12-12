@@ -309,8 +309,8 @@ func (s *Service) prepareOwnedSpace(ctx context.Context, space ownedSpace) error
 			s.storageChanged(repo)
 			s.agentCommitted(ctx, repo, old, state)
 		}
-		repo.writeGate = func(ctx context.Context, bytes int64, onlyRemoves bool) error {
-			return s.checkWrite(ctx, repo, bytes, onlyRemoves)
+		repo.writeGate = func(ctx context.Context, bytes int64, onlyRemoves, settings bool) error {
+			return s.checkWrite(ctx, repo, bytes, onlyRemoves, settings)
 		}
 		s.loadSpaceLimit(ctx, repo)
 		if solo, err := s.ownedDB.isSoloSpace(ctx, space.ID); err == nil {

@@ -94,7 +94,7 @@ func (s *Service) collectBillingGates() billingGates {
 // checkWrite asks the write gates about a change to an owned repository.
 // It runs with the repository's quota lock held, so hooks must answer
 // quickly (Company caches).
-func (s *Service) checkWrite(ctx context.Context, r *repository, bytes int64, onlyRemoves bool) error {
+func (s *Service) checkWrite(ctx context.Context, r *repository, bytes int64, onlyRemoves, settings bool) error {
 	if !r.owned {
 		return nil
 	}
@@ -105,7 +105,7 @@ func (s *Service) checkWrite(ctx context.Context, r *repository, bytes int64, on
 	if len(s.gates.write) == 0 {
 		return nil
 	}
-	w := extension.Write{ActorID: actorOf(ctx), OwnerID: s.repositoryOwner(r), SpaceID: r.id, Bytes: bytes, OnlyRemoves: onlyRemoves, Solo: r.solo.Load()}
+	w := extension.Write{ActorID: actorOf(ctx), OwnerID: s.repositoryOwner(r), SpaceID: r.id, Bytes: bytes, OnlyRemoves: onlyRemoves, Solo: r.solo.Load(), Settings: settings}
 	if w.Solo {
 		w.SpaceBytes = r.usage.snapshot().Total()
 	}

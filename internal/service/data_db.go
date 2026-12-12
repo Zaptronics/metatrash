@@ -648,7 +648,7 @@ func (s *Service) writeSQL(ctx context.Context, r *repository, space, database s
 	if r.owned {
 		onlyRemoves := stmt.verb == "DELETE" || stmt.verb == "DROP"
 		r.quota.mu.Lock()
-		err := s.checkWrite(ctx, r, int64(len(stmt.text)), onlyRemoves)
+		err := s.checkWrite(ctx, r, int64(len(stmt.text)), onlyRemoves, false)
 		r.quota.mu.Unlock()
 		if err != nil {
 			return SQLWriteResult{}, err
