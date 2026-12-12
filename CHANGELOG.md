@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.136.0 - Security sweep leftovers: mail budgets, mtsync keeps programs online, pinned CI (2026-12-12)
+
+Thread "Sweep source and infrastructure for security issues" (security sweep 2026-12-10, audit 2026-12-03 leftovers). Tier: Core (each protects one person running their own instance). With Slate 0.37.1 and Slate Viewer 0.93.1, in Company 0.96.125. **On top of 0.135.0**.
+
+- **Mail budgets kept apart** (`signin_http.go`, `agent_runner.go`, `space_transfer_http.go`; SW-04): folder-action notices and space-transfer offers no longer spend the sign-in codes' 100 a day, so a busy folder action can't stop people signing in. Notices: one per action per day, at most 5 a day per account, 100 a day in all (`mail:action-notice:day`); transfer offers 100 a day (`mail:transfer:day`).
+- **mtsync keeps programs online only** (`cmd/mtsync/programs.go`, `sync.go`; F-06): a program or shortcut put in a space by someone else (`.exe`, `.msi`, `.lnk`, `.url`, `.hta`, `.vbs`, `.jar`, `.iso`, `.dmg`, `.app`, `.command`, `.desktop` and the like) is never downloaded into the synced folder; mtsync logs "kept ... online only" once per version. Your own local ones still upload, a deletion in the space still removes the local copy, and a change in the space never replaces yours. Scripts and macro documents (`.bat`, `.cmd`, `.ps1`, `.js`, `.py`, `.sh`, `.docm`, `.xlsm`, ...) are downloaded, and on Windows marked as coming from the internet (Mark of the Web), so PowerShell, Windows and Office treat them as untrusted.
+- **CI**: every GitHub action pinned to a commit SHA (SW-10), same major versions.
+- Tests: `TestNoticesNeverSpendCodeBudget`, `TestProgramsStayOnlineOnly`, `TestFileTypes`.
+- No database, grant or config change. See docs/release-0.136.0.md.
+
 ## 0.135.0 - Deleting an account asks extensions first; leftovers from the security audits (2026-12-11)
 
 Thread "Fix the roadmap items for Sunday's release". Tier: Core (a hook any extension can use, and fixes that matter to one person running their own instance); Company 0.96.123 uses the hook to cancel a deleted account's Paddle subscription. With Slate Viewer 0.92.0. **On top of 0.134.0**; Company 0.96.123 is installed straight after 0.96.122.
