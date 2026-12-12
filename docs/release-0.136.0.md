@@ -10,7 +10,16 @@ Core 0.135.0. With Slate 0.37.1 and Slate Viewer 0.93.1, in Company 0.96.125.
 - `cmd/mtsync/programs.go` (new): `keptOnlineOnly` and `needsInternetMark` by file type. `sync.go`: `pullChange` leaves
   a kept-online file alone (logged once per version); `conflict` keeps the local one. `motw_windows.go` writes
   `Zone.Identifier` (ZoneId=3) after a script or macro document is downloaded; `motw_other.go` does nothing.
-- `.github/workflows/*.yml`: actions pinned by SHA.
+- `.github/workflows/*.yml`: actions pinned by SHA. `release.yml` step "Sign mtsync.json" runs
+  `go run ./scripts/manifest-sign sign dist/mtsync.json` with secret `MTSYNC_MANIFEST_KEY` (environment `release`).
+
+**Before tagging** (once): make the key on the laptop and store it as the secret; nothing is written to disk.
+
+```powershell
+go run -C "C:\Claude\zt\metatrash" ./scripts/manifest-sign new | gh secret set MTSYNC_MANIFEST_KEY --env release --repo Zaptronics/metatrash
+```
+
+The public key it prints goes into Slate Viewer's `MANIFEST_KEYS` (updates.rs) before Viewer 0.93.1 is tagged.
 
 **Database**: none. **Config**: none.
 
