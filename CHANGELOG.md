@@ -32,7 +32,7 @@ Obsidian parity release E, the Core part, with Slate Viewer 0.91.0. Tier: Core (
 - **Usage split** (GET `usage`, new): `{current, history, databases, total}`: the files as they are now, their older versions and deleted files, and the databases.
 - **Owners wipe history** (GET/POST `wipe-history`, website only, new): the space's owner, or someone acting for the owner, wipes the history before a date (`{before, confirm: true}`), as `metatrash spaces wipe-history -before` does. It runs in the background; GET says how it went. The old repository stays in `<data>/history-backups/` (named `<space>-owner-<time>.git`) for 7 days, then the service removes it; the console's backups stay as before. The space is measured again straight after, so Settings shows it smaller.
 - `testdata/converted-pages.json` (new): one fixture that Metatrash and Slate Viewer both run. Tests: `TestConvertedPageFrontMatter`, `TestConvertedPagesFixture`, pairing and reconvert in `docling_pair_test.go`, `TestSpaceHistoryOnTheWebsite` (deleted list, restore, usage, the owner's wipe and its backup pruning). Tool schema: `restMappings` for the five routes.
-- No database, grant or config change. See docs/release-0.134.0.md.
+- No database, grant or config change. See docs/released/release-0.134.0.md.
 
 ## 0.133.0 - Folder settings are .mt.json, new pictures and attachments go to .mt.assets/ (2026-12-11)
 
@@ -43,7 +43,7 @@ Release 2 of the rename (Dave, 2026-11-16; thread "Rename to hidden .mt system f
 - **New files go to `.mt.assets/`** (`assetsFolderName`): converted originals and their figures (pairing, `docling_pair.go`, `docling_converter.go`; the page links `> [Open original PDF](.mt.assets/...)`), email attachments and the original message (`.mt.assets/<id>/`), form photos. Existing `assets/` folders stay where they are and keep working (notes link into them); an upload in either is never converted by itself.
 - **mtsync** gives a new local folder `.mt.json`. Tool schema 0.24.0: descriptions say `.mt.json`; `clients.mtsync.minVersion` 0.124.0 (the first that knows both names). The root AGENTS.md template and docs say `.mt.json` and `.mt.assets/`.
 - Tests: `TestRenamedFolderConfigs` (a space with old names, one folder with both, is renamed on opening, IDs kept, the stale copy dropped, once only, both names then reach the file and its lock), and the existing tests now expect the new names.
-- No database, grant or config change. See docs/release-0.133.0.md.
+- No database, grant or config change. See docs/released/release-0.133.0.md.
 
 ## 0.132.0 - Typed properties for a folder's notes (2026-12-11)
 
@@ -57,7 +57,7 @@ Obsidian parity release F, the Core part, with Slate 0.36.0 (property panel, edi
 
 ## 0.131.1 - A sign-in test that still expected one-day sessions (2026-12-11)
 
-0.131.0 was tagged but its CI stopped at `TestSessionsSurviveRestart` (a database test, run only in CI): its "expired" session was two days old, which 0.131.0's seven-day sessions don't count as expired. The test now makes it older than a session's lifetime. No program code changed; otherwise the same as 0.131.0. Claude ran gofmt, vet and `go test ./...` with the database tests against MariaDB. See docs/release-0.131.1.md.
+0.131.0 was tagged but its CI stopped at `TestSessionsSurviveRestart` (a database test, run only in CI): its "expired" session was two days old, which 0.131.0's seven-day sessions don't count as expired. The test now makes it older than a session's lifetime. No program code changed; otherwise the same as 0.131.0. Claude ran gofmt, vet and `go test ./...` with the database tests against MariaDB. See docs/released/release-0.131.1.md.
 
 ## 0.131.0 - Import an Obsidian vault from a zip, and check a vault folder (2026-12-11)
 
@@ -68,11 +68,11 @@ Obsidian parity release D, the Core part (build plan "Obsidian parity: build pla
 - Shared fixture `internal/service/testdata/obsidian-vault.json` (Go, Slate Viewer TypeScript and Rust). Tool schema restMappings `importVault`, `vaultReport`.
 - **The service comes back after any reboot** (`data_lock.go`, new; small bugs, Dave 2026-12-11): the data directory lock (`.service-lock`) now records the boot it was taken in, and a start takes over a lock its owner left behind (an earlier boot, or no running process of this program has its pid) instead of refusing with "data directory locked" until someone removes it by hand (ip-172-31-16-53 looped 76 times after a hard reboot). A lock held by a running metatrash process is still refused. `metatrash check` says when a lock was left behind. `deploy/metatrash.service` starts after the network is up and after MariaDB.
 - **Sign-ins last while they are used** (`sessions.go`, `accounts.go`; small bugs, Dave 2026-12-11): a website sign-in now ends 7 days after its last use, at most 30 days after signing in, instead of 24 hours after signing in whatever happened. Sessions were already kept across restarts (`metatrash_sessions`); the 24 hours is why people signed in the day before an update found themselves signed out after it. The cookie lasts 30 days; steps that need a recent sign-in still ask after 10 minutes.
-- Tests: `TestVaultSkipFixture`, `TestVaultReportFixture`, `TestVaultEntryName`, `TestImportVaultOverREST`, `TestDataLockTakeover`, `TestSessionSlides`; `go test ./...` passes (database tests run in CI). No database, grant or config change. See docs/release-0.131.0.md.
+- Tests: `TestVaultSkipFixture`, `TestVaultReportFixture`, `TestVaultEntryName`, `TestImportVaultOverREST`, `TestDataLockTakeover`, `TestSessionSlides`; `go test ./...` passes (database tests run in CI). No database, grant or config change. See docs/released/release-0.131.0.md.
 
 ## 0.130.1 - Newer golang.org/x/net and x/text (govulncheck) (2026-12-10)
 
-0.130.0 was tagged but its release stopped at the new govulncheck job: Core calls two known vulnerabilities. GO-2026-6860 (quadratic time coalescing text nodes in `golang.org/x/net/html`, reached from `htmlToMarkdown`) is fixed in x/net v0.62.0, and GO-2026-5970 (an infinite loop on invalid input in `golang.org/x/text`, reached from `legacySlug`'s `norm.Form.String`) in x/text v0.39.0. go.mod now has x/net v0.62.0 and x/text v0.43.0 (which that x/net needs; x/text is a direct dependency now), x/sync v0.24.0 and x/sys v0.49.0, and its language version is 1.26.0 (x/net v0.62.0 asks for it; the toolchain stays go1.27.5). Otherwise the same as 0.130.0. Claude built, vetted and ran `go test ./...` with Go 1.27.5. See docs/release-0.130.1.md.
+0.130.0 was tagged but its release stopped at the new govulncheck job: Core calls two known vulnerabilities. GO-2026-6860 (quadratic time coalescing text nodes in `golang.org/x/net/html`, reached from `htmlToMarkdown`) is fixed in x/net v0.62.0, and GO-2026-5970 (an infinite loop on invalid input in `golang.org/x/text`, reached from `legacySlug`'s `norm.Form.String`) in x/text v0.39.0. go.mod now has x/net v0.62.0 and x/text v0.43.0 (which that x/net needs; x/text is a direct dependency now), x/sync v0.24.0 and x/sys v0.49.0, and its language version is 1.26.0 (x/net v0.62.0 asks for it; the toolchain stays go1.27.5). Otherwise the same as 0.130.0. Claude built, vetted and ran `go test ./...` with Go 1.27.5. See docs/released/release-0.130.1.md.
 
 ## 0.130.0 - Daily notes and template dates: `{{@today:FMT}}`, a Today note with to-dos carried over (2026-12-10)
 
@@ -82,7 +82,7 @@ Obsidian parity release C, the Core part (build plan "Obsidian parity: build pla
 - **`today`** (POST, new; site, REST, apps that write files): `{ "folder": "Daily/", "today"?: "YYYY-MM-DD", "now"?: "HH:mm" }` (the caller's own day and time; the server's otherwise) opens or makes `folder/YYYY-MM-DD.md`. A new note starts from the folder's default template (a form template is refused) or the built-in text (a dated heading, `## To do`, `## Notes`); the unfinished to-dos of the newest earlier daily note in that folder (outside code, with the sub-items under them; orphaned sub-items dedented) go into `{{@todos}}`, or a `## Carried over` section when the template has none, skipping ones already there. The earlier note is not changed. Answers `{ space, path, created, carried, from, newState }`, 201 when made, 200 when it was there. Written create-only on the state it read, so two clicks make one note.
 - Shared fixtures `internal/service/testdata/template-dates.json` and `daily.json`, run by Go and by Slate Viewer's TypeScript twin (`src/lib/daily.ts`, `templates.ts`).
 - **Builds use Go 1.27.5** (go.mod `toolchain` line; Go 1.25 is out of support); CI checks the toolchain and runs govulncheck, which gates releases (security sweep 2026-12-10, SW-01; Dave: "next release latest GO version, and tests"). README and mtsync README say Go 1.27.5 or later.
-- Tests: `TestTemplateDatesFixture`, `TestDailyFixture`, `TestTodayOverREST`; `go test ./...` passes (database tests run in CI). No database, grant or config change. See docs/release-0.130.0.md.
+- Tests: `TestTemplateDatesFixture`, `TestDailyFixture`, `TestTodayOverREST`; `go test ./...` passes (database tests run in CI). No database, grant or config change. See docs/released/release-0.130.0.md.
 
 ## 0.129.0 - Links and finding: a links index on disk, one file finder, backlinks, tags, search operators (2026-12-09)
 
@@ -97,7 +97,7 @@ Obsidian parity release B, the Core part (Company docs/collumii-vs-obsidian.md; 
 - **Moving or renaming a note rewrites `[[wiki links]]` to it** (small bug 41; `wikiLinkEdits`, `moveResolvers`): a link that found the old note still finds it, written as the shortest name that resolves from the linking note, keeping `#heading`, `|label` and `!`; a link written as a path stays a path. Markdown links as before.
 - `golang.org/x/text` is now a direct dependency (accent folding for the legacy slug; already in go.sum).
 - Test fix (36c4ebd): `TestLoginBotChecksHTTP` no longer fails when a clock minute ends mid-test (the one-a-minute limit's window is clock-aligned).
-- Tests: `TestWikiLinkFixture`, `TestParseNoteFacts`, `TestMoveUpdatesWikiLinks`, `TestLinksBacklinksOutgoingUnlinked`, `TestFindAndTags`, `TestLinksStoreOnDisk`; `go test ./...` passes (database tests run in CI). No database, grant or config change; the `links` folder is made in the data folder on first write. See docs/release-0.129.0.md.
+- Tests: `TestWikiLinkFixture`, `TestParseNoteFacts`, `TestMoveUpdatesWikiLinks`, `TestLinksBacklinksOutgoingUnlinked`, `TestFindAndTags`, `TestLinksStoreOnDisk`; `go test ./...` passes (database tests run in CI). No database, grant or config change; the `links` folder is made in the data folder on first write. See docs/released/release-0.129.0.md.
 
 ## 0.127.0 - Videos play on the website: YouTube, Vimeo and a space's own clips; maths (2026-12-09)
 
@@ -107,11 +107,11 @@ Obsidian parity release A, the Core part (Company docs/collumii-vs-obsidian.md; 
 - **Clips at path?raw** (`media.go`, new; `serveRawFile`, was `serveRawImage`; `serveVirtual`): sound and video files (mp4, m4v, mov, webm, ogv, mkv, mp3, m4a, aac, wav, ogg, oga, opus, flac, 3gp) are sent as themselves, inline, typed by their name (never by what an uploader said) and sandboxed (CSP `sandbox`, nosniff) as pictures are, with byte ranges (`http.ServeContent`: Range, If-Range, HEAD, 416), an ETag (Git blob or SHA-256) and `Cache-Control: private, no-cache, no-transform`; one answer may run 30 minutes. Before, ?raw answered a Git-kept clip 404 and sent a virtual one as an attachment without ranges (Safari plays nothing without ranges, and seeking needs them everywhere). Other files still answer 404 to ?raw.
 - **Virtual clips in ranges** (`s3.go openRange`, optional `objectRangeOpener`): a range is a signed ranged GET to the bucket (only a 206 of the asked length is taken), so seeking in a 100 MB video doesn't send the whole file through the server; a closed range (Safari's first request is `bytes=0-1`) asks the bucket for just that (`closedRange`), unless If-Range names another version. A store without ranges skips to the place.
 - **Maths** (`browser.go`, `frontend.go`): `/assets/maths/maths.js` and `/assets/maths/maths.css` (KaTeX 0.16.47, its fonts inside the CSS as data: URLs, which the page's `font-src 'self' data:` allows), which Slate 0.33.0 loads the first time a document has a formula: the frontend bundle's `slate/maths/` when it has them, else the embedded `web/maths/` (from Slate 0.33.0). ETag and 304 like slate.js. `scripts/build-frontends.ps1` copies `maths/` to `internal/service/web/` and to Slate Viewer's `public/slate/`.
-- Tests: `TestAppCSP`, `TestRawClips`, `TestBucketMediaWithoutRanges`, `TestClosedRange`, `TestS3OpenRange`, `TestSlateAndMermaidAssets`, `TestFrontendEditorIsolation`. No database, grant or config change. See docs/release-0.127.0.md.
+- Tests: `TestAppCSP`, `TestRawClips`, `TestBucketMediaWithoutRanges`, `TestClosedRange`, `TestS3OpenRange`, `TestSlateAndMermaidAssets`, `TestFrontendEditorIsolation`. No database, grant or config change. See docs/released/release-0.127.0.md.
 
 ## 0.125.3 - Live editing presence; guided tours past the missing page (2026-12-09)
 
-Dave's checks of Company 0.96.115 on testserver, and the automated browser run for Slate Viewer 0.82.0. Tier: Core. For Company 0.96.116, with Slate Viewer 0.83.0. See docs/release-0.125.3.md.
+Dave's checks of Company 0.96.115 on testserver, and the automated browser run for Slate Viewer 0.82.0. Tier: Core. For Company 0.96.116, with Slate Viewer 0.83.0. See docs/released/release-0.125.3.md.
 
 - **An editor that left stays gone** (`live_documents.go`, `left`): a long poll the browser gave up on still waited on the server and, woken by the leave, put the editor back for a minute: a second cursor of the same person. Its requests now get `410 left`.
 - **Others see a newcomer at once**: joining wakes the others' long polls (it took up to 25 seconds).
@@ -120,7 +120,7 @@ Dave's checks of Company 0.96.115 on testserver, and the automated browser run f
 
 ## 0.125.2 - gofmt for 0.125.1 (2026-12-09)
 
-0.125.1's CI stopped at gofmt: the `HomeURL` field added to `oauthPage` in `internal/service/oauth_server.go` was not aligned with its neighbours. Formatting only; no behaviour change. For Company 0.96.114, in place of 0.125.1. See docs/release-0.125.2.md.
+0.125.1's CI stopped at gofmt: the `HomeURL` field added to `oauthPage` in `internal/service/oauth_server.go` was not aligned with its neighbours. Formatting only; no behaviour change. For Company 0.96.114, in place of 0.125.1. See docs/released/release-0.125.2.md.
 
 ## 0.125.1 - A proper "page not found" page instead of the JSON 404 (2026-12-08)
 
@@ -129,7 +129,7 @@ Dave, 2026-12-08 (thread "Fix missing-file JSON page trapping users"): a missing
 - **404 page** (`owned_space_http.go leaveMissingPage`, `web/oauth.html` mode `missing`): a browser opening a missing file, folder or space gets "This page isn't here" with Go to the space's home page (when it exists), Your spaces and Home, status 404, instead of 0.108.1's redirect. Programs still get the JSON 404.
 - **Public space** (`browser.go`): its missing files and folders get the same page; they used to answer JSON, which is what trapped Dave (the nightly reset and the test cases remove its pages).
 - Unknown query, malformed space name or unloaded repository: the page too, for browsers.
-- Test: `TestMissingPageShowsPage` (was TestMissingPageRedirects). No database or config change. See docs/release-0.125.1.md.
+- Test: `TestMissingPageShowsPage` (was TestMissingPageRedirects). No database or config change. See docs/released/release-0.125.1.md.
 
 ## 0.125.0 - Install the site as an app (2026-12-07)
 
@@ -138,7 +138,7 @@ Dave, 2026-12-07 (thread "Fix back button and make Collumii installable"): make 
 - **Web app manifest** (`app_install.go`, new): `/manifest.webmanifest` names the site (the brand's name and description), opens at the home page full screen (`display: standalone`), scope the whole site, with 192 and 512 px icons and a maskable one when the brand has it. Every app page links it, with `theme-color` and the home-screen title (`app_http.go`); the app page's CSP adds `manifest-src 'self'` (TestAppCSP).
 - **Service worker** (`web/sw.js`, served at `/sw.js`, `Cache-Control: no-cache`; registered by `web/app-start.js`): stores nothing; it only answers a page that can't be opened offline with a short "You're offline" page. API calls, files and assets go to the network untouched.
 - **Brand** (`extension.Brand`): `AppIcon192`, `AppIcon512`, `MaskableIcon` (PNG, at most 256 KiB), `ThemeColor`, `BackgroundColor` (#rrggbb); empty keeps Core's (Slate Viewer's icon, white).
-- Tests: `TestInstallableApp`, `TestAppCSP`, `TestValidBrand`. No database or config change. See docs/release-0.125.0.md.
+- Tests: `TestInstallableApp`, `TestAppCSP`, `TestValidBrand`. No database or config change. See docs/released/release-0.125.0.md.
 
 ## 0.124.0 - Folder settings read as .mt.json too, .mt.assets/ counts as assets (2026-12-07)
 
@@ -150,7 +150,7 @@ Dave, 2026-11-16 (thread "Tidy folder properties and hidden files"), built 2026-
 - **GitHub folders**: a repository's `.mt.json` is skipped on pull, like `.metatrash.json`, and neither is pushed.
 - **mtsync**: knows both names as folder files (never deleted locally, restored when deleted) and doesn't start a folder that has either.
 - `renameFolderConfigs` (`folder_config_rename.go`, new) renames every folder's file to `.mt.json` in one commit; nothing calls it in this release (rename release 2, a later Core release, does at startup). Tests: `TestFolderConfigNames`, `TestRenamedFolderConfigs` (a renamed space keeps its locks under either name).
-- No database, grant or config change. See docs/release-0.124.0.md.
+- No database, grant or config change. See docs/released/release-0.124.0.md.
 
 ## 0.123.0 - Live editing on the website; agents see live text (2026-12-07)
 
@@ -162,7 +162,7 @@ Steps 3 to 5 of the Collumii autosave and live editing design (Company docs/coll
 - **Site API**: `GET/POST/DELETE /api/v1/site/spaces/{space}/live?path=P` (join, changes after a version with a 25-second wait, send changes and cursor, commit, resolve, leave).
 - **Limits**: 20 editors a file, 2,000 documents a server, 1 MB a request, 2,000 recent changes in memory (an editor further behind opens the file again); an hourly log line with counts.
 - **Database**: `deploy/account-live-documents.sql` (two new tables, additive, schema stays v25; also in `deploy/account-schema.sql`) and `deploy/account-grants.sql`. Until both are applied the routes answer 404 `live_unavailable` and the website autosaves as before.
-- Tests: `TestLiveChanges`, `TestLiveDocumentsAgainstDatabase`. Full suite passes against MariaDB 10.11. See docs/release-0.123.0.md.
+- Tests: `TestLiveChanges`, `TestLiveDocumentsAgainstDatabase`. Full suite passes against MariaDB 10.11. See docs/released/release-0.123.0.md.
 
 ## 0.122.0 - App permissions: what each connected app may do in each space (2026-12-07)
 
@@ -174,7 +174,7 @@ Dave, 2026-12-07 (thread "Adversary data-exfiltration sweep"): connected apps ne
 - **Settings → Services** (`site_services.go`, `account_apps.go`): each app's spaces carry `id`, `permissions` and `allowed`; `POST .../services/apps/{id}/permissions {space, permissions}` sets them. Turning on needs a sign-in within 10 minutes; privileged switches email the person.
 - **Database**: `deploy/account-app-permissions.sql` (additive column) and `deploy/account-grants.sql` (UPDATE (permission, abilities)). Without them the switches stay at their defaults.
 - **Security headers on every answer** (`http.go`, ZAP scan 2026-12-07): `X-Frame-Options: SAMEORIGIN` (pages that say DENY or `frame-ancestors 'none'` keep that) and `Strict-Transport-Security: max-age=31536000`.
-- Tests: `TestAbilityBasics`, `TestAppPermissionsAgainstDatabase`. See docs/release-0.122.0.md.
+- Tests: `TestAbilityBasics`, `TestAppPermissionsAgainstDatabase`. See docs/released/release-0.122.0.md.
 
 ## 0.121.0 - Security sweep: SQL in safe mode, what a space shared on the web shows (2026-12-07)
 
