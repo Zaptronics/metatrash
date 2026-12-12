@@ -820,6 +820,10 @@ func (p *pass) pullChange(path string, lf localFile, rf remoteFile) error {
 		p.logf("deleted %s (removed in the space)", path)
 		return nil
 	}
+	if keptOnlineOnly(path) {
+		p.warn(path, rf.key(), "kept %s online only: mtsync doesn't download programs and shortcuts from a space (open it in the browser)", path)
+		return nil
+	}
 	if rf.Virtual != nil {
 		if err := p.downloadVirtual(path, rf); err != nil {
 			return err
@@ -832,6 +836,9 @@ func (p *pass) pullChange(path string, lf localFile, rf remoteFile) error {
 		if err := p.writeLocal(path, text); err != nil {
 			return err
 		}
+	}
+	if needsInternetMark(path) {
+		markFromInternet(p.full(path))
 	}
 	p.agree(path)
 	switch {
@@ -1118,6 +1125,11 @@ func (p *pass) warn(path, blob, format string, args ...any) {
 // conflict keeps both versions: the local file is renamed to a conflict copy
 // (uploaded on the next pass) and the space version takes its place.
 func (p *pass) conflict(path string, lf localFile, rf remoteFile) error {
+	if keptOnlineOnly(path) {
+		// Keep the local program where it is; the space's version stays online.
+		p.warn(path, rf.key(), "kept the space's %s online only and left yours unchanged: mtsync doesn't download programs and shortcuts from a space", path)
+		return nil
+	}
 	if now, err := p.currentBlob(path); err != nil || now != lf.blob {
 		p.deferred = true
 		return nil
