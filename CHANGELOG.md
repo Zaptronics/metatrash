@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.138.0 - When files last changed, for sorting by date (2026-12-12)
+
+Thread "Build Obsidian release G". Tier: Core (sorting your own notes by date). With Slate 0.38.0 and Slate Viewer 0.94.0, in Company 0.96.126. **On top of 0.137.0**.
+
+- **`GET .../times?folder=`** (`file_times.go`): the last-changed time (RFC 3339, from the space's history, newest 3000 commits) of each file and folder directly in a folder; `truncated` when older ones weren't looked at. Outsiders are checked like history. The website's Files list sorts by date with it.
+- Tests: `TestFileTimesOverREST`.
+
 ## 0.137.0 - Stay signed in to several accounts in one browser (2026-12-12)
 
 Thread "Stay signed in as several accounts" (Dave 2026-12-12). Tier: Core (sessions and sign-in; one person running their own instance with a work and a home account needs it too). With Slate Viewer 0.94.0, in Company 0.96.126. **On top of 0.136.0**.

@@ -59,7 +59,7 @@ var siteResources = map[string]string{
 	"content": "GET, PUT", "acknowledgements": "GET, POST", "submissions": "GET, POST", "reviews": "POST",
 	"activity": "GET", "email": "GET", "query": "POST", "notices": "GET, POST",
 	"data-sources": "GET", "schema": "GET", "sql": "POST", "table-lock": "POST", "databases": "GET, POST",
-	"rerun": "POST", "from-template": "POST", "today": "POST", "import": "POST", "vault-report": "GET", "properties": "GET", "folder": "DELETE", "convert": "GET, POST", "reconvert": "POST", "deleted": "GET", "restore": "POST", "usage": "GET", "wipe-history": "GET, POST",
+	"rerun": "POST", "from-template": "POST", "today": "POST", "import": "POST", "vault-report": "GET", "properties": "GET", "folder": "DELETE", "convert": "GET, POST", "reconvert": "POST", "deleted": "GET", "restore": "POST", "usage": "GET", "wipe-history": "GET, POST", "times": "GET",
 	"publishing": "GET, POST",
 }
 
