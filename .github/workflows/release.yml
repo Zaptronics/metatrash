@@ -166,6 +166,13 @@ jobs:
               '{version: $v, tag: $tag, files: add}' > mtsync.json
           cat SHA256SUMS mtsync.json
 
+      # Slate Viewer installs mtsync only from a manifest this key signed (security audit
+      # 2026-12-03 F-03). The key lives only in the "release" environment's secrets.
+      - name: Sign mtsync.json
+        env:
+          MTSYNC_MANIFEST_KEY: ${{ secrets.MTSYNC_MANIFEST_KEY }}
+        run: go run ./scripts/manifest-sign sign dist/mtsync.json
+
       - name: Release notes from CHANGELOG.md
         run: |
           awk -v v="$VERSION" '
