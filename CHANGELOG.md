@@ -20,7 +20,7 @@ Thread "Fix the roadmap items for Sunday's release". Tier: Core (a hook any exte
 - **One sender per inbound email** (`email_parse.go`, `email_in.go`): a message with several `From:` headers, or one header naming several addresses, has no single sender. Every address it names is checked against a folder's block list, and a folder that takes email only from allowed senders refuses it (403 `sender_refused`), so an allowed address can't be slipped in beside another.
 - **mtsync** reads a folder's status file again (up to four tries) when it is caught halfway through being written, instead of reporting a broken folder.
 - Tests: `TestDeleteAccountAgainstDatabase` (the hook refuses, nothing is recorded; then it allows), `TestEmailSeveralSenders`.
-- No database, grant or config change. See docs/release-0.135.0.md.
+- No database, grant or config change. See docs/released/release-0.135.0.md.
 
 ## 0.134.0 - Converted pages know their original, deleted files come back, owners wipe history (2026-12-11)
 
