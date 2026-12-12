@@ -389,6 +389,17 @@ var noticeBudget = allowance{"mail:notice:day", 200, 86400}
 // confirmation and new-address codes), across the whole site.
 var codeMailBudget = allowance{"mail:global:day", 100, 86400}
 
+// Other emails have budgets of their own, so no amount of them can use up
+// the codes' allowance and keep people from signing in or up (security
+// sweep 2026-12-10, SW-04): folder-action notices (a site-wide day's worth
+// and a few a day per account, however many folders and actions it has) and
+// space-transfer offers.
+var (
+	actionNoticeBudget      = allowance{"mail:action-notice:day", 100, 86400}
+	actionNoticesPerAccount = 5
+	transferMailBudget      = allowance{"mail:transfer:day", 100, 86400}
+)
+
 // logMailBudget writes one journal line an hour while the day's code budget
 // is used up, so a spent budget shows in the journal instead of only as
 // people not getting codes.

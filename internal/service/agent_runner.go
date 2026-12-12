@@ -285,6 +285,17 @@ func (a *agentRunner) setWebTools(search, fetch bool) error {
 	return nil
 }
 
+// actionNoticeRules are the allowances one folder-action notice spends: one
+// a day per action, a few a day per account, and the notices' own site-wide
+// budget, never the sign-in codes' (SW-04).
+func actionNoticeRules(userID string, j agentJob) []allowance {
+	return []allowance{
+		{"action-notice:" + userID + ":" + j.SpaceID + ":" + j.Folder + j.Action, 1, 86400},
+		{"action-notice:user:" + userID, actionNoticesPerAccount, 86400},
+		actionNoticeBudget,
+	}
+}
+
 // mailNotice emails a user that a job of theirs did not run, at most once a
 // day for each action.
 func (a *agentRunner) mailNotice(ctx context.Context, userID string, j agentJob, why string) {
@@ -293,10 +304,7 @@ func (a *agentRunner) mailNotice(ctx context.Context, userID string, j agentJob,
 		return
 	}
 	_, email := a.owner(ctx, userID)
-	if email == "" || a.s.rates.reserve(
-		allowance{"action-notice:" + userID + ":" + j.SpaceID + ":" + j.Folder + j.Action, 1, 86400},
-		allowance{"mail:global:day", 100, 86400},
-	) != nil {
+	if email == "" || a.s.rates.reserve(actionNoticeRules(userID, j)...) != nil {
 		return
 	}
 	body := actionNoticeMail(a.origin, a.spaceAddress(ctx, j.SpaceID), j, why)

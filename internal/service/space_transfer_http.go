@@ -28,7 +28,7 @@ func (h *httpAdapter) emailTransferOffer(ctx context.Context, owner userAccount,
 	if err := h.service.rates.reserve(
 		allowance{"transfer-mail:owner:" + owner.ID, transferMailsPerOwnerDay, 86400},
 		allowance{"transfer-mail:" + spaceID + ":" + email, 1, 3600},
-		allowance{"mail:global:day", 100, 86400},
+		transferMailBudget,
 	); err != nil {
 		return "transfer-offered-unsent"
 	}
