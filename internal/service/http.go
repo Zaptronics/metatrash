@@ -337,6 +337,11 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 		if r.Method == "GET" {
 			op = resource
 		}
+	case "graph":
+		// The graph of notes and links (0.141.0, graph.go).
+		if r.Method == "GET" {
+			op = "graph"
+		}
 	case "data-sources":
 		// Data sources (0.112.0, data_sources.go).
 		if r.Method == "GET" {
@@ -990,6 +995,8 @@ func parseQuery(raw, op string) (Input, error) {
 		allowed["query"], allowed["path"], allowed["limit"], allowed["hidden"] = true, true, true, true
 	case "tags":
 		allowed["hidden"] = true
+	case "graph":
+		allowed["prefix"], allowed["hidden"] = true, true
 	case "list_data_sources":
 		allowed["prefix"] = true
 	case "get_schema":

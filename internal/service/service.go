@@ -399,6 +399,8 @@ func (s *Service) dispatchRepository(ctx context.Context, r *repository, space, 
 		return s.find(ctx, r, space, in)
 	case "tags":
 		return s.tags(ctx, r, space, in)
+	case "graph":
+		return s.graph(ctx, r, space, in)
 	case "search":
 		if in.Rank {
 			return s.rankedSearch(ctx, r, space, in)

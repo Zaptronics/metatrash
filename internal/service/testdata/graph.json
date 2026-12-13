@@ -1,0 +1,34 @@
+{
+  "comment": "Shared graph fixture (Obsidian release H): Core graph.go and the desktop's src-tauri/src/notes.rs graph must give the same dots and lines. Nodes are ids in order (notes sorted by path, then attachments and missing names as first met); edges are from>to=links.",
+  "files": {
+    "people/Ann Smith.md": "---\naliases: [Ann]\ntags: [people]\n---\n# Ann\nWorks on [[Budget]] and [[Missing note]]; see [plan](../Plan.md) and ![[Budget]] and ![photo](../pics/ann.png).\n",
+    "Budget.md": "# Budget\nAsk [[Ann Smith]] first. Then [[Ann|her]] again. #money\n",
+    "Plan.md": "# Plan\nNo links here, only [the web](https://example.com) and [top](#plan).\n",
+    "projects/Garden.md": "# Garden\nSee [[Plan]] and [[missing NOTE]].\n",
+    "pics/ann.png": "",
+    ".hidden/secret.md": "# Secret\n[[Budget]]\n"
+  },
+  "cases": [
+    {
+      "prefix": "",
+      "hidden": false,
+      "nodes": ["Budget.md", "Plan.md", "people/Ann Smith.md", "projects/Garden.md", "?missing note", "pics/ann.png"],
+      "missing": ["?missing note"],
+      "edges": ["Budget.md>people/Ann Smith.md=2", "people/Ann Smith.md>Budget.md=2", "people/Ann Smith.md>?missing note=1", "people/Ann Smith.md>Plan.md=1", "people/Ann Smith.md>pics/ann.png=1", "projects/Garden.md>Plan.md=1", "projects/Garden.md>?missing note=1"]
+    },
+    {
+      "prefix": "people",
+      "hidden": false,
+      "nodes": ["people/Ann Smith.md", "?missing note"],
+      "missing": ["?missing note"],
+      "edges": ["people/Ann Smith.md>?missing note=1"]
+    },
+    {
+      "prefix": "",
+      "hidden": true,
+      "nodes": [".hidden/secret.md", "Budget.md", "Plan.md", "people/Ann Smith.md", "projects/Garden.md", "?missing note", "pics/ann.png"],
+      "missing": ["?missing note"],
+      "edges": [".hidden/secret.md>Budget.md=1", "Budget.md>people/Ann Smith.md=2", "people/Ann Smith.md>Budget.md=2", "people/Ann Smith.md>?missing note=1", "people/Ann Smith.md>Plan.md=1", "people/Ann Smith.md>pics/ann.png=1", "projects/Garden.md>Plan.md=1", "projects/Garden.md>?missing note=1"]
+    }
+  ]
+}
