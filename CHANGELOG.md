@@ -43,7 +43,7 @@ Thread "Sweep source and infrastructure for security issues" (security sweep 202
 - **`extension.Write.Settings`** (`git.go`, `owned_spaces.go`, `billing_gates.go`): true when a change edits, moves or deletes a folder settings file (`.mt.json`, `.metatrash.json`); creating a new folder's settings doesn't count. Lets an extension refuse settings changes (locks, access, actions) to people who may otherwise change files; Company 0.96.125 refuses them for read-write guests.
 - **CI**: every GitHub action pinned to a commit SHA (SW-10), same major versions.
 - Tests: `TestNoticesNeverSpendCodeBudget`, `TestProgramsStayOnlineOnly`, `TestFileTypes`, `TestChangesSettings`.
-- No database, grant or config change. See docs/release-0.136.0.md.
+- No database, grant or config change. See docs/released/release-0.136.0.md.
 
 ## 0.135.0 - Deleting an account asks extensions first; leftovers from the security audits (2026-12-11)
 
