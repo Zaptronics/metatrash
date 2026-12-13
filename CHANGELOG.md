@@ -1,8 +1,19 @@
 # Changelog
 
+## 0.142.0 - SQL can't fill the server (2026-12-13)
+
+Thread "Check SQL and DuckDB query safety" (report: Company `notes/sql-duckdb-safety-2026-12-13.md`, findings D-01 to D-03). Tier: Core (any instance with spaces' databases or web-shared spaces has the same risk). **On top of 0.141.0**, in Company 0.96.130. Guide: [docs/release-0.142.0.md](docs/release-0.142.0.md).
+
+- **One SQL change adds at most 64 MB** (D-01, `data_db.go`): the storage gates are asked about a write's text, so before 0.142.0 a 47-character `INSERT ... zeroblob(900000000)` added about 1.7 GB (database plus WAL). Each write now runs on one connection whose `max_page_count` is the database's pages plus 64 MB (never past 1 GB) and whose longest value is 32 MB (`SQLITE_LIMIT_LENGTH`, so `randomblob()` can't take the server's memory); both are put back afterwards. Past the cap: `storage_limit` (507), "split it into smaller changes". `journal_size_limit` (64 MB) trims the WAL after a checkpoint.
+- **DuckDB's temp space is capped** (D-02, `data_sql.go`): `max_temp_directory_size` equals `memoryMB` in both runs, before `lock_configuration`. Before, a query needing no source (a big sort over `range()`) could spill up to 90% of the temp folder's free space, which is RAM where `/tmp` is tmpfs. It now stops with DuckDB's out-of-memory error.
+- **SQL rate limit and slot wait**: 60 statements a minute per client (30 for web visitors) on `POST .../sql`, 60 per MCP connection on `execute_sql`; a query waits at most 10 s for a free turn (`sql_busy`).
+- **Parameters refused in writes** (D-03, `data_sql_parse.go`): `?`, `:name`, `@name`, `$name`, `#name` are never bound, and SQLite reads `$name(...)` differently from Core's tokenizer, which could hide a second statement (blocked before only by the driver's unbound-parameter error). A write that leaves a temporary table, view or trigger is refused.
+- `docs/data-sources.md`: the caps, the limits, and `tempDir` on disk where `/tmp` is tmpfs.
+- Tests: `TestSQLWriteCaps`, `TestSQLReadTempCap` (needs `METATRASH_TEST_DUCKDB`).
+
 ## 0.141.0 - The graph (2026-12-13)
 
-**The graph** (Obsidian release H): `GET .../graph` answers every note of a space as a dot and every link between notes as a line, for Slate Viewer's Graph View and local graph. It comes from the links index, so it works with the search index off. Notes come sorted by path, then the pictures and other files notes link to and the wiki links that find no note yet (id `?` plus the name in lower case), each with its tags and how many links touch it. `prefix=` keeps one folder, `hidden=true` takes hidden files too; folders' AGENTS.md are left out; at most 5,000 dots (the most linked), `truncated` when cut. A read like `links` and `tags`: apps need Read files. New `internal/service/graph.go`; shared fixture `internal/service/testdata/graph.json` (the desktop app's Rust twin must agree). In Company 0.96.130 with Slate Viewer 0.98.0 and Slate 0.39.0. Guide: [docs/release-0.141.0.md](docs/release-0.141.0.md).
+**The graph** (Obsidian release H): `GET .../graph` answers every note of a space as a dot and every link between notes as a line, for Slate Viewer's Graph View and local graph. It comes from the links index, so it works with the search index off. Notes come sorted by path, then the pictures and other files notes link to and the wiki links that find no note yet (id `?` plus the name in lower case), each with its tags and how many links touch it. `prefix=` keeps one folder, `hidden=true` takes hidden files too; folders' AGENTS.md are left out; at most 5,000 dots (the most linked), `truncated` when cut. A read like `links` and `tags`: apps need Read files. New `internal/service/graph.go`; shared fixture `internal/service/testdata/graph.json` (the desktop app's Rust twin must agree). In Company 0.96.130 with Slate Viewer 0.98.0 and Slate 0.39.0. Guide: [docs/released/release-0.141.0.md](docs/released/release-0.141.0.md).
 
 ## 0.140.0 - No tags from links to headings (2026-12-13)
 

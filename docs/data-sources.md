@@ -116,7 +116,11 @@ history and files: the owner's limit for the space and the account's
 allowance apply to them as to files (`space_limit`, or the plan's own
 refusal), and Settings shows them. A change that only removes (`DELETE`,
 `DROP`) is always let through. Each database also stops at 1 GB
-(`storage_limit`, 507).
+(`storage_limit`, 507). One change may add at most 64 MB, and one value
+(a text or blob) is at most 32 MB, so a single statement can't add more than
+that past the allowance; split bigger loads into several changes. Parameters
+(`?`, `:name`, `@name`, `$name`) are refused: write the values into the
+statement.
 
 **More databases.** The space's owner can add up to nine more next to main
 (Settings → Spaces → the space → Data sources, or `POST .../databases`), and
@@ -194,7 +198,12 @@ to `global` in the spaces configuration:
 
 Optional: `maxRunning` (queries at once, default 2), `timeoutSeconds`
 (default 20), `memoryMB` (DuckDB's memory for one query, default 256) and
-`tempDir` (absolute; the system's temporary folder by default). The service
+`tempDir` (absolute; the system's temporary folder by default; use a folder on
+disk where the system's is in memory, tmpfs). A query that outgrows its
+memory may also write as much again to `tempDir`, and no more. Each client
+may send 60 SQL statements a minute (30 for visitors of a space shared on the
+web; each MCP connection 60), and a query waits at most 10 seconds for a free
+turn (`sql_busy`, 503). The service
 checks the program's version when it starts and won't start with a wrong
 path or an older DuckDB. Without `sql`, nothing changes.
 

@@ -180,6 +180,16 @@ func (h *httpAdapter) mcpHandler(schema []byte, account bool) (http.Handler, err
 				return mcpFailure(err), nil
 			}
 			write := op == "write" || op == "edit" || op == "append" || op == "move" || op == "delete" || op == "configure" || op == "execute_sql" && sqlNeedsWrite(args.SQL)
+			if op == "execute_sql" {
+				// Each connection's SQL a minute (0.142.0).
+				key := "sql:mcp:" + identity.client
+				if identity.oauth != nil {
+					key = "sql:grant:" + identity.oauth.GrantID
+				}
+				if err := h.service.rates.take(allowance{key, sqlPerMinute, 60}); err != nil {
+					return mcpFailure(err), nil
+				}
+			}
 			if op == "search" && args.Rank {
 				// limit counts files with rank, and defaults to fewer.
 				var given map[string]json.RawMessage

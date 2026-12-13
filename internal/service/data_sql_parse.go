@@ -163,6 +163,13 @@ func checkSQLWrite(st sqlStatement) error {
 		if t.ident != "" && hiddenTable(t.ident) {
 			return problem(400, "sql_error", "SQL: names starting with _metatrash or sqlite_ are reserved.")
 		}
+		// A parameter (?, ?1, :name, @name, $name, #name) is never given a
+		// value here, and SQLite reads some ($name(...)) differently from
+		// sqlTokens, which could hide a second statement (0.142.0).
+		switch t.punct {
+		case '?', ':', '@', '$', '#':
+			return problem(400, "sql_error", "SQL: parameters (?, :name, @name, $name) can't be used here; write the values into the statement.")
+		}
 	}
 	words := []string{}
 	for _, t := range tokens {

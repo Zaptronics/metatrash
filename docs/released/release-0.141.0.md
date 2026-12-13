@@ -3,7 +3,7 @@
 Prepared 2026-12-13 by Claude (thread "Build Obsidian release H graph canvas slides"). Tier: Core (seeing how
 one person's own notes link together). On top of 0.140.0; in Company 0.96.130 with Slate Viewer 0.98.0 (Graph
 View, local graph, canvas boards, slides) and Slate 0.39.0 (slides, `renderInto`). Previous guide:
-[docs/released/release-0.140.0.md](released/release-0.140.0.md).
+[docs/released/release-0.140.0.md](release-0.140.0.md).
 
 ## What changes
 

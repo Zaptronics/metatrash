@@ -38,6 +38,17 @@ const (
 	maxDatabaseBytes      = 1 << 30
 	databaseRegistryTable = "_metatrash_tables"
 	maxSpaceDatabases     = 10
+	// maxWriteGrowth is how much one write may add to a database (0.142.0):
+	// the storage gates are asked before a write about its text, so this
+	// bounds what one statement can add past them (zeroblob, a recursive
+	// INSERT ... SELECT). maxSQLValueBytes caps one value (SQLite's
+	// SQLITE_LIMIT_LENGTH) during a write, so randomblob() and the like
+	// can't take the server's memory. journalSizeLimit trims the WAL file
+	// after a checkpoint, so a large change undone doesn't keep its space.
+	maxWriteGrowth    = 64 << 20
+	maxSQLValueBytes  = 32 << 20
+	journalSizeLimit  = 64 << 20
+	sqliteLimitLength = 0 // SQLITE_LIMIT_LENGTH
 )
 
 // databaseNamePattern is a database's name: lower case, as DuckDB schema
@@ -120,7 +131,7 @@ func (d *spaceDatabases) get(key, name string, create bool) (*sql.DB, error) {
 	}
 	q := url.Values{}
 	for _, p := range []string{"journal_mode(WAL)", "busy_timeout(5000)", "foreign_keys(1)", "trusted_schema(0)",
-		fmt.Sprintf("max_page_count(%d)", maxDatabaseBytes/4096), "page_size(4096)"} {
+		fmt.Sprintf("max_page_count(%d)", maxDatabaseBytes/4096), "page_size(4096)", fmt.Sprintf("journal_size_limit(%d)", journalSizeLimit)} {
 		q.Add("_pragma", p)
 	}
 	// Defensive mode: no writable_schema or other ways to corrupt the file.
@@ -661,7 +672,18 @@ func (s *Service) writeSQL(ctx context.Context, r *repository, space, database s
 	}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	tx, err := db.BeginTx(ctx, nil)
+	// One connection for the write, so its caps apply to it (0.142.0).
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		return SQLWriteResult{}, err
+	}
+	defer conn.Close()
+	growthCap, err := capWrite(ctx, conn, rules.maxBytes)
+	if err != nil {
+		return SQLWriteResult{}, err
+	}
+	defer uncapWrite(conn)
+	tx, err := conn.BeginTx(ctx, nil)
 	if err != nil {
 		return SQLWriteResult{}, err
 	}
@@ -672,7 +694,19 @@ func (s *Service) writeSQL(ctx context.Context, r *repository, space, database s
 	}
 	res, err := tx.ExecContext(ctx, stmt.text)
 	if err != nil {
+		if growthCap && isSQLiteFull(err) {
+			return SQLWriteResult{}, problem(507, "storage_limit", fmt.Sprintf("SQL: one change can add at most %d MB to the space's database; split it into smaller changes.", maxWriteGrowth>>20))
+		}
 		return SQLWriteResult{}, sqliteProblem(err)
+	}
+	// A temporary table, view or trigger would outlive this write on the
+	// connection, out of sight of the checks below.
+	var temps int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_temp_master`).Scan(&temps); err != nil {
+		return SQLWriteResult{}, err
+	}
+	if temps != 0 {
+		return SQLWriteResult{}, problem(400, "sql_error", "SQL: only tables and indexes can be created.")
 	}
 	// A cap below Core's own (database rules) is checked on the change's
 	// pages before it commits; Core's own is SQLite's max_page_count.
@@ -770,6 +804,49 @@ func (s *Service) writeSQL(ctx context.Context, r *repository, space, database s
 		return SQLWriteResult{}, sqliteProblem(err)
 	}
 	return out, nil
+}
+
+// capWrite sets conn's caps for one write: at most maxWriteGrowth more
+// pages than the database has now (and never past maxBytes), and values of
+// at most maxSQLValueBytes. growthCap reports whether the growth cap, not
+// the database's own, is the nearer one.
+func capWrite(ctx context.Context, conn *sql.Conn, maxBytes int64) (growthCap bool, err error) {
+	var pages int64
+	if err := conn.QueryRowContext(ctx, `PRAGMA page_count`).Scan(&pages); err != nil {
+		return false, err
+	}
+	limit := pages + maxWriteGrowth/4096
+	if whole := int64(maxDatabaseBytes / 4096); limit >= whole {
+		limit = whole
+	} else {
+		growthCap = true
+	}
+	if maxBytes > 0 && maxBytes < maxDatabaseBytes && maxBytes/4096 < limit {
+		// The organisation's own cap is checked after the change
+		// (databaseFull); let the change reach it so that check speaks.
+		growthCap = false
+	}
+	if _, err := conn.ExecContext(ctx, fmt.Sprintf("PRAGMA max_page_count = %d", limit)); err != nil {
+		return false, err
+	}
+	if _, err := sqlite.Limit(conn, sqliteLimitLength, maxSQLValueBytes); err != nil {
+		return false, err
+	}
+	return growthCap, nil
+}
+
+// uncapWrite puts conn's caps back to the database's own before it goes
+// back to the pool.
+func uncapWrite(conn *sql.Conn) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_, _ = conn.ExecContext(ctx, fmt.Sprintf("PRAGMA max_page_count = %d", maxDatabaseBytes/4096))
+	_, _ = sqlite.Limit(conn, sqliteLimitLength, 1_000_000_000)
+}
+
+func isSQLiteFull(err error) bool {
+	var se *sqlite.Error
+	return errors.As(err, &se) && se.Code()&0xff == 13
 }
 
 func tableLocked(name string) *Error {

@@ -670,6 +670,15 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 		h.serveQuery(w, r, repo, space)
 		return
 	case "execute_sql":
+		// Each client's SQL a minute (0.142.0), fewer for web visitors.
+		perMinute := sqlPerMinute
+		if isOutsider(r.Context()) {
+			perMinute = sqlOutsiderPerMinute
+		}
+		if err := h.service.rates.take(allowance{"sql:" + h.client(r), perMinute, 60}); err != nil {
+			sendError(w, err)
+			return
+		}
 		if page != nil {
 			h.serveSQLPage(w, r, repo, space, sqlText, page)
 			return

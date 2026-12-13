@@ -39,7 +39,10 @@ import (
 //   - the SQL must be one SELECT (or WITH ... SELECT), checked by DuckDB's
 //     own parser in a run of its own, before the real run;
 //   - the process gets an empty environment, a time limit, and a cap on
-//     its output, and the folder is removed afterwards.
+//     its output, and the folder is removed afterwards;
+//   - what DuckDB may write to its temp folder when a query outgrows its
+//     memory is capped at the same size as the memory (0.142.0), so a
+//     query can't fill the disk (or RAM, where the temp folder is tmpfs).
 
 const (
 	maxSQLText        = 8000
@@ -47,6 +50,12 @@ const (
 	maxSQLSources     = 10
 	maxSQLOutputBytes = 8 << 20
 	sqlResultAlias    = "metatrash_result"
+	sqlSlotWait       = 10 * time.Second
+	// Each caller's SQL statements a minute (0.142.0): sqlPerMinute for
+	// members and apps, sqlOutsiderPerMinute for people reading a space
+	// only because it is shared on the web.
+	sqlPerMinute         = 60
+	sqlOutsiderPerMinute = 30
 )
 
 // sqlConfig is global.sql in the spaces configuration.
@@ -382,9 +391,15 @@ func (s *Service) readSQL(ctx context.Context, r *repository, space, scope, sql 
 		return SQLResult{}, problem(400, "sql_error", dotLineRefusal)
 	}
 
+	// A free slot is waited for at most sqlSlotWait (0.142.0), so callers
+	// don't pile up behind long queries.
+	wait := time.NewTimer(sqlSlotWait)
+	defer wait.Stop()
 	select {
 	case s.sql.running <- struct{}{}:
 		defer func() { <-s.sql.running }()
+	case <-wait.C:
+		return SQLResult{}, problem(503, "sql_busy", "SQL queries are busy; try again shortly.")
 	case <-ctx.Done():
 		return SQLResult{}, problem(503, "sql_busy", "SQL queries are busy; try again shortly.")
 	}
@@ -557,6 +572,7 @@ func (e *sqlEngine) lockdown(sources string) string {
 		"SET enable_external_access = false;\n" +
 		"SET allow_community_extensions = false;\n" +
 		"SET memory_limit = '" + fmt.Sprint(e.cfg.MemoryMB) + "MB';\n" +
+		"SET max_temp_directory_size = '" + fmt.Sprint(e.cfg.MemoryMB) + "MB';\n" +
 		"SET threads = 1;\n" +
 		"SET lock_configuration = true;\n"
 }
@@ -567,6 +583,7 @@ func (e *sqlEngine) limits() string {
 	return "SET autoinstall_known_extensions = false;\n" +
 		"SET autoload_known_extensions = false;\n" +
 		"SET memory_limit = '" + fmt.Sprint(e.cfg.MemoryMB) + "MB';\n" +
+		"SET max_temp_directory_size = '" + fmt.Sprint(e.cfg.MemoryMB) + "MB';\n" +
 		"SET threads = 1;\n" +
 		"SET lock_configuration = true;\n"
 }
