@@ -3,7 +3,7 @@
 Prepared 2026-12-13 by Claude (thread "Fix findings from the 0.96.126 test run"), from Dave's report of fake tags in
 the Tags panel. Tier: Core (how one person finds things in their own notes). On top of 0.139.1; in Company 0.96.129
 with Slate Viewer 0.97.1 (which carries the same fix for the desktop app). Previous guide:
-[docs/released/release-0.139.1.md](released/release-0.139.1.md).
+[docs/released/release-0.139.1.md](release-0.139.1.md).
 
 ## What changes
 

@@ -1,8 +1,12 @@
 # Changelog
 
+## 0.141.0 - The graph (2026-12-13)
+
+**The graph** (Obsidian release H): `GET .../graph` answers every note of a space as a dot and every link between notes as a line, for Slate Viewer's Graph View and local graph. It comes from the links index, so it works with the search index off. Notes come sorted by path, then the pictures and other files notes link to and the wiki links that find no note yet (id `?` plus the name in lower case), each with its tags and how many links touch it. `prefix=` keeps one folder, `hidden=true` takes hidden files too; folders' AGENTS.md are left out; at most 5,000 dots (the most linked), `truncated` when cut. A read like `links` and `tags`: apps need Read files. New `internal/service/graph.go`; shared fixture `internal/service/testdata/graph.json` (the desktop app's Rust twin must agree). In Company 0.96.130 with Slate Viewer 0.98.0 and Slate 0.39.0. Guide: [docs/release-0.141.0.md](docs/release-0.141.0.md).
+
 ## 0.140.0 - No tags from links to headings (2026-12-13)
 
-A link to a heading, `[text](#anchor)`, or a reference definition, `[r]: #anchor`, no longer adds a tag to the Tags panel, `tag:` searches or the finder (`tagAt` in `internal/service/note_facts.go`). In Company 0.96.129 with Slate Viewer 0.97.1. Guide: [docs/release-0.140.0.md](docs/release-0.140.0.md).
+A link to a heading, `[text](#anchor)`, or a reference definition, `[r]: #anchor`, no longer adds a tag to the Tags panel, `tag:` searches or the finder (`tagAt` in `internal/service/note_facts.go`). In Company 0.96.129 with Slate Viewer 0.97.1. Guide: [docs/released/release-0.140.0.md](docs/released/release-0.140.0.md).
 
 ## 0.139.1 - Same code as 0.139.0, after a docs commit (2026-12-13)
 
