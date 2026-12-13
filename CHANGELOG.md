@@ -1,8 +1,12 @@
 # Changelog
 
+## 0.140.0 - No tags from links to headings (2026-12-13)
+
+A link to a heading, `[text](#anchor)`, or a reference definition, `[r]: #anchor`, no longer adds a tag to the Tags panel, `tag:` searches or the finder (`tagAt` in `internal/service/note_facts.go`). In Company 0.96.129 with Slate Viewer 0.97.1. Guide: [docs/release-0.140.0.md](docs/release-0.140.0.md).
+
 ## 0.139.1 - Same code as 0.139.0, after a docs commit (2026-12-13)
 
-No code change. A docs commit (release guide 0.136.0 moved to `docs/released/`) landed on main after v0.139.0 was tagged, so Company 0.96.128 pins this tag instead of reusing v0.139.0. In Company 0.96.128 with Slate Viewer 0.97.0. Guide: [docs/release-0.139.1.md](docs/release-0.139.1.md).
+No code change. A docs commit (release guide 0.136.0 moved to `docs/released/`) landed on main after v0.139.0 was tagged, so Company 0.96.128 pins this tag instead of reusing v0.139.0. In Company 0.96.128 with Slate Viewer 0.97.0. Guide: [docs/released/release-0.139.1.md](docs/released/release-0.139.1.md).
 
 ## 0.139.0 - Settings kept with the account (2026-12-13)
 

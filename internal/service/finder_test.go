@@ -196,7 +196,7 @@ func TestFindAndTags(t *testing.T) {
 	text := func(s string) *string { return &s }
 	do(agent, "write", Input{Path: "projects/Garden plan.md", Text: text("---\ntags: [home]\n---\n# Garden\nPlant tomatoes in spring. #home/garden\n")}, "")
 	do(agent, "write", Input{Path: "Shopping.md", Text: text("---\naliases: [Groceries]\n---\nBuy tomatoes. #home\n")}, "")
-	do(agent, "write", Input{Path: "garden/notes.md", Text: text("# Notes\n")}, "")
+	do(agent, "write", Input{Path: "garden/notes.md", Text: text("# Notes\nSee [tools](#garden-tools) and [the list][r].\n\n[r]: #shopping-list\n")}, "")
 	do(agent, "write", Input{Path: ".hidden/garden.md", Text: text("# Hidden garden\n")}, "")
 
 	f := do(agent, "find", Input{Query: "garden", Limit: 20}, "").(FindResult)

@@ -147,9 +147,17 @@ var tagBody = regexp.MustCompile(`^[\p{L}\p{N}_\-/]+`)
 
 // tagAt is the #tag starting at line[i] (without #), or "". As Slate's
 // tagAt: it starts the line or follows a space or "(", and is letters,
-// digits, _, - and /, not all digits and not starting with /.
+// digits, _, - and /, not all digits and not starting with /. A link's
+// target is not a tag (0.140.0): "(" right after "]" ([text](#heading)), or
+// a reference definition's ([name]: #heading).
 func tagAt(line string, i int) string {
 	if line[i] != '#' || i > 0 && !strings.ContainsRune(" \t(", rune(line[i-1])) {
+		return ""
+	}
+	if i > 1 && line[i-1] == '(' && line[i-2] == ']' {
+		return ""
+	}
+	if before := strings.TrimSpace(line[:i]); strings.HasPrefix(before, "[") && strings.HasSuffix(before, "]:") {
 		return ""
 	}
 	end := min(len(line), i+256)
