@@ -42,6 +42,8 @@ type Service struct {
 	frontMatterKeys  frontMatterKeysCache
 	// sql runs execute_sql, nil when global.sql is off (data_sql.go).
 	sql *sqlEngine
+	// export runs Pandoc and Typst for .../export-note (0.143.0); nil when off.
+	export *exportEngine
 	// databases are the spaces' SQLite databases (data_db.go).
 	databases *spaceDatabases
 	// presence is who has each space open on the site (activity.go).
@@ -197,6 +199,15 @@ func OpenWithWriteScheduler(ctx context.Context, configPath, keysPath, dataDir s
 			return nil, err
 		}
 		if s.sql, err = newSQLEngine(ctx, cfg); err != nil {
+			return nil, err
+		}
+	}
+	if ex := c.Global.Export; ex != nil && ex.Enabled {
+		cfg := *ex
+		if err = cfg.check(); err != nil {
+			return nil, err
+		}
+		if s.export, err = newExportEngine(ctx, cfg); err != nil {
 			return nil, err
 		}
 	}

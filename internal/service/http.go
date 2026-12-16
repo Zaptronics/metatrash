@@ -413,6 +413,13 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 		if r.Method == "GET" || r.Method == "POST" {
 			op = resource
 		}
+	case "export-note":
+		// A note as Word, PDF or HTML (0.143.0, export_note.go). A POST
+		// only to carry the text: it reads.
+		allow = "POST"
+		if r.Method == "POST" {
+			op = "exportNote"
+		}
 	case "from-template":
 		// A new file from a template (0.103.0, templates.go).
 		allow = "POST"
@@ -747,6 +754,9 @@ func (h *httpAdapter) serveRESTOperation(w http.ResponseWriter, r *http.Request,
 		return
 	case "fromTemplate":
 		h.serveFromTemplate(w, r, repo, space)
+		return
+	case "exportNote":
+		h.serveExportNote(w, r, repo, space)
 		return
 	case "today":
 		h.serveToday(w, r, repo, space)

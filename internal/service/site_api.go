@@ -54,7 +54,7 @@ func siteRequest(ctx context.Context) bool {
 
 // siteResources are the REST resources the site API offers, by method.
 var siteResources = map[string]string{
-	"file": "GET, PUT, DELETE", "files": "GET", "history": "GET", "search": "GET", "links": "GET", "find": "GET", "tags": "GET", "graph": "GET", "export": "GET",
+	"file": "GET, PUT, DELETE", "files": "GET", "history": "GET", "search": "GET", "links": "GET", "find": "GET", "tags": "GET", "graph": "GET", "export": "GET", "export-note": "POST",
 	"edit": "POST", "move": "POST", "append": "POST",
 	"content": "GET, PUT", "acknowledgements": "GET, POST", "submissions": "GET, POST", "reviews": "POST",
 	"activity": "GET", "email": "GET", "query": "POST", "notices": "GET, POST",
@@ -188,6 +188,9 @@ func (h *httpAdapter) serveSiteAPI(w http.ResponseWriter, r *http.Request, clien
 				message := "Sign in to change files."
 				if strings.HasSuffix(r.URL.Path, "/notices") {
 					message = "Sign in to acknowledge this notice."
+				}
+				if strings.HasSuffix(r.URL.Path, "/export-note") {
+					message = "Sign in to export notes as Word, PDF or HTML."
 				}
 				sendError(w, problem(401, "unauthorized", message))
 				return

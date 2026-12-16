@@ -1,8 +1,19 @@
 # Changelog
 
+## 0.143.0 - Export notes as Word, PDF and HTML (2026-12-16)
+
+Obsidian release I (thread "Continue small fixes and Obsidian release I"). Tier: Core (one person on their own instance wants their notes out as Word, PDF or a web page). **On top of 0.142.0**, in Company 0.96.131 with Slate Viewer 0.99.0 and Slate 0.40.0. Guide: [docs/release-0.143.0.md](docs/release-0.143.0.md).
+
+- **`POST .../export-note`** (`export_note.go`): `{"path", "format": "docx" | "pdf" | "html", "markdown"?}` answers the note as a download, made by Pandoc on the server; PDF through Typst. Needs Read files (`exportNote` ability). Off unless `global.export` names the programs; then 404 `export_unavailable` (PDF alone is refused when `typst` is not set).
+- **Safe by construction**: Pandoc first only parses (raw HTML, raw TeX, raw attributes and YAML metadata off, `--sandbox`); the server walks the document, drops anything raw and swaps each picture for a copy of a file of the same space (from Git or the bucket, never the disk or the web) or its words; only then does Pandoc write, in a fresh folder, and Typst draws with that folder as its root. Records and virtual notes are refused, Markdown is capped at 2 MB (413), 30 exports per client and 120 per space in 10 minutes, one at a time by default, each stopped after 60 s, Pandoc's heap capped at 512 MB.
+- **`global.export`**: `enabled`, `pandoc`, `typst`, `maxRunning` (1-8), `timeoutSeconds` (5-300), `memoryMB` (64-4096), `tempDir`. An older binary refuses a configuration with this key: take it out before rolling back.
+- **`deploy/pandoc/install.sh`**: installs Pandoc 3.14 and Typst 0.15.1 (pinned SHA-256, arm64 or amd64) to `/usr/local/bin`, `--check` to only check; prints the `global.export` block.
+- Website boot: the `custom` theme (Slate Viewer 0.99.0's own theme) starts on its base colours, so pages don't flash.
+- New `docs/export.md`. Tests: `TestExportPicturePath`, `TestStripFrontMatter`, `TestExportConfigCheck`, `TestSafeExportAST`, `TestExportNoteWithPandoc` (Word, HTML and PDF; needs pandoc and typst on PATH, skipped otherwise), `TestExportNoteUnavailable`.
+
 ## 0.142.0 - SQL can't fill the server (2026-12-13)
 
-Thread "Check SQL and DuckDB query safety" (report: Company `notes/sql-duckdb-safety-2026-12-13.md`, findings D-01 to D-03). Tier: Core (any instance with spaces' databases or web-shared spaces has the same risk). **On top of 0.141.0**, in Company 0.96.130. Guide: [docs/release-0.142.0.md](docs/release-0.142.0.md).
+Thread "Check SQL and DuckDB query safety" (report: Company `notes/sql-duckdb-safety-2026-12-13.md`, findings D-01 to D-03). Tier: Core (any instance with spaces' databases or web-shared spaces has the same risk). **On top of 0.141.0**, in Company 0.96.130. Guide: [docs/released/release-0.142.0.md](docs/released/release-0.142.0.md).
 
 - **One SQL change adds at most 64 MB** (D-01, `data_db.go`): the storage gates are asked about a write's text, so before 0.142.0 a 47-character `INSERT ... zeroblob(900000000)` added about 1.7 GB (database plus WAL). Each write now runs on one connection whose `max_page_count` is the database's pages plus 64 MB (never past 1 GB) and whose longest value is 32 MB (`SQLITE_LIMIT_LENGTH`, so `randomblob()` can't take the server's memory); both are put back afterwards. Past the cap: `storage_limit` (507), "split it into smaller changes". `journal_size_limit` (64 MB) trims the WAL after a checkpoint.
 - **DuckDB's temp space is capped** (D-02, `data_sql.go`): `max_temp_directory_size` equals `memoryMB` in both runs, before `lock_configuration`. Before, a query needing no source (a big sort over `range()`) could spill up to 90% of the temp folder's free space, which is RAM where `/tmp` is tmpfs. It now stops with DuckDB's out-of-memory error.

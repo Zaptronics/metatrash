@@ -50,6 +50,9 @@ type Global struct {
 	// SQL turns on execute_sql with the DuckDB program (0.112.0,
 	// data_sql.go).
 	SQL *sqlConfig `json:"sql,omitempty"`
+	// Export turns on exporting notes as Word, PDF and HTML with Pandoc
+	// (0.143.0, export_note.go).
+	Export *exportConfig `json:"export,omitempty"`
 }
 
 type SpaceConfig struct {
@@ -123,6 +126,12 @@ func loadConfig(path, keyPath string) (Config, map[string]Keys, error) {
 	}
 	if sq := c.Global.SQL; sq != nil {
 		probe := *sq
+		if err = probe.check(); err != nil {
+			return c, nil, err
+		}
+	}
+	if ex := c.Global.Export; ex != nil {
+		probe := *ex
 		if err = probe.check(); err != nil {
 			return c, nil, err
 		}

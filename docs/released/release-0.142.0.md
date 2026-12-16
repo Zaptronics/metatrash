@@ -2,7 +2,7 @@
 
 Prepared 2026-12-13 by Claude (thread "Check SQL and DuckDB query safety"; report Company
 `notes/sql-duckdb-safety-2026-12-13.md`). Tier: Core. On top of 0.141.0; in Company 0.96.130. Previous guide:
-[docs/released/release-0.141.0.md](released/release-0.141.0.md).
+[docs/released/release-0.141.0.md](release-0.141.0.md).
 
 ## What changes
 
