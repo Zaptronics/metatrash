@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.143.1 - Same code as 0.143.0, test file formatted (2026-12-16)
+
+No code change. `internal/service/export_note_test.go` wasn't gofmt-formatted, so CI stopped v0.143.0 at its gofmt step; this tag carries the formatted file. In Company 0.96.131 with Slate Viewer 0.99.0 and Slate 0.40.0. Guide: [docs/release-0.143.0.md](docs/release-0.143.0.md).
+
 ## 0.143.0 - Export notes as Word, PDF and HTML (2026-12-16)
 
 Obsidian release I (thread "Continue small fixes and Obsidian release I"). Tier: Core (one person on their own instance wants their notes out as Word, PDF or a web page). **On top of 0.142.0**, in Company 0.96.131 with Slate Viewer 0.99.0 and Slate 0.40.0. Guide: [docs/release-0.143.0.md](docs/release-0.143.0.md).

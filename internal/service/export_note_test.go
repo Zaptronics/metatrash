@@ -47,7 +47,7 @@ func TestExportPicturePath(t *testing.T) {
 
 func TestStripFrontMatter(t *testing.T) {
 	for in, want := range map[string]string{
-		"---\ntitle: x\n---\n# Hi\n":   "# Hi\n",
+		"---\ntitle: x\n---\n# Hi\n": "# Hi\n",
 		"---\r\na: 1\r\n...\r\nText": "Text",
 		"# No front matter\n---\n":   "# No front matter\n---\n",
 		"---\nnever closed\n":        "---\nnever closed\n",
