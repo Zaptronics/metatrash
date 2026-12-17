@@ -1,6 +1,6 @@
 # Boards (JSON Canvas)
 
-A `.canvas` file is a board of cards and lines (Obsidian's open JSON Canvas format), shown as a board in Collumii.
+A `.canvas` file is a board of cards and lines (Obsidian's open JSON Canvas format), shown as a board in Metatrash.
 
 ```json
 {"nodes": [
@@ -13,4 +13,4 @@ A `.canvas` file is a board of cards and lines (Obsidian's open JSON Canvas form
 ]}
 ```
 
-File paths are from the top of the folder holding the board's vault (or the space). Colours are "1" to "6" (red, orange, yellow, green, cyan, purple) or "#rrggbb". Keep keys you don't know: Collumii and Obsidian keep them. A note shows a board with `![[Board.canvas]]`.
+File paths are from the top of the folder holding the board's vault (or the space). Colours are "1" to "6" (red, orange, yellow, green, cyan, purple) or "#rrggbb". Keep keys you don't know: Metatrash and Obsidian keep them. A note shows a board with `![[Board.canvas]]`.

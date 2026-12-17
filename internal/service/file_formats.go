@@ -9,7 +9,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// Guides to the file formats Collumii draws as more than text (0.145.0):
+// Guides to the file formats Metatrash draws as more than text (0.145.0):
 // drawings, boards, bases and the views over them (calendar, tasks,
 // timeline). An agent asks with the file_formats tool before writing one,
 // so it writes what the app shows, not a guess.
