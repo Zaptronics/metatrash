@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http/httptest"
 	"testing"
 
@@ -206,6 +207,25 @@ func TestFolderHomeSetting(t *testing.T) {
 		_, err := parseFolderConfig(text)
 		if (err == nil) != ok {
 			t.Errorf("%s: %v", text, err)
+		}
+	}
+}
+
+// Links in front matter (0.145.0): Obsidian quotes a link, "[[Acme]]"; it is one value, not a
+// list holding "[Acme]". Lists of links stay lists.
+func TestMarkdownRowValuesLinks(t *testing.T) {
+	text := "---\nclient: \"[[Kauri School]]\"\nboss: '[[Sam|Sam P]]'\nbare: [[Alex]]\nblockedBy: [\"[[Draw the plans]]\", \"[[Order materials]]\"]\ntags: [a, b]\n---\n# Job\n"
+	got := markdownRowValues(text)
+	want := map[string][]string{
+		"client":    {"[[Kauri School]]"},
+		"boss":      {"[[Sam|Sam P]]"},
+		"bare":      {"[[Alex]]"},
+		"blockedBy": {"[[Draw the plans]]", "[[Order materials]]"},
+		"tags":      {"a", "b"},
+	}
+	for k, w := range want {
+		if fmt.Sprint(got[k]) != fmt.Sprint(w) {
+			t.Errorf("%s = %q, want %q", k, got[k], w)
 		}
 	}
 }

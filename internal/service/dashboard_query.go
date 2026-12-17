@@ -975,6 +975,11 @@ func markdownRowValues(text string) map[string][]string {
 
 func frontMatterList(v string) []string {
 	v = strings.TrimSpace(v)
+	// A link, as Obsidian writes one ("[[Acme]]", quoted, already unquoted here), is one value,
+	// not a list holding "[Acme]" (0.145.0).
+	if isWikiLinkValue(v) {
+		return []string{v}
+	}
 	if len(v) >= 2 && v[0] == '[' && v[len(v)-1] == ']' {
 		var list []string
 		for _, item := range strings.Split(v[1:len(v)-1], ",") {
@@ -985,6 +990,11 @@ func frontMatterList(v string) []string {
 		return list
 	}
 	return []string{v}
+}
+
+// isWikiLinkValue reports whether v is one [[link]] (with an optional |alias or #heading).
+func isWikiLinkValue(v string) bool {
+	return len(v) > 4 && strings.HasPrefix(v, "[[") && strings.HasSuffix(v, "]]") && !strings.Contains(v[2:len(v)-2], "]]") && !strings.Contains(v[2:len(v)-2], "[[")
 }
 
 func unquoteFrontMatter(v string) string {
