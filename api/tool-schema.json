@@ -10,7 +10,7 @@
     "endpoint": "/mcp",
     "tools": "tools/list exposes tools only; tools/call uses the shared service.",
     "accountEndpoint": "/mcp/account",
-    "accountTools": "The OAuth endpoint adds the spaces, pull, pending, push, submit, upload, space_settings and app_permissions tools. Space arguments there are 'public' or the owner/slug names returned by spaces; space IDs are also accepted. Results name owned spaces by owner/slug. The anonymous /mcp endpoint accepts configured space names only."
+    "accountTools": "The OAuth endpoint adds the spaces, pull, pending, push, submit, upload, space_settings, app_permissions and file_formats tools. Space arguments there are 'public' or the owner/slug names returned by spaces; space IDs are also accepted. Results name owned spaces by owner/slug. The anonymous /mcp endpoint accepts configured space names only."
   },
   "authentication": {
     "public": "No key required.",
@@ -3279,6 +3279,18 @@
         "required": [
           "space"
         ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "file_formats",
+      "description": "How to write the files Collumii draws as more than text (0.145.0): drawings (.excalidraw, Obsidian .excalidraw.md), boards (.canvas), bases and lenses (.base, ```base blocks) and the views over them. Read the guide for a kind before creating or changing such a file. Takes no space; reads nothing from your spaces.",
+      "annotations": {"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false},
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "kind": {"type": "string", "maxLength": 32, "description": "drawing, canvas, base, ... or all (the default). An unknown kind's error lists them."}
+        },
         "additionalProperties": false
       }
     }

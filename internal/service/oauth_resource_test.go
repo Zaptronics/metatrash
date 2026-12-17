@@ -131,8 +131,15 @@ func TestOAuthProtectedMCPAgainstDatabase(t *testing.T) {
 	if init.status != 200 || !strings.Contains(init.result["instructions"].(string), "Call spaces first") {
 		t.Fatalf("initialize: %d %v", init.status, init.result)
 	}
-	if list := w.mcp(token, "tools/list", map[string]any{}, ""); len(list.result["tools"].([]any)) != 22 {
+	if list := w.mcp(token, "tools/list", map[string]any{}, ""); len(list.result["tools"].([]any)) != 23 {
 		t.Fatalf("tools: %v", list.result)
+	}
+	// file_formats (0.145.0): a guide as plain Markdown text, the kinds alongside.
+	if res := w.mcp(token, "tools/call", map[string]any{"name": "file_formats", "arguments": map[string]any{"kind": "drawing"}}, ""); res.isError || !strings.Contains(res.result["content"].([]any)[0].(map[string]any)["text"].(string), "# Drawings (Excalidraw)") {
+		t.Fatalf("file_formats: %v", res.result)
+	}
+	if res := w.mcp(token, "tools/call", map[string]any{"name": "file_formats", "arguments": map[string]any{"kind": "nope"}}, ""); !res.isError {
+		t.Fatal("file_formats took an unknown kind")
 	}
 	spaces := w.tool(token, "spaces", map[string]any{}, "")["spaces"].([]any)
 	access, ids := map[string]string{}, map[string]any{}
