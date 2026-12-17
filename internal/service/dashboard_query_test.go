@@ -211,7 +211,7 @@ func TestFolderHomeSetting(t *testing.T) {
 	}
 }
 
-// Links in front matter (0.145.0): Obsidian quotes a link, "[[Acme]]"; it is one value, not a
+// Links in front matter (0.145.1): Obsidian quotes a link, "[[Acme]]"; it is one value, not a
 // list holding "[Acme]". Lists of links stay lists.
 func TestMarkdownRowValuesLinks(t *testing.T) {
 	text := "---\nclient: \"[[Kauri School]]\"\nboss: '[[Sam|Sam P]]'\nbare: [[Alex]]\nblockedBy: [\"[[Draw the plans]]\", \"[[Order materials]]\"]\ntags: [a, b]\n---\n# Job\n"
