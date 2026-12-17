@@ -1,8 +1,16 @@
 # Changelog
 
+## 0.145.0 - Agents learn the drawing, canvas and base formats (2026-12-17)
+
+Obsidian release L (Dave's roadmap phases 3 to 8, thread "Build Excalidraw, calendar, tasks, Gantt and reporting"). Tier: Core. **On top of 0.144.0**, in Company 0.96.134 with Slate Viewer 0.101.0 and Slate 0.42.0. Guide: [docs/release-0.145.0.md](docs/release-0.145.0.md).
+
+- **New MCP account tool `file_formats`** (`file_formats.go`, guides in `internal/service/formats/*.md`, embedded): how to write the files Slate Viewer draws as more than text, so an agent can make and change them: Excalidraw drawings (`.excalidraw`, Obsidian's `.excalidraw.md`; simple "skeleton" elements are completed when the drawing opens), JSON Canvas boards, and bases (views, the calendar, tasks, timeline, gantt and chart view keys, links between notes, and task notes with TaskNotes' property names). `kind` picks one guide (drawing, canvas, base); without it, all. Read-only, OAuth connections only, 60 calls a minute per grant. `tools/list` for an account connection now has 23 tools; `api/tool-schema.json` lists it.
+- No configuration, no database change, no new route. Rollback to 0.144.0 is safe.
+- Tests: `TestFormatGuides`; the account tool list in `oauth_resource_test.go` (23 tools, `file_formats` answers).
+
 ## 0.144.0 - Rows for whole Obsidian bases and Kanban boards (2026-12-17)
 
-Obsidian releases J and K (thread "Build Obsidian releases J and K"). Tier: Core (one person on their own instance sees and edits their own notes as bases and boards). **On top of 0.143.1**, in Company 0.96.133 with Slate Viewer 0.100.0 and Slate 0.41.0. Guide: [docs/release-0.144.0.md](docs/release-0.144.0.md).
+Obsidian releases J and K (thread "Build Obsidian releases J and K"). Tier: Core (one person on their own instance sees and edits their own notes as bases and boards). **On top of 0.143.1**, in Company 0.96.133 with Slate Viewer 0.100.0 and Slate 0.41.0. Guide: [docs/released/release-0.144.0.md](docs/released/release-0.144.0.md).
 
 - **`query` with `lists: true`** (`dashboard_query.go`): each row also carries `lists` (fields holding more or fewer than one value, all values), `size` (bytes) and the limit goes up to 2000 (still 500 without it). Slate 0.41.0 evaluates the whole base (filters, formulas, sorting, grouping, summaries) on these rows.
 - **`times: true`** (with `lists` only): `modified` and `created` per row, from one `git log --first-parent` walk of the space's history (`file_times.go`, at most 3000 commits; older files get the oldest time seen). Used when a base names `file.mtime` or `file.ctime`.
