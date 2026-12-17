@@ -50,6 +50,18 @@ views:
     y: note.hours
 ```
 
+## Links between notes
+
+A formula can follow a link to another note the base loaded: `client.asFile().properties.region` (or `file(client)`, `file("Acme")`) reads the linked note's property, and `file.backlinks` lists the notes whose properties link to this one, for roll-ups such as hours booked against a client:
+
+```yaml
+formulas:
+  region: client.asFile().properties.region
+  booked: file.backlinks.map(value.properties.hours).sum()
+```
+
+Only notes inside the base's own source are known (its folder filter), so a Clients base sees the Jobs that link to it only when its source covers both folders. A link to a note it doesn't know is empty.
+
 ## Task notes
 
 A task is a note; its front matter uses the names the TaskNotes plugin for Obsidian uses, so both read the same notes:
