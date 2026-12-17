@@ -90,6 +90,17 @@ func TestDashboardQuery(t *testing.T) {
 	if got.Count != 2 || len(got.Rows) != 1 || !got.Truncated || got.Rows[0].Line != 2 {
 		t.Fatalf("csv rows: %+v", got)
 	}
+	// A base's rows (0.144.0): lists as lists, sizes, history times, up to 2000 rows.
+	got = query("", QueryInput{Source: "/service/jobs/*.md", Where: "tags=quick", Lists: true, Times: true, Limit: 2000}, "")
+	if got.Count != 1 || got.Rows[0].Lists["tags"][1] != "quick" || got.Rows[0].Values["tags"] != "inside, quick" || got.Rows[0].Size == 0 || got.Rows[0].Modified == "" || got.Rows[0].Created == "" || got.Rows[0].Lists["title"] != nil {
+		t.Fatalf("base rows: %+v", got.Rows)
+	}
+	if got = query("", QueryInput{Source: "/service/jobs/", Where: "tags=quick"}, ""); got.Rows[0].Lists != nil || got.Rows[0].Size != 0 || got.Rows[0].Modified != "" {
+		t.Fatalf("card rows: %+v", got.Rows)
+	}
+	query("", QueryInput{Source: "/service/jobs/", Limit: 2001, Lists: true}, "invalid_request")
+	query("", QueryInput{Source: "/service/jobs/", Times: true}, "invalid_request")
+
 	// Mistakes.
 	query("", QueryInput{Source: "/service/nothing/"}, "not_found")
 	query("", QueryInput{Source: "/service/sales.txt"}, "invalid_request")

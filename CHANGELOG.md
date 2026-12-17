@@ -1,12 +1,21 @@
 # Changelog
 
+## 0.144.0 - Rows for whole Obsidian bases and Kanban boards (2026-12-17)
+
+Obsidian releases J and K (thread "Build Obsidian releases J and K"). Tier: Core (one person on their own instance sees and edits their own notes as bases and boards). **On top of 0.143.1**, in Company 0.96.134 with Slate Viewer 0.100.0 and Slate 0.41.0. Guide: [docs/release-0.144.0.md](docs/release-0.144.0.md).
+
+- **`query` with `lists: true`** (`dashboard_query.go`): each row also carries `lists` (fields holding more or fewer than one value, all values), `size` (bytes) and the limit goes up to 2000 (still 500 without it). Slate 0.41.0 evaluates the whole base (filters, formulas, sorting, grouping, summaries) on these rows.
+- **`times: true`** (with `lists` only): `modified` and `created` per row, from one `git log --first-parent` walk of the space's history (`file_times.go`, at most 3000 commits; older files get the oldest time seen). Used when a base names `file.mtime` or `file.ctime`.
+- mtsync `query` passes the new row fields through. `docs/dashboards.md` lists the keys.
+- Tests: base rows in `TestDashboardQuery` (lists, size, times, limit 2001 refused, times without lists refused).
+
 ## 0.143.1 - Same code as 0.143.0, test file formatted (2026-12-16)
 
-No code change. `internal/service/export_note_test.go` wasn't gofmt-formatted, so CI stopped v0.143.0 at its gofmt step; this tag carries the formatted file. In Company 0.96.131 with Slate Viewer 0.99.0 and Slate 0.40.0. Guide: [docs/release-0.143.0.md](docs/release-0.143.0.md).
+No code change. `internal/service/export_note_test.go` wasn't gofmt-formatted, so CI stopped v0.143.0 at its gofmt step; this tag carries the formatted file. In Company 0.96.131 with Slate Viewer 0.99.0 and Slate 0.40.0. Guide: [docs/released/release-0.143.0.md](docs/released/release-0.143.0.md).
 
 ## 0.143.0 - Export notes as Word, PDF and HTML (2026-12-16)
 
-Obsidian release I (thread "Continue small fixes and Obsidian release I"). Tier: Core (one person on their own instance wants their notes out as Word, PDF or a web page). **On top of 0.142.0**, in Company 0.96.131 with Slate Viewer 0.99.0 and Slate 0.40.0. Guide: [docs/release-0.143.0.md](docs/release-0.143.0.md).
+Obsidian release I (thread "Continue small fixes and Obsidian release I"). Tier: Core (one person on their own instance wants their notes out as Word, PDF or a web page). **On top of 0.142.0**, in Company 0.96.131 with Slate Viewer 0.99.0 and Slate 0.40.0. Guide: [docs/released/release-0.143.0.md](docs/released/release-0.143.0.md).
 
 - **`POST .../export-note`** (`export_note.go`): `{"path", "format": "docx" | "pdf" | "html", "markdown"?}` answers the note as a download, made by Pandoc on the server; PDF through Typst. Needs Read files (`exportNote` ability). Off unless `global.export` names the programs; then 404 `export_unavailable` (PDF alone is refused when `typst` is not set).
 - **Safe by construction**: Pandoc first only parses (raw HTML, raw TeX, raw attributes and YAML metadata off, `--sandbox`); the server walks the document, drops anything raw and swaps each picture for a copy of a file of the same space (from Git or the bucket, never the disk or the web) or its words; only then does Pandoc write, in a fresh folder, and Typst draws with that folder as its root. Records and virtual notes are refused, Markdown is capped at 2 MB (413), 30 exports per client and 120 per space in 10 minutes, one at a time by default, each stopped after 60 s, Pandoc's heap capped at 512 MB.

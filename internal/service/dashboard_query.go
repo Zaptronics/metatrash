@@ -27,9 +27,12 @@ import (
 const (
 	maxQuerySourceRows = 5000
 	maxQueryLimit      = 500
-	maxQueryText       = 2000
-	maxQueryColumns    = 30
-	queryCacheEntries  = 64
+	// maxBaseLimit is the most rows a base asks for (lists: true, 0.144.0):
+	// Slate filters, sorts and groups a base's rows itself.
+	maxBaseLimit      = 2000
+	maxQueryText      = 2000
+	maxQueryColumns   = 30
+	queryCacheEntries = 64
 )
 
 // QueryInput is a card's query, as the card fence writes it.
@@ -49,6 +52,14 @@ type QueryInput struct {
 	// Today is the viewer's date (YYYY-MM-DD) for `today` in where; the
 	// server's date in the space's zone when absent.
 	Today string `json:"today,omitempty"`
+	// Lists (0.144.0, Obsidian release J) asks for each row's values as
+	// lists too (QueryRow.Lists), its size, and up to maxBaseLimit rows:
+	// an Obsidian base filters, sorts and groups rows in Slate.
+	Lists bool `json:"lists,omitempty"`
+	// Times (0.144.0) asks for each file's last and first change in the
+	// space's history (QueryRow.Modified, Created), for file.mtime and
+	// file.ctime in a base. Looks back at most maxTimesCommits commits.
+	Times bool `json:"times,omitempty"`
 }
 
 // QueryResult answers a card's query. Rows is set without group, Groups with
@@ -75,6 +86,15 @@ type QueryRow struct {
 	File   string            `json:"file,omitempty"`
 	Line   int               `json:"line,omitempty"`
 	Values map[string]string `json:"values"`
+	// Lists holds the fields with other than one value, as a list (lists:
+	// true, 0.144.0); Values joins them with ", ".
+	Lists map[string][]string `json:"lists,omitempty"`
+	// Size is the file's size in bytes (lists: true).
+	Size int64 `json:"size,omitempty"`
+	// Modified and Created are RFC 3339 (times: true), empty when the
+	// history looked at doesn't reach the file.
+	Modified string `json:"modified,omitempty"`
+	Created  string `json:"created,omitempty"`
 }
 
 // QueryGroup is one group: its value of the group field, how many rows are
@@ -479,8 +499,15 @@ func (s *Service) query(ctx context.Context, r *repository, space, me string, in
 	if in.Limit == 0 {
 		in.Limit = 50
 	}
-	if in.Limit < 1 || in.Limit > maxQueryLimit {
-		return QueryResult{}, invalid(fmt.Sprintf("limit must be 1..%d.", maxQueryLimit))
+	most := maxQueryLimit
+	if in.Lists {
+		most = maxBaseLimit
+	}
+	if in.Limit < 1 || in.Limit > most {
+		return QueryResult{}, invalid(fmt.Sprintf("limit must be 1..%d.", most))
+	}
+	if in.Times && !in.Lists {
+		return QueryResult{}, invalid("times is for a base's rows (lists: true).")
 	}
 	conditions, err := parseQueryWhere(in.Where)
 	if err != nil {
@@ -619,6 +646,19 @@ func (s *Service) query(ctx context.Context, r *repository, space, me string, in
 	if len(matched) > in.Limit {
 		matched, result.Truncated = matched[:in.Limit], true
 	}
+	var times map[string][2]string
+	if in.Times && len(matched) > 0 {
+		paths := make([]string, 0, len(matched))
+		for _, row := range matched {
+			if row.file != "" {
+				paths = append(paths, row.file)
+			}
+		}
+		times, err = r.changeTimes(ctx, state, paths)
+		if err != nil {
+			return QueryResult{}, err
+		}
+	}
 	result.Rows = make([]QueryRow, 0, len(matched))
 	for _, row := range matched {
 		out := QueryRow{File: row.file, Line: row.line, Values: map[string]string{}}
@@ -629,7 +669,19 @@ func (s *Service) query(ctx context.Context, r *repository, space, me string, in
 		for _, name := range names {
 			if v, ok := row.values[name]; ok {
 				out.Values[name] = strings.Join(v, ", ")
+				if in.Lists && len(v) != 1 {
+					if out.Lists == nil {
+						out.Lists = map[string][]string{}
+					}
+					out.Lists[name] = append([]string{}, v...)
+				}
 			}
+		}
+		if in.Lists && row.file != "" {
+			out.Size = files[row.file].Bytes
+		}
+		if t, ok := times[row.file]; ok {
+			out.Modified, out.Created = t[0], t[1]
 		}
 		result.Rows = append(result.Rows, out)
 	}

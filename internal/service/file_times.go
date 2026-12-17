@@ -119,3 +119,44 @@ func (h *httpAdapter) serveTimes(w http.ResponseWriter, r *http.Request, repo *r
 	w.Header().Set("Cache-Control", "no-store")
 	sendJSON(w, 200, out)
 }
+
+// changeTimes is each path's newest and oldest change ([modified, created],
+// RFC 3339) in the newest maxTimesCommits commits of head's first-parent
+// history (0.144.0, file.mtime and file.ctime in a base). A path not seen
+// there is left out; one seen only once has the same two times.
+func (r *repository) changeTimes(ctx context.Context, head string, paths []string) (map[string][2]string, error) {
+	out := map[string][2]string{}
+	if head == "" || len(paths) == 0 {
+		return out, nil
+	}
+	want := make(map[string]bool, len(paths))
+	for _, p := range paths {
+		want[p] = true
+	}
+	b, err := git(ctx, r.path, "", nil, "log", "--first-parent", "--no-renames", "--name-only", "--format=%x1e%ct", "--max-count="+strconv.Itoa(maxTimesCommits), head, "--")
+	if err != nil {
+		return nil, err
+	}
+	for _, entry := range strings.Split(string(b), "\x1e") {
+		stamp, names, _ := strings.Cut(entry, "\n")
+		secs, err := strconv.ParseInt(strings.TrimSpace(stamp), 10, 64)
+		if err != nil {
+			continue
+		}
+		when := time.Unix(secs, 0).UTC().Format(time.RFC3339)
+		for _, name := range strings.Split(names, "\n") {
+			name = strings.TrimSpace(name)
+			if !want[name] {
+				continue
+			}
+			// Newest first: the first time seen is the last change, each later one an older one.
+			t, seen := out[name]
+			if !seen {
+				t[0] = when
+			}
+			t[1] = when
+			out[name] = t
+		}
+	}
+	return out, nil
+}

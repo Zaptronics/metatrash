@@ -29,6 +29,11 @@ type queryAnswer struct {
 		File   string            `json:"file,omitempty"`
 		Line   int               `json:"line,omitempty"`
 		Values map[string]string `json:"values"`
+		// A base's rows (0.144.0): lists, size and history times.
+		Lists    map[string][]string `json:"lists,omitempty"`
+		Size     int64               `json:"size,omitempty"`
+		Modified string              `json:"modified,omitempty"`
+		Created  string              `json:"created,omitempty"`
 	} `json:"rows,omitempty"`
 	Groups []struct {
 		Group string  `json:"group"`
