@@ -1,11 +1,18 @@
 # Changelog
 
+## 0.145.1 - A link property is one value (2026-12-18)
+
+Ships in Collumii 0.96.135 (with Slate 0.42.1, Slate Viewer 0.101.1). See docs/release-0.145.1.md.
+
+- **A link property is one value** (`dashboard_query.go` `frontMatterList`): Obsidian writes a link property quoted, `client: "[[Acme]]"`; `query` gave it as a list holding `[Acme]`, so bases showed "[Acme]" and couldn't follow the link. Now it is the one value `[[Acme]]`; `["[[a]]", "[[b]]"]` stays a list. Found while making samples for Collumii 0.96.134's checks.
+- No configuration, no database change, no new route. Rollback to 0.145.0 is safe.
+- Tests: `TestMarkdownRowValuesLinks`.
+
 ## 0.145.0 - Agents learn the drawing, canvas and base formats (2026-12-17)
 
 Obsidian release L (Dave's roadmap phases 3 to 8, thread "Build Excalidraw, calendar, tasks, Gantt and reporting"). Tier: Core. **On top of 0.144.0**, in Company 0.96.134 with Slate Viewer 0.101.0 and Slate 0.42.0. Guide: [docs/release-0.145.0.md](docs/release-0.145.0.md).
 
 - **New MCP account tool `file_formats`** (`file_formats.go`, guides in `internal/service/formats/*.md`, embedded): how to write the files Slate Viewer draws as more than text, so an agent can make and change them: Excalidraw drawings (`.excalidraw`, Obsidian's `.excalidraw.md`; simple "skeleton" elements are completed when the drawing opens), JSON Canvas boards, and bases (views, the calendar, tasks, timeline, gantt and chart view keys, links between notes, and task notes with TaskNotes' property names). `kind` picks one guide (drawing, canvas, base); without it, all. Read-only, OAuth connections only, 60 calls a minute per grant. `tools/list` for an account connection now has 23 tools; `api/tool-schema.json` lists it.
-- **A link property is one value** (`dashboard_query.go` `frontMatterList`): Obsidian writes a link property quoted, `client: "[[Acme]]"`; `query` gave it as a list holding `[Acme]` (bases showed "[Acme]" and couldn't follow the link). Now it is the one value `[[Acme]]`; `["[[a]]", "[[b]]"]` stays a list. Found while seeding samples for 0.96.134 on a scratch server. Test `TestMarkdownRowValuesLinks`.
 - No configuration, no database change, no new route. Rollback to 0.144.0 is safe.
 - Tests: `TestFormatGuides`; the account tool list in `oauth_resource_test.go` (23 tools, `file_formats` answers).
 
