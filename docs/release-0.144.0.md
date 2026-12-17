@@ -1,7 +1,7 @@
 # Core 0.144.0: rows for whole Obsidian bases and Kanban boards
 
 Prepared 2026-12-17 by Claude (thread "Build Obsidian releases J and K"). Tier: Core. On top of 0.143.1; in
-Company 0.96.134 with Slate Viewer 0.100.0 and Slate 0.41.0. Previous guide:
+Company 0.96.133 with Slate Viewer 0.100.0 and Slate 0.41.0. Previous guide:
 [docs/released/release-0.143.0.md](released/release-0.143.0.md).
 
 ## What changes
@@ -18,5 +18,5 @@ None beyond installing the binary. Rollback to 0.143.1 is safe: nothing is store
 ## Check
 
 A query with `lists: true` and `limit: 2001` is refused with `limit must be 1..2000.` on 0.144.0; an older Core
-refuses the unknown `lists` key with its "Send {...}" hint instead. The Company check script for 0.96.134 asks the
+refuses the unknown `lists` key with its "Send {...}" hint instead. The Company check script for 0.96.133 asks the
 server this way.

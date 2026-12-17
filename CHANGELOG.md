@@ -2,7 +2,7 @@
 
 ## 0.144.0 - Rows for whole Obsidian bases and Kanban boards (2026-12-17)
 
-Obsidian releases J and K (thread "Build Obsidian releases J and K"). Tier: Core (one person on their own instance sees and edits their own notes as bases and boards). **On top of 0.143.1**, in Company 0.96.134 with Slate Viewer 0.100.0 and Slate 0.41.0. Guide: [docs/release-0.144.0.md](docs/release-0.144.0.md).
+Obsidian releases J and K (thread "Build Obsidian releases J and K"). Tier: Core (one person on their own instance sees and edits their own notes as bases and boards). **On top of 0.143.1**, in Company 0.96.133 with Slate Viewer 0.100.0 and Slate 0.41.0. Guide: [docs/release-0.144.0.md](docs/release-0.144.0.md).
 
 - **`query` with `lists: true`** (`dashboard_query.go`): each row also carries `lists` (fields holding more or fewer than one value, all values), `size` (bytes) and the limit goes up to 2000 (still 500 without it). Slate 0.41.0 evaluates the whole base (filters, formulas, sorting, grouping, summaries) on these rows.
 - **`times: true`** (with `lists` only): `modified` and `created` per row, from one `git log --first-parent` walk of the space's history (`file_times.go`, at most 3000 commits; older files get the oldest time seen). Used when a base names `file.mtime` or `file.ctime`.
