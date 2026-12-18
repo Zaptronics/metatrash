@@ -170,4 +170,23 @@ func TestAppHomeAgainstDatabase(t *testing.T) {
 	if strings.Contains(body, "noindex") || res.Header().Get("X-Robots-Tag") != "" || !strings.Contains(body, `href="/docs/about.md?format=md"`) || !strings.Contains(body, "&#34;addressRoot&#34;:&#34;/docs&#34;") {
 		t.Fatalf("home should be indexed, with a link for no JavaScript: %v %s", res.Header(), body)
 	}
+	// The home page takes no query (0.145.2): a tagged or unknown address is
+	// the missing page, never a redirect to the public space.
+	for _, query := range []string{"?rdt_cid=abc123", "?anything", "?utm_source=reddit"} {
+		for _, navigate := range []bool{true, false} {
+			r := httptest.NewRequest("GET", "https://metatrash.com/"+query, nil)
+			r.RemoteAddr = "192.0.2.14:1"
+			if navigate {
+				r.Header.Set("Sec-Fetch-Mode", "navigate")
+			}
+			res := httptest.NewRecorder()
+			w.h.ServeHTTP(res, r)
+			if res.Code != 404 || res.Header().Get("Location") != "" || navigate != strings.Contains(res.Body.String(), "This page isn") {
+				t.Fatalf("home with %s (navigate %v): %d %v %s", query, navigate, res.Code, res.Header(), res.Body)
+			}
+		}
+	}
+	if res := home(); res.Code != 200 {
+		t.Fatalf("plain home after: %d", res.Code)
+	}
 }

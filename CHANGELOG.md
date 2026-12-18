@@ -1,8 +1,16 @@
 # Changelog
 
+## 0.145.2 - The home page with a query is a missing page (2026-12-18)
+
+Ships in Collumii 0.96.137. See docs/release-0.145.2.md.
+
+- **`/?rdt_cid=...` no longer lands on the public space** (`browser.go` `serveBrowser`): the home page takes no query, and `/` with one redirected to `/spaces/public/`, so every Reddit ad click since 15 Nov landed on the public space's dashboard. It is now the styled "This page isn't here" page (404, or the JSON error for a program), the same rule as every other page (0.125.1). Ads link to a page that takes their tags instead (Collumii /intro). Plain `/` is unchanged.
+- No configuration, no database change, no new route. Rollback to 0.145.1 is safe.
+- Tests: `TestAppHomeAgainstDatabase` (`/?rdt_cid=`, `/?anything`, `/?utm_source=`, browsing and not).
+
 ## 0.145.1 - A link property is one value (2026-12-18)
 
-Ships in Collumii 0.96.135 (with Slate 0.42.1, Slate Viewer 0.101.1). See docs/release-0.145.1.md.
+Ships in Collumii 0.96.135 (with Slate 0.42.1, Slate Viewer 0.101.1). See docs/released/release-0.145.1.md.
 
 - **A link property is one value** (`dashboard_query.go` `frontMatterList`): Obsidian writes a link property quoted, `client: "[[Acme]]"`; `query` gave it as a list holding `[Acme]`, so bases showed "[Acme]" and couldn't follow the link. Now it is the one value `[[Acme]]`; `["[[a]]", "[[b]]"]` stays a list. Found while making samples for Collumii 0.96.134's checks.
 - No configuration, no database change, no new route. Rollback to 0.145.0 is safe.

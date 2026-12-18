@@ -316,6 +316,18 @@ func (h *httpAdapter) serveBrowser(w http.ResponseWriter, r *http.Request, clien
 		if h.serveAppHome(w, r, client) {
 			return true
 		}
+		// The home page takes no query (0.145.2): with one it is a missing
+		// page, as on every other page (0.125.1), not the public space.
+		// Every Reddit ad click (/?rdt_cid=...) was sent to the public
+		// space's dashboard; ads now link to a page that takes their tags.
+		if r.URL.RawQuery != "" {
+			if browsing(r, false) {
+				h.leaveMissingPage(w, r, "")
+				return true
+			}
+			sendError(w, missing())
+			return true
+		}
 		// Without a docs space to show, the home page is the public space.
 		http.Redirect(w, r, h.basePath+"/spaces/public/", http.StatusFound)
 		return true

@@ -1,7 +1,7 @@
 # Metatrash 0.145.1: a link property is one value
 
 Prepared 2026-12-18 by Claude (thread "Build Excalidraw, calendar, tasks, Gantt and reporting"). On top of 0.145.0.
-Ships in Collumii 0.96.135. Previous: [release-0.145.0.md](released/release-0.145.0.md).
+Ships in Collumii 0.96.135. Previous: [release-0.145.0.md](release-0.145.0.md).
 
 ## What changes
 
