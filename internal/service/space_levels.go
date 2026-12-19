@@ -78,7 +78,7 @@ func (s *Service) spaceLevelsFunc() func(context.Context, string) (spaceLevels, 
 				}
 			}
 			for spaceID, level := range answer.Spaces {
-				if !idPattern.MatchString(spaceID) || level != "read_only" && level != "read_write" {
+				if !idPattern.MatchString(spaceID) || levelRank[level] == 0 {
 					continue
 				}
 				if seen[spaceID] {
@@ -106,15 +106,34 @@ func (s *Service) spaceLevelsFunc() func(context.Context, string) (spaceLevels, 
 	}
 }
 
+// The levels a person can have in a space, lowest first (0.148.0):
+// read_data may change notes' properties through the data route
+// (data_changes.go) and nothing else; read_write may change everything.
+const levelReadData = "read_data"
+
+var levelRank = map[string]int{"read_only": 1, levelReadData: 2, "read_write": 3}
+
+// validLevel reports whether level is one of the three levels.
+func validLevel(level string) bool { return levelRank[level] > 0 }
+
 // lowerLevel is the lower of two levels ("" is none).
 func lowerLevel(a, b string) string {
-	if a == "" || b == "" {
+	if levelRank[a] == 0 || levelRank[b] == 0 {
 		return ""
 	}
-	if a == "read_only" || b == "read_only" {
-		return "read_only"
+	if levelRank[a] < levelRank[b] {
+		return a
 	}
-	return "read_write"
+	return b
+}
+
+// memberLevel is the level an active membership's permission gives: an
+// unknown or empty permission reads only.
+func memberLevel(permission string) string {
+	if validLevel(permission) {
+		return permission
+	}
+	return "read_only"
 }
 
 // levelsFor returns the extensions' answer for userID: empty when no
@@ -151,11 +170,7 @@ func (db *accountDatabase) memberAccess(ctx context.Context, userID, ownerID, sp
 	case status.Valid && status.String == "suspended":
 		return status, permission, nil
 	case status.Valid && status.String == "active":
-		member := "read_only"
-		if permission.String == "read_write" {
-			member = "read_write"
-		}
-		return status, sql.NullString{String: lowerLevel(level, member), Valid: true}, nil
+		return status, sql.NullString{String: lowerLevel(level, memberLevel(permission.String)), Valid: true}, nil
 	}
 	return sql.NullString{String: "active", Valid: true}, sql.NullString{String: level, Valid: true}, nil
 }
@@ -196,6 +211,7 @@ WHERE s.provisioning_state = 'ready' AND NOT EXISTS (SELECT 1 FROM metatrash_mem
 			continue
 		}
 		item.CanWrite = levels.spaces[item.ID] == "read_write"
+		item.CanChangeData = levels.spaces[item.ID] == levelReadData
 		item.Web = visibility == spaceWeb
 		out = append(out, item)
 	}
@@ -214,7 +230,8 @@ func repeatPlaceholders(n int) string {
 }
 
 // levelOf is userID's level in a space of ownerID after the extensions'
-// levels, reading the membership itself: "read_only", "read_write" or ""
+// levels, reading the membership itself: "read_only", "read_data",
+// "read_write" or ""
 // for none (suspended, hidden). managed is false when no extension decides
 // ownerID's spaces; then level is "" and Core's own rules apply. Callers
 // check ownership and acting for the owner first.

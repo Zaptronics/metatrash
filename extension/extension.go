@@ -233,7 +233,8 @@ type Hooks struct {
 
 // SpaceLevels is an extension's answer for one account (Hooks.SpaceLevels).
 // For the spaces of each owner in Owners, the extension decides the
-// account's level: Spaces maps a space ID to "read_only" or "read_write",
+// account's level: Spaces maps a space ID to "read_only", "read_data" (Core 0.148.0:
+// notes' properties only, through the data route) or "read_write",
 // and a space of those owners missing from it is hidden from the account.
 // A membership (a personal share) can then only lower that level, or
 // suspend it; it never opens a space on its own. Owning a space or acting

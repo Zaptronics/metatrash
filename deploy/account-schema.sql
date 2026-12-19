@@ -75,7 +75,7 @@ ALTER TABLE metatrash_memberships
     ADD COLUMN IF NOT EXISTS agent_permission VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin
         NOT NULL DEFAULT 'read_write',
     ADD CONSTRAINT IF NOT EXISTS metatrash_memberships_agent_permission
-        CHECK (agent_permission IN ('read_only', 'read_write'));
+        CHECK (agent_permission IN ('read_only', 'read_data', 'read_write'));
 
 CREATE TABLE IF NOT EXISTS metatrash_oauth_grants (
     grant_id CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
@@ -478,7 +478,7 @@ ALTER TABLE metatrash_invitations
     ADD COLUMN IF NOT EXISTS agent_permission VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin
         NOT NULL DEFAULT 'read_write',
     ADD CONSTRAINT IF NOT EXISTS metatrash_invitations_agent_permission
-        CHECK (agent_permission IN ('read_only', 'read_write'));
+        CHECK (agent_permission IN ('read_only', 'read_data', 'read_write'));
 -- 0.119.0: working files, autosave and private drafts (also deploy/account-working-files.sql
 -- for existing databases; additive, so the schema version stays 25).
 CREATE TABLE IF NOT EXISTS metatrash_working_files (

@@ -27,6 +27,7 @@ type accessibleSpace struct {
 	ActingFor             bool   // owned by an owner account this user acts for (0.95.23)
 	OwnerID               string // set with ActingFor and for joined spaces (0.95.24)
 	CanWrite              bool   // owner, or member with read_write agent permission
+	CanChangeData         bool   // a member with read_data: may change notes' properties only (0.148.0)
 	Web                   bool   // readable on the web by anyone
 	Solo                  bool   // the user's own solo space (0.108.0)
 }
@@ -114,6 +115,7 @@ func (db *accountDatabase) accessibleSpaces(ctx context.Context, user userAccoun
 			continue // hidden by the extension
 		}
 		item.CanWrite = level.String == "read_write"
+		item.CanChangeData = level.String == levelReadData
 		item.Web = visibility == spaceWeb
 		spaces = append(spaces, item)
 	}

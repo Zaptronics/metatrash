@@ -263,7 +263,7 @@ func (db *accountDatabase) revokeConnection(ctx context.Context, userID, grantID
 // setMemberAgentPermission lets a space owner choose whether a member's
 // connected apps may write. Lowering it applies to the member's next operation.
 func (db *accountDatabase) setMemberAgentPermission(ctx context.Context, ownerID, spaceID, userID, permission string) error {
-	if !idPattern.MatchString(userID) || (permission != "read_only" && permission != "read_write") {
+	if !idPattern.MatchString(userID) || !validAgentPermission(permission) {
 		return invalid("Invalid app permission.")
 	}
 	return db.membershipTransaction(ctx, spaceID, ownerID, true, func(ctx context.Context, tx *sql.Tx, space ownedSpace) error {
@@ -272,7 +272,7 @@ func (db *accountDatabase) setMemberAgentPermission(ctx context.Context, ownerID
 		}
 		result, err := tx.ExecContext(ctx, "UPDATE metatrash_memberships SET agent_permission = ?, updated_at = ? WHERE space_id = ? AND user_id = ?", permission, time.Now().UTC().Unix(), spaceID, userID)
 		if err != nil {
-			return fmt.Errorf("cannot change app permission")
+			return permissionWriteError(permission, err)
 		}
 		if n, err := result.RowsAffected(); err != nil {
 			return fmt.Errorf("cannot change app permission")

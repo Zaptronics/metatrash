@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.148.0 - Changing data without editing the page (2026-12-20)
+
+Tier: Core (assigning the level by organisation policy is Collumii Enterprise). On top of 0.147.0; all ride the same site release. Dave's decision of 2026-12-19: changing data (tick, drag, pick a status) is apart from changing the page.
+
+- **`read_data` level** (`space_levels.go`, `site_api.go`, `oauth_store.go`, `invitation_permission.go`, `account_apps.go`): a member or invitation may read, change data, or write. `levelRank`, `lowerLevel` and `memberLevel` order them; `accessibleSpace.CanChangeData`; the session lists `read_data`. Connected apps of such a member only read (unchanged `effectiveAccess`).
+- **Data route** (`data_changes.go`): `POST /api/v1/site/spaces/{space}/data` sets and removes notes' properties, or adds a note holding only properties, changed by the service on the note as it is now. For `read_data`: plain Markdown notes only; no templates, forms, filed copies, reserved keys or template read-only keys.
+- **Database**: `deploy/account-data-level.sql` (CHECK constraints allow `read_data`); `deploy/account-schema.sql` too.
+- Tests: `data_changes_test.go`. See docs/release-0.148.0.md.
+
 ## 0.147.0 - A short sign-up page for new visitors (2026-12-20)
 
 Tier: Core. On top of 0.146.1 (both ride the same site release). See docs/release-0.147.0.md.

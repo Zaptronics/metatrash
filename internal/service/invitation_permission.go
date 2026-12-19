@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
+	"strings"
 	"time"
 )
 
@@ -39,8 +40,11 @@ func (db *accountDatabase) invitationPermissionsReady(ctx context.Context) bool 
 	return db.invitePermission
 }
 
+// validAgentPermission: a member reads only, changes notes' properties only
+// (read_data, 0.148.0) or changes everything. Their connected apps never
+// get more than read_only from read_data (effectiveAccess).
 func validAgentPermission(permission string) bool {
-	return permission == "read_only" || permission == "read_write"
+	return validLevel(permission)
 }
 
 // setInvitationAgentPermission sets what a pending invitation's apps may do
@@ -65,10 +69,20 @@ func (db *accountDatabase) setInvitationAgentPermission(ctx context.Context, own
 			return problem(409, "conflict", "This invitation was accepted or cancelled. Change what a member's apps may do on their row under Members.")
 		}
 		if _, err := tx.ExecContext(ctx, "UPDATE metatrash_invitations SET agent_permission = ? WHERE space_id = ? AND invitation_id = ? AND status = 'pending'", permission, spaceID, invitationID); err != nil {
-			return fmt.Errorf("cannot change app permission")
+			return permissionWriteError(permission, err)
 		}
 		return nil
 	})
+}
+
+// permissionWriteError explains a refused permission change: an account
+// database without deploy/account-data-level.sql refuses read_data
+// (0.148.0) by its CHECK constraint.
+func permissionWriteError(permission string, err error) error {
+	if permission == levelReadData && strings.Contains(strings.ToUpper(err.Error()), "CONSTRAINT") {
+		return problem(503, "unavailable", "Members who change data only aren't set up on this server yet (deploy/account-data-level.sql).")
+	}
+	return fmt.Errorf("cannot change app permission")
 }
 
 // invitedAgentPermission is what an invitation chose for its apps, inside

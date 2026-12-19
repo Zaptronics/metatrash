@@ -282,6 +282,12 @@ func (h *httpAdapter) serveSiteAPI(w http.ResponseWriter, r *http.Request, clien
 		h.serveSpaceWorking(w, r, user, signedIn, space)
 		return
 	}
+	if resource == "data" && spaceRefPattern.MatchString(space) {
+		// Changing notes' properties without Editing (0.148.0,
+		// data_changes.go): checks its own access.
+		h.serveSpaceData(w, r, user, signedIn, space, client)
+		return
+	}
 	if resource == "live" && spaceRefPattern.MatchString(space) {
 		// Live editing (0.123.0, live_documents.go): checks its own access.
 		h.serveSpaceLive(w, r, user, signedIn, space)
@@ -345,6 +351,8 @@ func (h *httpAdapter) siteSession(ctx context.Context, user userAccount, signedI
 		access := "read_only"
 		if s.CanWrite {
 			access = "read_write"
+		} else if s.CanChangeData {
+			access = levelReadData
 		}
 		out.Spaces = append(out.Spaces, siteSpace{Space: s.Owner + "/" + s.Slug, Name: s.Name, Owner: s.Owner, Access: access, Owned: s.Owned, Web: s.Web, PrivateSpace: s.Solo})
 	}
@@ -474,10 +482,7 @@ func (s *Service) siteSpaceLevel(ctx context.Context, user userAccount, signedIn
 	case status.Valid && status.String == "suspended":
 		return nil, "", problem(403, "forbidden", "Your access to this space is suspended by its owner.")
 	case status.Valid && status.String == "active":
-		access = "read_only"
-		if permission.String == "read_write" {
-			access = "read_write"
-		}
+		access = memberLevel(permission.String)
 	case visibility == spaceWeb:
 		access = "read_only"
 		noteOutsider(ctx)
