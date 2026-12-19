@@ -1,8 +1,16 @@
 # Changelog
 
+## 0.146.1 - Drawings get their own font on sites with their own build (2026-12-20)
+
+Tier: Core. On top of 0.146.0. See docs/release-0.146.1.md.
+
+- **Excalidraw's fonts** (`frontend.go` `SetFrontend`): a site with its own Slate Viewer build (Collumii) now loads the `.woff2` files under `assets/excalidraw/` too. Slate Viewer's build copies them there itself, so the manifest never named them and they answered 404 since Slate Viewer 0.101.0 (drawings fell back to a plain font). Found by Collumii 0.96.138's check 4b on testserver.
+- No configuration, no database change, no new route. Rollback to 0.146.0 is safe.
+- Tests: `TestFrontendDrawingFonts`.
+
 ## 0.146.0 - A second check that a request stays in its own spaces (2026-12-19)
 
-Tier: Core. On top of 0.145.2. Ships in Collumii 0.96.138. See docs/release-0.146.0.md.
+Tier: Core. On top of 0.145.2. Ships in Collumii 0.96.138. See docs/released/release-0.146.0.md.
 
 - **Space clearance** (`clearance.go`): each request carries the spaces its door let it into; the repository's read and write entry points check it. `global.clearance`: `"log"` (default: journal line `SECURITY space-clearance breach`), `"enforce"` (also answer "not found"), `"off"`.
 - Cross-space features that already checked now record it: form copies to another same-owner space, reviewers reading the original form, the account to-do list.
@@ -28,7 +36,7 @@ Ships in Collumii 0.96.135 (with Slate 0.42.1, Slate Viewer 0.101.1). See docs/r
 
 ## 0.145.0 - Agents learn the drawing, canvas and base formats (2026-12-17)
 
-Obsidian release L (Dave's roadmap phases 3 to 8, thread "Build Excalidraw, calendar, tasks, Gantt and reporting"). Tier: Core. **On top of 0.144.0**, in Company 0.96.134 with Slate Viewer 0.101.0 and Slate 0.42.0. Guide: [docs/release-0.145.0.md](docs/release-0.145.0.md).
+Obsidian release L (Dave's roadmap phases 3 to 8, thread "Build Excalidraw, calendar, tasks, Gantt and reporting"). Tier: Core. **On top of 0.144.0**, in Company 0.96.134 with Slate Viewer 0.101.0 and Slate 0.42.0. Guide: [docs/released/release-0.145.0.md](docs/released/release-0.145.0.md).
 
 - **New MCP account tool `file_formats`** (`file_formats.go`, guides in `internal/service/formats/*.md`, embedded): how to write the files Slate Viewer draws as more than text, so an agent can make and change them: Excalidraw drawings (`.excalidraw`, Obsidian's `.excalidraw.md`; simple "skeleton" elements are completed when the drawing opens), JSON Canvas boards, and bases (views, the calendar, tasks, timeline, gantt and chart view keys, links between notes, and task notes with TaskNotes' property names). `kind` picks one guide (drawing, canvas, base); without it, all. Read-only, OAuth connections only, 60 calls a minute per grant. `tools/list` for an account connection now has 23 tools; `api/tool-schema.json` lists it.
 - No configuration, no database change, no new route. Rollback to 0.144.0 is safe.

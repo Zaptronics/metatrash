@@ -46,6 +46,19 @@ func (s *Service) SetFrontend(source fs.FS) error {
 		files[name] = content
 		return nil
 	}
+	// Excalidraw's fonts (Slate Viewer 0.101.0) are copied into the build under
+	// assets/excalidraw/ by its own build step, so the manifest doesn't name
+	// them; drawings asked for them and got 404 on sites with their own build
+	// (Core 0.146.1).
+	err = fs.WalkDir(source, "assets/excalidraw", func(name string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || !strings.HasSuffix(name, ".woff2") {
+			return err
+		}
+		return read(name)
+	})
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("frontend drawing fonts: %w", err)
+	}
 	for _, chunk := range manifest {
 		if err := read(chunk.File); err != nil {
 			return err

@@ -149,3 +149,32 @@ func serveTestAsset(h *httpAdapter, path string) *httptest.ResponseRecorder {
 	}
 	return w
 }
+
+// Excalidraw's fonts sit beside the build, not in its manifest (Core 0.146.1):
+// a site with its own build serves them too, and only .woff2 files there.
+func TestFrontendDrawingFonts(t *testing.T) {
+	source := testFrontend("company")
+	font := "assets/excalidraw/fonts/Excalifont/Excalifont-Regular-349fac6ca4700ffec595a7150a0d1e1d.woff2"
+	source[font] = &fstest.MapFile{Data: []byte("font")}
+	source["assets/excalidraw/notes.txt"] = &fstest.MapFile{Data: []byte("not served")}
+	s := &Service{}
+	if err := s.SetFrontend(source); err != nil {
+		t.Fatal(err)
+	}
+	h := &httpAdapter{service: s}
+	if data, err := h.frontendAsset(strings.TrimPrefix(font, "assets/")); err != nil || string(data) != "font" {
+		t.Fatalf("font %q, %v", data, err)
+	}
+	if _, err := h.frontendAsset("excalidraw/notes.txt"); err == nil {
+		t.Fatal("served a file that isn't a font")
+	}
+	res := httptest.NewRecorder()
+	h.serveAppAsset(res, httptest.NewRequest("GET", "/app/"+font, nil), strings.TrimPrefix(font, "assets/"))
+	if res.Code != 200 || res.Header().Get("Content-Type") != "font/woff2" {
+		t.Fatalf("served %d %q", res.Code, res.Header().Get("Content-Type"))
+	}
+	// A build without drawings is still fine.
+	if err := (&Service{}).SetFrontend(testFrontend("plain")); err != nil {
+		t.Fatal(err)
+	}
+}
