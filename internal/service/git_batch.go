@@ -49,6 +49,9 @@ func (r *repository) batchObjectLimit() int64 {
 }
 
 func (r *repository) blobBatch(ctx context.Context, hashes []string) (map[string][]byte, error) {
+	if err := r.clearedFor(ctx, "blobs", false); err != nil {
+		return nil, err
+	}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	cmd := gitCommand(ctx, r.path, "", "cat-file", "--batch")

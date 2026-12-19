@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.146.0 - A second check that a request stays in its own spaces (2026-12-19)
+
+Tier: Core. On top of 0.145.2. See docs/release-0.146.0.md.
+
+- **Space clearance** (`clearance.go`): each request carries the spaces its door let it into; the repository's read and write entry points check it. `global.clearance`: `"log"` (default: journal line `SECURITY space-clearance breach`), `"enforce"` (also answer "not found"), `"off"`.
+- Cross-space features that already checked now record it: form copies to another same-owner space, reviewers reading the original form, the account to-do list.
+- **Fix:** folder-action offers on the account page now need current read access to the space (`actionOfferFor`, `siteSpaceLevelByID`); before, starting the job was enough.
+- No database change, no new route. Rollback to 0.145.2 is safe without `global.clearance`.
+- Tests: `TestClearanceListRules`, `TestClearanceEnforcedDoorsAgainstDatabase`, `TestNoRouteReachesAnotherCustomersSpaceAgainstDatabase` (every site resource and MCP tool against another customer's space), and `TestMain` failing the package on any breach.
+
 ## 0.145.2 - The home page with a query is a missing page (2026-12-18)
 
 Ships in Collumii 0.96.137. See docs/release-0.145.2.md.

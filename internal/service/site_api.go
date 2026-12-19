@@ -366,6 +366,30 @@ func (s *Service) siteSpaceAccess(ctx context.Context, user userAccount, signedI
 	return s.siteSpaceLevel(ctx, user, signedIn, space, client, write, nil)
 }
 
+// siteSpaceLevelByID is siteSpaceLevel for a space known by its ID: the
+// person's level there now, "" for none. Like every door it adds the
+// space to the request's clearance list (clearance.go).
+func (s *Service) siteSpaceLevelByID(ctx context.Context, user userAccount, spaceID string) (string, error) {
+	if s.ownedDB == nil || !idPattern.MatchString(spaceID) {
+		return "", missing()
+	}
+	lookup, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	var username, slug string
+	err := s.ownedDB.db.QueryRowContext(lookup, `SELECT COALESCE(u.username, ''), s.slug FROM metatrash_spaces s JOIN metatrash_users u ON u.user_id = s.owner_user_id WHERE s.space_id = ?`, spaceID).Scan(&username, &slug)
+	if err == sql.ErrNoRows || err == nil && username == "" {
+		return "", missing()
+	}
+	if err != nil {
+		return "", fmt.Errorf("site authorization unavailable")
+	}
+	level := ""
+	if _, _, err := s.siteSpaceLevel(ctx, user, true, username+"/"+slug, "", false, &level); err != nil {
+		return "", err
+	}
+	return level, nil
+}
+
 // siteSpaceLevel is siteSpaceAccess; with level set it stores the access
 // level there instead of refusing a write or reserving an operation.
 func (s *Service) siteSpaceLevel(ctx context.Context, user userAccount, signedIn bool, space, client string, write bool, level *string) (*repository, string, error) {
@@ -475,6 +499,7 @@ func (s *Service) siteSpaceLevel(ctx context.Context, user userAccount, signedIn
 	if repo == nil {
 		return nil, "", notFound
 	}
+	clearSpace(ctx, spaceID, access)
 	if level != nil {
 		// SpaceAccessFor (0.108.0) wants the level, not an operation.
 		*level = access

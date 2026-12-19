@@ -191,6 +191,13 @@ func (s *Service) accountTodo(ctx context.Context, user userAccount, client stri
 			failed[i] = true
 			continue
 		}
+		// One of the person's own spaces or memberships (accessibleSpaces),
+		// past its gate: this list is its door (clearance.go).
+		level := "read_only"
+		if sp.CanWrite {
+			level = "read_write"
+		}
+		clearSpace(ctx, sp.ID, level)
 		wg.Add(1)
 		go func(i int, sp accessibleSpace, repo *repository) {
 			defer wg.Done()

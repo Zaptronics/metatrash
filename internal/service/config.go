@@ -53,6 +53,9 @@ type Global struct {
 	// Export turns on exporting notes as Word, PDF and HTML with Pandoc
 	// (0.143.0, export_note.go).
 	Export *exportConfig `json:"export,omitempty"`
+	// Clearance is what a request does that touches a space no door let
+	// it into (0.146.0, clearance.go): "log" (default), "enforce" or "off".
+	Clearance string `json:"clearance,omitempty"`
 }
 
 type SpaceConfig struct {
@@ -135,6 +138,11 @@ func loadConfig(path, keyPath string) (Config, map[string]Keys, error) {
 		if err = probe.check(); err != nil {
 			return c, nil, err
 		}
+	}
+	switch c.Global.Clearance {
+	case "", "log", "enforce", "off":
+	default:
+		return c, nil, fmt.Errorf("global.clearance must be \"log\", \"enforce\" or \"off\"")
 	}
 	keys := map[string]Keys{}
 	if keyPath != "" {

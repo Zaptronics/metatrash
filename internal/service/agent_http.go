@@ -55,6 +55,11 @@ func (h *httpAdapter) actionOfferFor(ctx context.Context, user userAccount, jobI
 	if !ok || j.Contributor != user.ID {
 		return nil, missing()
 	}
+	// Having started the job is not enough (0.146.0): the person must still
+	// be able to read its space, through the same door as the site API.
+	if level, err := h.service.siteSpaceLevelByID(ctx, user, j.SpaceID); err != nil || level == "" {
+		return nil, missing()
+	}
 	repo := h.service.ownedRepository(j.SpaceID)
 	if repo == nil {
 		return nil, missing()

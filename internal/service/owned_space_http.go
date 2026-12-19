@@ -274,6 +274,15 @@ func (h *httpAdapter) serveSpacePage(w http.ResponseWriter, r *http.Request, cli
 		return
 	}
 	repo := h.service.ownedRepository(space.ID)
+	if repo != nil {
+		// Members change files through the site API (its own door); the
+		// pages and files here only read, except for the owner's.
+		level := "read_only"
+		if signedIn && (space.OwnerID == user.ID || h.service.ownedDB.actsFor(ctx, user.ID, space.OwnerID)) {
+			level = "read_write"
+		}
+		clearSpace(ctx, space.ID, level)
+	}
 	if repo == nil {
 		if browsing(r, markdown || raw || export || download) {
 			h.leaveMissingPage(w, r, "")

@@ -122,6 +122,11 @@ func (s *Service) reviewCopy(ctx context.Context, repo *repository, userID strin
 		return Receipt{}, problem(409, "resent", "This copy was sent again after you asked for more information; review the new copy, which names this one as resends.")
 	}
 	quizRepo := s.ownedRepository(row.spaceID)
+	if quizRepo != nil {
+		// The copy names, in the database row filed with it, the form it
+		// came from: its reviewer may read that form (clearance.go).
+		clearSpace(ctx, row.spaceID, "read_only")
+	}
 	if quizRepo == nil {
 		return Receipt{}, problem(409, "conflict", "The space this form came from is gone, so its copy cannot be filled in again.")
 	}

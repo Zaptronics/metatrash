@@ -312,6 +312,9 @@ func (s *Service) resolveSubmitTo(ctx context.Context, submitTo, ownerID string)
 	if repo == nil {
 		return submitTarget{}, refused
 	}
+	// The form's owner sends its copies here, to a space they also own:
+	// whoever may send the form may file its copy (clearance.go).
+	clearSpace(ctx, id, "read_write")
 	return submitTarget{repo: repo, spaceID: id, space: parts[0] + "/" + parts[1], folder: folder}, nil
 }
 

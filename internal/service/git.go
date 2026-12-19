@@ -124,6 +124,9 @@ func gitCommand(ctx context.Context, repo, objects string, args ...string) *exec
 }
 
 func (r *repository) head(ctx context.Context) (string, error) {
+	if err := r.clearedFor(ctx, "head", false); err != nil {
+		return "", err
+	}
 	b, err := git(ctx, r.path, "", nil, "rev-parse", "--verify", branch)
 	if err != nil {
 		return "", err
@@ -182,6 +185,9 @@ func (r *repository) snapshotAtHead(ctx context.Context, revision, head string) 
 }
 
 func (r *repository) loadSnapshot(ctx context.Context, revision string) (map[string]record, int64, error) {
+	if err := r.clearedFor(ctx, "snapshot", false); err != nil {
+		return nil, 0, err
+	}
 	b, err := git(ctx, r.path, "", nil, "show", revision+":"+indexPath)
 	if err != nil {
 		return nil, 0, err
@@ -215,6 +221,9 @@ func (r *repository) loadSnapshot(ctx context.Context, revision string) (map[str
 func (r *repository) blob(ctx context.Context, hash string) ([]byte, error) {
 	if !hashPattern.MatchString(hash) {
 		return nil, fmt.Errorf("invalid stored blob")
+	}
+	if err := r.clearedFor(ctx, "blob", false); err != nil {
+		return nil, err
 	}
 	return git(ctx, r.path, "", nil, "cat-file", "blob", hash)
 }
@@ -286,6 +295,9 @@ func (r *repository) commitFiles(ctx context.Context, old string, files map[stri
 }
 
 func (r *repository) commitFilesLocked(ctx context.Context, old string, files map[string]record, texts map[string]string, service map[string][]byte, changes []commitChange, summary string) (string, error) {
+	if err := r.clearedFor(ctx, "commit", true); err != nil {
+		return "", err
+	}
 	if len(files) > r.limits.MaxFiles {
 		return "", storageLimit()
 	}

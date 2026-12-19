@@ -141,6 +141,7 @@ func (s *Service) agentSpaceAccess(ctx context.Context, id oauthIdentity, space,
 	if write && access != "read_write" {
 		return nil, "", problem(403, "insufficient_scope", "This app has read-only access to this space.")
 	}
+	clearSpace(ctx, spaceID, access)
 	// The app's switches on this space (app_abilities.go), for the checks
 	// of the operation.
 	noteAppGrant(ctx, appGrant{abilities: effectiveAbilities(storedAbilities(consent, stored), access), grantID: id.GrantID, userID: id.UserID, spaceID: spaceID, owner: owner, app: client})

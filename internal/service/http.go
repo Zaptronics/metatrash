@@ -191,6 +191,9 @@ func (h *httpAdapter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// (publicOrigin); a browser ignores the header on plain HTTP.
 	w.Header().Set("X-Frame-Options", "SAMEORIGIN")
 	w.Header().Set("Strict-Transport-Security", "max-age=31536000")
+	// Every request starts with an empty clearance list; the doors to a
+	// space add to it (clearance.go).
+	r = r.WithContext(withClearance(r.Context()))
 	client := h.client(r)
 	// A separate ingress ceiling covers discovery, malformed routes, and authentication attempts.
 	if err := h.service.rates.reserve(allowance{"ingress", h.ingress.GlobalPerMinute, 60}, allowance{"ingress:" + client, h.ingress.ClientPerMinute, 60}); err != nil {

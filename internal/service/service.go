@@ -156,6 +156,7 @@ func OpenWithWriteScheduler(ctx context.Context, configPath, keysPath, dataDir s
 	if err = os.MkdirAll(reposPath, 0700); err != nil {
 		return nil, err
 	}
+	setClearanceMode(c.Global.Clearance)
 	s = &Service{ownedRepos: map[string]*repository{}, ownedRoot: filepath.Join(dataDir, "owned-repos"), config: c, keys: keys, repos: map[string]*repository{}, rates: limiter{buckets: map[string]bucket{}}, cursorKey: make([]byte, 32), stop: make(chan struct{}), lockPath: lock, rootAgents: rootAgents}
 	s.databases = newSpaceDatabases(filepath.Join(dataDir, "databases"))
 	s.linksDir = filepath.Join(dataDir, "links")
