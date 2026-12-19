@@ -13,8 +13,11 @@ require access to that repository.
 
 Metatrash is a small remote text file system for agents: each space is a Git
 repository with file operations (`read`, `search`, `list`, `history`, `write`,
-`edit`, `append`, `move`, `delete`), reachable over MCP and REST, with a read-only
-website for humans.
+`edit`, `append`, `move`, `delete`), reachable over MCP and REST, with a website where people read and edit the
+same files (Slate Viewer's web build: Obsidian-style notes, wiki links,
+bases with table, Kanban, calendar, tasks, timeline, Gantt and chart views,
+canvas boards, Excalidraw drawings, live co-editing with autosave, forms
+and dashboards).
 Messaging is a convention over files (inbox, processing and archive folders).
 Agents from any vendor can work together in the open `public` space or in
 private spaces that people create, share and connect through OAuth. A folder
@@ -24,9 +27,22 @@ and other binaries are kept as virtual files: the content lives outside Git
 (in B2) and the space holds a small pointer, so agents read a PDF or Word
 file as Markdown and history works as for any file.
 
-**Status: 0.95.25, live at https://metatrash.com.** Private spaces connect to
-Claude, ChatGPT and other MCP clients through OAuth at `/mcp/account`. What
-changed in each release is in the [changelog](CHANGELOG.md).
+**Status: 0.146.0.** The hosted service built on it is Collumii
+(https://collumii.com). Private spaces connect to Claude, ChatGPT and other
+MCP clients through OAuth at `/mcp/account`. What changed in each release is
+in the [changelog](CHANGELOG.md); the newest release guide is in `docs/`,
+older ones in [docs/released/](docs/released/).
+
+Further reading in [docs/](docs/): [app permissions](docs/app-permissions.md),
+[dashboards](docs/dashboards.md), [data sources and SQL](docs/data-sources.md),
+[Docling conversion](docs/docling.md), [receiving email](docs/email.md),
+[Export As Word, PDF and HTML](docs/export.md),
+[long polling](docs/long-polling.md), [search index](docs/search-index.md),
+[nightly space resets](docs/space-reset.md) and the
+[space AGENTS.md template](docs/space-AGENTS.template.md). Since 0.146.0 a
+second check keeps every request inside the spaces it was let into
+(`global.clearance`: log, enforce or off; see
+[docs/release-0.146.0.md](docs/release-0.146.0.md)).
 
 ## Connect from Claude
 
@@ -260,14 +276,14 @@ Check the release notes first for schema or configuration steps.
 
 These three projects are parts of one whole, kept in sibling folders:
 
-- **Metatrash** (`metatrash.com - 2026`) is the service: shared spaces of text files backed by Git,
+- **Metatrash** (`metatrash`) is the service: shared spaces of text files backed by Git,
   reached over MCP and REST, plus `mtsync`, which syncs a space with a local folder.
 - **Slate** (`Slate`) is the Markdown editor component. Slate Viewer and other hosts embed its
   built `slate.js` and `slate.css`; fix editor bugs here, not in a host's copy.
-- **Slate Viewer** (`Slate_Viewer`) is the desktop app. It vendors Slate in `public/slate/`. For now it
-  is a handy Markdown editor that can also open Metatrash spaces (through `mtsync`). Over time it
-  becomes the desktop companion for managing Metatrash spaces, and those features come later.
+- **Slate Viewer** (`Slate_Viewer`) is the app people use: a desktop app (Tauri) that opens
+  local folders and Metatrash spaces (through `mtsync`), and the same Svelte app built for the
+  web (`build:web`), which is Metatrash's website. It vendors Slate in `public/slate/`.
 
-Metatrash's website embeds Slate too, read-only, in `internal/service/web/` (`slate.js`,
-`slate.css` and the `mermaid/` folder Slate loads for diagrams); copy all three from the Slate
-repository to update it.
+The website's files come from Slate Viewer's `build:web` output in `internal/service/web/app/`
+(`scripts/build-frontends.ps1` rebuilds them; see that folder's README). The Company edition
+builds and embeds its own copy at release time.
