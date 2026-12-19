@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.149.0 - The public space's own name and address, and usernames for new accounts (2026-12-20)
+
+Tier: Core. On top of 0.148.0 (both ride the same site release). See docs/release-0.149.0.md.
+
+- **The public space's name and address** (`config.go`, `public_address.go`): in `spaces.json` the `public` space may have `"title"` (one line, at most 80 characters, such as "Collumii demo") and `"address"` (a valid lowercase username, such as "demo"). With an address, the website shows the space at `/spaces/<address>/…`; `/spaces/public/…` answers 301 to the same place (query kept), so old links keep working. Inside, the space is still `public`: the site API, apps and spaces.json keep that name. The title names it in page titles, `llms.txt`, the app's space list and connected AI apps. The address is a reserved username: nobody can choose it. Without either key nothing changes.
+- **Usernames for new accounts** (`username_suggest.go`, `site_account.go`): `GET /api/v1/site/account/username` answers the username, or a free suggestion made from the email address. `POST /api/v1/site/account/username/check` `{"username"}` answers `{"available", "message"?, "suggestions"?}`; a name that can't be had comes with up to three free names close to it. Only an account without a username may check (409 after), at most 30 checks per account and 100 per IP address in 10 minutes. The site session answers `needsUsername: true` until one is chosen, which opens Slate Viewer 0.103.0's getting-started wizard.
+- No database change. **Order matters:** add `"title"` and `"address"` to spaces.json only once 0.149.0 is running, then restart; take them out again before rolling back, because older versions refuse unknown keys in spaces.json and would not start.
+- Tests: `TestPublicSpaceAddressAgainstDatabase`, `TestUsernameSuggestionAgainstDatabase`, `TestUsernameBase`, `TestPublicAddressConfig`.
+
 ## 0.148.0 - Changing data without editing the page (2026-12-20)
 
 Tier: Core (assigning the level by organisation policy is Collumii Enterprise). On top of 0.147.0; all ride the same site release. Dave's decision of 2026-12-19: changing data (tick, drag, pick a status) is apart from changing the page.

@@ -17,6 +17,8 @@ import (
 //
 //	GET  /api/v1/site/account                          the account, its spaces, invitations and offers
 //	POST /api/v1/site/account/username                 {"username"}
+//	GET  /api/v1/site/account/username                 {"username"} or {"suggestion"} (0.149.0, username_suggest.go)
+//	POST /api/v1/site/account/username/check           {"username"} -> {"available", "message"?, "suggestions"?}
 //	POST /api/v1/site/account/spaces                   {"name", "timezone"?} or, to finish an interrupted one, {"name", "slug"}
 //	GET  /api/v1/site/account/spaces/{id}/sharing      invitations, members and the ownership offer of an owned space
 //	POST /api/v1/site/account/spaces/{id}/{action}     visibility, timezone, storage-limit, invite, cancel, suspend, restore,
@@ -346,6 +348,61 @@ func (h *httpAdapter) serveSiteAccount(w http.ResponseWriter, r *http.Request, u
 			sendJSON(w, 200, value)
 		}
 		return
+	case route == "username" && read:
+		// Getting started (0.149.0): the username, or a suggestion.
+		if user.Username != "" {
+			sendJSON(w, 200, map[string]string{"username": user.Username})
+			return
+		}
+		if !h.takeUsernameLookup(w, user, client, route) {
+			return
+		}
+		suggestion, err := h.service.suggestUsername(r.Context(), user.Email)
+		if err != nil {
+			sendSiteAccountError(w, err, route)
+			return
+		}
+		sendJSON(w, 200, map[string]string{"suggestion": suggestion})
+		return
+	case route == "username/check":
+		if r.Method != http.MethodPost {
+			w.Header().Set("Allow", "POST")
+			sendError(w, problem(405, "invalid_request", "Use POST."))
+			return
+		}
+		body, ok := h.readSiteAccountBody(w, r, 1024)
+		if !ok {
+			return
+		}
+		// Only an account still choosing its username may look names up:
+		// nobody can use the check to list who is on the site.
+		if user.Username != "" {
+			sendSiteAccountError(w, problem(409, "username_chosen", "This account already has a username."), route)
+			return
+		}
+		if !h.takeUsernameLookup(w, user, client, route) {
+			return
+		}
+		why, err := h.service.usernameCheck(r.Context(), body.Username)
+		if err != nil {
+			sendSiteAccountError(w, err, route)
+			return
+		}
+		if why != "" {
+			answer := map[string]any{"available": false, "message": why}
+			others, err := h.service.usernameAlternatives(r.Context(), body.Username, user.Email)
+			if err != nil {
+				sendSiteAccountError(w, err, route)
+				return
+			}
+			if len(others) > 0 {
+				answer["suggestions"] = others
+			}
+			sendJSON(w, 200, answer)
+			return
+		}
+		sendJSON(w, 200, map[string]any{"available": true})
+		return
 	case len(parts) == 3 && parts[0] == "spaces" && parts[2] == "sharing" && idPattern.MatchString(parts[1]):
 		if get() {
 			value, err := h.siteSharingState(r.Context(), user, session, parts[1])
@@ -376,7 +433,7 @@ func (h *httpAdapter) serveSiteAccount(w http.ResponseWriter, r *http.Request, u
 	case route == "username":
 		err = h.service.rates.take(allowance{"username:user:" + user.ID, 20, 600})
 		if err == nil {
-			err = h.service.accounts.store.ChooseUsername(ctx, user.ID, body.Username)
+			err = h.service.chooseUsername(ctx, user.ID, body.Username)
 		}
 	case route == "spaces":
 		value, err = h.siteCreateSpace(ctx, user, body)

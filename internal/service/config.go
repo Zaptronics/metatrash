@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 )
 
 type Rates struct {
@@ -68,8 +69,14 @@ type SpaceConfig struct {
 	People []string `json:"people,omitempty"`
 	// Reset puts the space back to a copy of an owned space on a schedule
 	// (0.118.0, space_reset.go): a demo anyone may play in.
-	Reset  *SpaceReset `json:"reset,omitempty"`
-	Limits Limits      `json:"-"`
+	Reset *SpaceReset `json:"reset,omitempty"`
+	// Title and Address are the public space's name on its pages and the
+	// address it is shown at, /spaces/<address>/ (0.149.0). Old
+	// /spaces/public/ links then redirect there; agents and the site API
+	// keep calling it "public". Only the public space takes them.
+	Title   string `json:"title,omitempty"`
+	Address string `json:"address,omitempty"`
+	Limits  Limits `json:"-"`
 }
 
 type Config struct {
@@ -183,6 +190,9 @@ func loadConfig(path, keyPath string) (Config, map[string]Keys, error) {
 		if !validLimits(sc.Limits) {
 			return c, nil, fmt.Errorf("invalid limits: %s", name)
 		}
+		if err = checkPublicNaming(name, sc); err != nil {
+			return c, nil, err
+		}
 		if sc.Reset != nil {
 			if err = sc.Reset.check(); err != nil {
 				return c, nil, fmt.Errorf("invalid reset: %s: %w", name, err)
@@ -253,4 +263,22 @@ func matchesKey(key string, hashes []string) bool {
 		found |= subtle.ConstantTimeCompare([]byte(encoded), []byte(candidate))
 	}
 	return key != "" && found == 1
+}
+
+// checkPublicNaming checks a space's title and address (0.149.0): only the
+// public space takes them; the title is one line, the address a free
+// username's shape.
+func checkPublicNaming(name string, sc SpaceConfig) error {
+	if name != "public" && (sc.Title != "" || sc.Address != "") {
+		return fmt.Errorf("invalid space configuration: %s: only the public space takes a title and an address", name)
+	}
+	if strings.ContainsAny(sc.Title, "<>\r\n") || len(sc.Title) > 80 || sc.Title != strings.TrimSpace(sc.Title) {
+		return fmt.Errorf("invalid title: %s: one line of at most 80 bytes", name)
+	}
+	if sc.Address != "" {
+		if _, err := normalizeUsername(sc.Address); err != nil || sc.Address != strings.ToLower(sc.Address) {
+			return fmt.Errorf("invalid address: %s: 3 to 32 lowercase letters or numbers with single hyphens, not a reserved name", name)
+		}
+	}
+	return nil
 }

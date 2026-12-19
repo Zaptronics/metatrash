@@ -69,7 +69,11 @@ func TestSiteAccountAgainstDatabase(t *testing.T) {
 	wantCode(t, siteCall(w, "GET", "/api/v1/site/account", "", owner, "", "Sec-Fetch-Site", "cross-site"), 403, "forbidden")
 	wantCode(t, siteCall(w, "POST", "/api/v1/site/account/username", `{"username":"x","extra":1}`, owner, ownerToken), 400, "invalid_request")
 	wantCode(t, siteCall(w, "POST", "/api/v1/site/account/nothing", `{}`, owner, ownerToken), 404, "")
-	wantCode(t, siteCall(w, "GET", "/api/v1/site/account/username", "", owner, ""), 405, "")
+	wantCode(t, siteCall(w, "PUT", "/api/v1/site/account/username", "", owner, ownerToken), 405, "")
+	// GET answers the username since 0.149.0 (getting started).
+	if got := siteJSON(t, siteCall(w, "GET", "/api/v1/site/account/username", "", owner, "")); got["username"] != w.owner.Username {
+		t.Fatalf("GET username: %v", got)
+	}
 
 	// The overview: the owner's own space, the space they joined.
 	out := call(owner, "", "GET", "", "")

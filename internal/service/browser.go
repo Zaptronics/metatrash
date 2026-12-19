@@ -329,7 +329,7 @@ func (h *httpAdapter) serveBrowser(w http.ResponseWriter, r *http.Request, clien
 			return true
 		}
 		// Without a docs space to show, the home page is the public space.
-		http.Redirect(w, r, h.basePath+"/spaces/public/", http.StatusFound)
+		http.Redirect(w, r, h.publicRoot(), http.StatusFound)
 		return true
 	}
 	if path == "/about" {
@@ -338,15 +338,15 @@ func (h *httpAdapter) serveBrowser(w http.ResponseWriter, r *http.Request, clien
 			return true
 		}
 		// With a docs space, the About page is its about.md.
-		target := "/spaces/public/"
+		target := h.publicRoot()
 		if h.docsSpace() != "" {
-			target = "/docs/about.md"
+			target = h.basePath + "/docs/about.md"
 		}
-		http.Redirect(w, r, h.basePath+target, http.StatusFound)
+		http.Redirect(w, r, target, http.StatusFound)
 		return true
 	}
 	if path == "/spaces/public" {
-		location := h.basePath + "/spaces/public/"
+		location := h.publicRoot()
 		if r.URL.RawQuery != "" {
 			location += "?" + r.URL.RawQuery
 		}
@@ -387,7 +387,7 @@ func (h *httpAdapter) serveBrowser(w http.ResponseWriter, r *http.Request, clien
 		return true
 	}
 	if q.Has("path") {
-		http.Redirect(w, r, h.basePath+fileURL(filePath), http.StatusPermanentRedirect)
+		http.Redirect(w, r, h.publicFileURL(filePath), http.StatusPermanentRedirect)
 		return true
 	}
 	noIndex := !indexable(filePath)
@@ -410,17 +410,17 @@ func (h *httpAdapter) serveBrowser(w http.ResponseWriter, r *http.Request, clien
 		sendError(w, invalid("?raw and ?download name a file, not a folder."))
 		return true
 	}
-	publicRoot := h.basePath + "/spaces/public/"
+	publicRoot := h.publicRoot()
 	if folder, ok := strings.CutSuffix(filePath, "/"); ok {
 		if browsing(r, markdown) && !hasFilesUnder(files, folder) {
 			h.leaveMissingPage(w, r, spaceHomeFor(files, repo.homePage(ctx, files), filePath, publicRoot))
 			return true
 		}
-		serveFolder(w, r, repo, files, folder, brandText(h.service.brandName(), "Metatrash public space"), h.publicOrigin, h.basePath+"/spaces/public/", markdown)
+		serveFolder(w, r, repo, files, folder, h.service.publicTitle(), h.publicOrigin, publicRoot, markdown)
 		return true
 	}
 	if folder, name := splitFolder(filePath); name == "llms.txt" {
-		h.serveLLMS(w, r, repo, files, filePath, folder, brandText(h.service.brandName(), "Metatrash public space"), h.basePath+"/spaces/public/")
+		h.serveLLMS(w, r, repo, files, filePath, folder, h.service.publicTitle(), publicRoot)
 		return true
 	}
 	file, exists := files[filePath]
@@ -473,14 +473,14 @@ func (h *httpAdapter) serveBrowser(w http.ResponseWriter, r *http.Request, clien
 		sendError(w, problem(404, "not_found", "The site app is not in this build of Metatrash."))
 		return true
 	}
-	markdownAlternate(w, h.basePath+fileURL(filePath))
+	markdownAlternate(w, h.publicFileURL(filePath))
 	if r.Method == http.MethodHead {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		return true
 	}
-	page := appPage{Space: "public", File: filePath, Title: pathpkg.Base(filePath) + " — " + brandText(h.service.brandName(), "Metatrash public space"), Address: "/spaces/public/", NoIndex: noIndex}
+	page := appPage{Space: "public", File: filePath, Title: pathpkg.Base(filePath) + " — " + h.service.publicTitle(), Address: strings.TrimPrefix(h.publicRoot(), h.basePath), NoIndex: noIndex}
 	if utf8.Valid(content) {
-		page.Markdown = fileURL(filePath) + "?" + markdownQuery
+		page.Markdown = strings.TrimPrefix(h.publicFileURL(filePath), h.basePath) + "?" + markdownQuery
 	}
 	h.writeAppPage(w, build, page)
 	return true
@@ -488,7 +488,7 @@ func (h *httpAdapter) serveBrowser(w http.ResponseWriter, r *http.Request, clien
 
 func (h *httpAdapter) publicRecent(files []recentFile) []recentFile {
 	for i := range files {
-		files[i].URL = h.basePath + files[i].URL
+		files[i].URL = h.basePath + strings.TrimPrefix(h.publicFileURL(""), h.basePath) + strings.TrimPrefix(files[i].URL, "/spaces/public/")
 	}
 	return files
 }

@@ -55,6 +55,15 @@ func (s *memoryAccountStore) ByID(_ context.Context, id string) (userAccount, bo
 
 func (s *memoryAccountStore) Close() error { return nil }
 
+func (s *memoryAccountStore) UsernameTaken(_ context.Context, name string) (bool, error) {
+	for _, user := range s.users {
+		if user.Username == name {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 func (s *memoryAccountStore) ChooseUsername(_ context.Context, id, value string) error {
 	if s.failure != nil {
 		return s.failure

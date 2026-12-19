@@ -158,7 +158,7 @@ func (s *Service) agentSpaceAccess(ctx context.Context, id oauthIdentity, space,
 // listConnectedSpaces returns the public space and every consented space the
 // connection can currently use, with its effective access.
 func (s *Service) listConnectedSpaces(ctx context.Context, id oauthIdentity) (connectedSpaces, error) {
-	result := connectedSpaces{Spaces: []connectedSpace{{Space: "public", Name: "Public space", Owner: "", Access: "read_write"}}}
+	result := connectedSpaces{Spaces: []connectedSpace{{Space: "public", Name: s.publicTitleForApps(), Owner: "", Access: "read_write"}}}
 	if s.ownedDB == nil {
 		return result, fmt.Errorf("agent authorization unavailable")
 	}

@@ -80,6 +80,9 @@ type siteSpace struct {
 type siteSession struct {
 	SignedIn bool   `json:"signedIn"`
 	Account  string `json:"account,omitempty"`
+	// NeedsUsername: the account has no username yet, so Account is made
+	// from its email address (0.149.0: the site app's getting started).
+	NeedsUsername bool `json:"needsUsername,omitempty"`
 	// Email is the person's own address, for forms' @email defaults
 	// (0.95.19).
 	Email  string      `json:"email,omitempty"`
@@ -334,12 +337,17 @@ func (h *httpAdapter) siteSession(ctx context.Context, user userAccount, signedI
 	}
 	sort.Strings(names)
 	for _, name := range names {
-		out.Spaces = append(out.Spaces, siteSpace{Space: name, Name: name, Access: public})
+		title := name
+		if name == "public" && h.service.config.Spaces["public"].Title != "" {
+			title = h.service.config.Spaces["public"].Title
+		}
+		out.Spaces = append(out.Spaces, siteSpace{Space: name, Name: title, Access: public})
 	}
 	if !signedIn {
 		return out, nil
 	}
 	out.SignedIn, out.Account, out.Email, out.CSRF = true, accountName(user), user.Email, h.siteCSRF(token)
+	out.NeedsUsername = user.Username == ""
 	spaces, err := h.service.ownedDB.accessibleSpaces(ctx, user)
 	if err != nil {
 		return siteSession{}, problem(503, "unavailable", "Your spaces are temporarily unavailable.")

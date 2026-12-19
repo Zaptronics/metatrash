@@ -215,6 +215,11 @@ func (h *httpAdapter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// carries the browser's Strict cookies, keeps the account signed in
 	// before beside it.
 	r = h.takeWaitingSession(w, r)
+	// The public space at its own address (0.149.0, public_address.go).
+	var answered bool
+	if r, answered = h.publicAlias(w, r); answered {
+		return
+	}
 	// Go resolves the public module directly from its canonical repository.
 	if r.URL.Path == "/metatrash" && r.URL.RawQuery == "go-get=1" && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")

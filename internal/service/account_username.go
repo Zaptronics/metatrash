@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"regexp"
 	"strings"
@@ -50,4 +51,18 @@ func (s *accountDatabase) ChooseUsername(ctx context.Context, id, value string) 
 		return problem(409, "conflict", "A username has already been selected. Reload your account page.")
 	}
 	return nil
+}
+
+func (s *accountDatabase) UsernameTaken(ctx context.Context, name string) (bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	var one int
+	err := s.db.QueryRowContext(ctx, "SELECT 1 FROM metatrash_users WHERE username = ? LIMIT 1", name).Scan(&one)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, errors.New("account database unavailable")
+	}
+	return true, nil
 }

@@ -24,6 +24,8 @@ type accountStore interface {
 	Exists(context.Context, string) (bool, error)
 	ByID(context.Context, string) (userAccount, bool, error)
 	ChooseUsername(context.Context, string, string) error
+	// UsernameTaken reports whether an account has this username (0.149.0).
+	UsernameTaken(context.Context, string) (bool, error)
 	Close() error
 }
 

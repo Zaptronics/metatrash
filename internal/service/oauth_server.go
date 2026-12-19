@@ -1017,7 +1017,7 @@ func (h *httpAdapter) oauthSetupSubmit(w http.ResponseWriter, r *http.Request) {
 	if user.Username == "" {
 		err := h.service.rates.take(allowance{"username:user:" + user.ID, 20, 600})
 		if err == nil {
-			err = a.store.ChooseUsername(r.Context(), user.ID, page.Username)
+			err = h.service.chooseUsername(r.Context(), user.ID, page.Username)
 		}
 		if err != nil {
 			fail(err, &page.UsernameError)
