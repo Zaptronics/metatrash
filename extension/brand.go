@@ -46,4 +46,8 @@ type Brand struct {
 	// ThemeColor and BackgroundColor are the installed app's title bar and
 	// splash screen colours, as #rrggbb; empty uses Core's.
 	ThemeColor, BackgroundColor string
+	// StartTitle and StartNote are the heading and the line under it on the
+	// short sign-up page (/login/start, Core 0.147.0), such as "Start your
+	// free trial"; empty uses Core's.
+	StartTitle, StartNote string
 }

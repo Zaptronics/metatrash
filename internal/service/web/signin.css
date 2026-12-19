@@ -233,6 +233,7 @@ form { margin: 0; }
 .after-code .try-another { font-size: 13px; }
 .after-code .try-another .hint { display: block; margin-top: 2px; }
 
+.have-account { margin: 16px 0 0; text-align: center; color: var(--side-muted); font-size: 13.5px; }
 .card-foot { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--side-border); }
 
 /* The spam-bot field: off screen, never shown. */

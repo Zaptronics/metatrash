@@ -69,7 +69,19 @@ type loginView struct {
 	// already holds maxBrowserAccounts accounts, so signing in once more
 	// signs out the one used longest ago.
 	Adding, Full bool
+	// Start is the short sign-up page (/login/start, 0.147.0): a heading,
+	// the email box and a link to the full sign-in page, for someone who has
+	// just pressed a "start" button and has no account yet. StartTitle and
+	// StartNote are its heading and line (the brand's, or Core's).
+	Start                 bool
+	StartTitle, StartNote string
 }
+
+// The short sign-up page's heading and line when the brand gives none.
+const (
+	startTitle = "Create your account"
+	startNote  = "A space of your own. No password needed."
+)
 
 func accountCookie(w http.ResponseWriter, name, value string, age int) {
 	cookie := &http.Cookie{Name: name, Value: value, Path: "/", MaxAge: age, Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode}
@@ -100,10 +112,20 @@ func returnTarget(target string) bool {
 // page it asked for, so signing in comes back to it (a link from a printed
 // PDF or an email) instead of going to Settings.
 func (h *httpAdapter) redirectToLogin(w http.ResponseWriter, r *http.Request) {
+	h.redirectToSignIn(w, r, "/login")
+}
+
+// redirectToStart is redirectToLogin to the short sign-up page
+// (/login/start, 0.147.0): for a "start" button a new visitor pressed.
+func (h *httpAdapter) redirectToStart(w http.ResponseWriter, r *http.Request) {
+	h.redirectToSignIn(w, r, "/login/start")
+}
+
+func (h *httpAdapter) redirectToSignIn(w http.ResponseWriter, r *http.Request, page string) {
 	if target := r.URL.RequestURI(); r.Method == http.MethodGet && h.returnTarget(target) {
 		accountCookie(w, h.returnCookieName(), base64.RawURLEncoding.EncodeToString([]byte(target)), 1200)
 	}
-	http.Redirect(w, r, h.basePath+"/login", http.StatusSeeOther)
+	http.Redirect(w, r, h.basePath+page, http.StatusSeeOther)
 }
 
 // takeReturn gives the page remembered by redirectToLogin, or "", and
@@ -209,6 +231,22 @@ func (h *httpAdapter) renderLogin(w http.ResponseWriter, r *http.Request, status
 		}
 	}
 	page.Legal = h.docsSpace() != ""
+	if len(page.Waiting) > 0 || page.Adding || page.Verify {
+		// A provider waiting for its first code, adding an account or a code
+		// to enter: the full page explains those.
+		page.Start = false
+	}
+	if page.Start {
+		page.StartTitle, page.StartNote = startTitle, startNote
+		if b := h.service.brand; b != nil {
+			if t := strings.TrimSpace(b.StartTitle); t != "" {
+				page.StartTitle = t
+			}
+			if n := strings.TrimSpace(b.StartNote); n != "" {
+				page.StartNote = n
+			}
+		}
+	}
 	var b bytes.Buffer
 	if err := h.service.pages().login.Execute(&b, page); err != nil {
 		sendError(w, err)
@@ -236,7 +274,7 @@ func (a *accounts) loginPage(browser string) loginView {
 func (h *httpAdapter) serveAccounts(w http.ResponseWriter, r *http.Request, client string) bool {
 	path := r.URL.Path
 	oldPage := accountPages[path] || settingsAddress(path) != ""
-	if !oldPage && path != "/login" && path != "/login/another" && !loginPosts[path] && h.extensionLogin(path) == nil && path != "/logout" {
+	if !oldPage && path != "/login" && path != "/login/start" && path != "/login/another" && !loginPosts[path] && h.extensionLogin(path) == nil && path != "/logout" {
 		return false
 	}
 	loginCookie, sessionCookie := loginCookie, sessionCookie
@@ -273,7 +311,7 @@ func (h *httpAdapter) serveAccounts(w http.ResponseWriter, r *http.Request, clie
 		sendError(w, invalid("Account routes do not accept query parameters."))
 		return true
 	}
-	if path == "/login" || path == "/login/another" || oldPage {
+	if path == "/login" || path == "/login/start" || path == "/login/another" || oldPage {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			w.Header().Set("Allow", "GET, HEAD")
 			sendError(w, problem(405, "invalid_request", "Use GET or HEAD."))
@@ -348,6 +386,7 @@ func (h *httpAdapter) serveAccounts(w http.ResponseWriter, r *http.Request, clie
 		accountCookie(w, loginCookie, browser, 1200)
 		page := a.loginPage(browser)
 		page.Notice = h.takeNotice(w, r)
+		page.Start = path == "/login/start"
 		h.renderLogin(w, r, 200, page)
 		return true
 	}
@@ -389,6 +428,7 @@ func (h *httpAdapter) serveAccounts(w http.ResponseWriter, r *http.Request, clie
 	switch path {
 	case "/login/send":
 		allowed["email"], allowed["pow"], allowed["nonce"], allowed[loginHoneypotField] = true, true, true, true
+		allowed["start"] = true // sent from the short sign-up page (0.147.0)
 	case "/login/verify":
 		allowed["code"] = true
 	case "/login/passkey":
@@ -457,6 +497,7 @@ func (h *httpAdapter) serveAccounts(w http.ResponseWriter, r *http.Request, clie
 	}
 	fail := func(err error) {
 		page := a.loginPage(browser)
+		page.Start = startForm(path, r)
 		if path == "/login/totp" {
 			page.TOTPOpen, page.TOTPEmail = true, r.PostForm.Get("email")
 		}
@@ -613,6 +654,7 @@ func (h *httpAdapter) renderExpiredLogin(w http.ResponseWriter, r *http.Request,
 		email = ""
 	}
 	page.Message = "This page had been open a while, so it expired. We’ve refreshed it: please try again."
+	page.Start = startForm(path, r)
 	switch path {
 	case "/login/send":
 		if !page.Verify {
@@ -628,6 +670,12 @@ func (h *httpAdapter) renderExpiredLogin(w http.ResponseWriter, r *http.Request,
 		page.RecoveryOpen, page.RecoveryEmail = true, email
 	}
 	h.renderLogin(w, r, http.StatusForbidden, page)
+}
+
+// startForm reports whether the form posted to path came from the short
+// sign-up page, so an answer that shows the page again shows that one.
+func startForm(path string, r *http.Request) bool {
+	return path == "/login/send" && r.PostForm.Get("start") == "1"
 }
 
 // afterSignIn sends a browser that just signed in (or came back to /login

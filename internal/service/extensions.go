@@ -143,6 +143,9 @@ func (x extensionHTTP) FrontendEntry(name string) *extension.AssetEntry {
 func (x extensionHTTP) RedirectToLogin(w http.ResponseWriter, r *http.Request) {
 	x.h.redirectToLogin(w, r)
 }
+func (x extensionHTTP) RedirectToStart(w http.ResponseWriter, r *http.Request) {
+	x.h.redirectToStart(w, r)
+}
 func (x extensionHTTP) NotifySignInChange(u extension.User, change, what string) {
 	x.h.notifySignInChange(u, change, what)
 }

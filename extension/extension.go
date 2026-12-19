@@ -134,6 +134,14 @@ type HTTP interface {
 type BrowserSessions interface {
 	StartSession(http.ResponseWriter, *http.Request, string)
 }
+
+// SignUp is also implemented by the HTTP a handler gets (Core 0.147.0):
+// RedirectToStart is RedirectToLogin to the short sign-up page
+// (/login/start), which shows only the email box and a link to the full
+// sign-in page. Use it for a "start" button a new visitor presses.
+type SignUp interface {
+	RedirectToStart(http.ResponseWriter, *http.Request)
+}
 type Handler func(http.ResponseWriter, *http.Request, HTTP)
 type Route struct {
 	Path, Method string

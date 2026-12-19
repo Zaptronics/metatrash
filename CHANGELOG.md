@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.147.0 - A short sign-up page for new visitors (2026-12-20)
+
+Tier: Core. On top of 0.146.1 (both ride the same site release). See docs/release-0.147.0.md.
+
+- **`/login/start`** (`account_http.go`, `web/login.html`): the sign-in page with only a heading, the email box and "Email me a code", one line, and "Already have an account? Sign in" (to `/login`). For someone who has just pressed a "start" button: the full page's passkey, provider, authenticator app and recovery code choices are still one click away. Sending, the code card and signing in are the full page's own; a form that fails (bad address, page left open) shows the short page again. A signed-in browser goes on as from `/login`. A waiting provider sign-in or a code to enter shows the full page, which explains those.
+- **Brand** `StartTitle`, `StartNote`: the short page's heading and line (one line each, at most 200 bytes); Core's are "Create your account" and "A space of your own. No password needed."
+- **Extensions**: the HTTP a handler gets also implements `extension.SignUp` (`RedirectToStart`): `RedirectToLogin` to `/login/start`, remembering the page asked for the same way.
+- `/login/send` accepts one more field, `start` (only from the short page). No configuration, no database change. Rollback to 0.146.1 is safe (`/login/start` then answers "not found").
+- Tests: `TestLoginStartPage`, `TestLoginStartPageBrand`.
+
 ## 0.146.1 - Drawings get their own font on sites with their own build (2026-12-20)
 
 Tier: Core. On top of 0.146.0. See docs/release-0.146.1.md.

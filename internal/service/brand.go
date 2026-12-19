@@ -30,6 +30,11 @@ func validBrand(b extension.Brand) error {
 			return fmt.Errorf("home title and description are one line of text, at most 300 bytes")
 		}
 	}
+	for _, text := range []string{b.StartTitle, b.StartNote} {
+		if strings.ContainsAny(text, "\r\n") || len(text) > 200 {
+			return fmt.Errorf("start title and note are one line of text, at most 200 bytes")
+		}
+	}
 	if w := strings.TrimSpace(b.Wordmark); w != "" {
 		if !strings.HasPrefix(w, "<svg") || !strings.HasSuffix(w, "</svg>") || !strings.Contains(w, "<title") || unsafeWordmark.MatchString(w) || len(w) > 64<<10 {
 			return fmt.Errorf("wordmark must be one inline <svg> with a <title> and no script, style, event handler, link or foreignObject")
