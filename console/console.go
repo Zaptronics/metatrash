@@ -48,6 +48,7 @@ var commandUsage = map[string]string{
 	"virtual-files owner":  "virtual-files owner [-json]",
 	"virtual-files claim":  "virtual-files claim [-force]",
 	"virtual-files sweep":  "virtual-files sweep -dry-run [<space>] [-json] [-data DIR]",
+	"names check":          "names check [-word WORD]... [-json]",
 }
 
 // runCommand runs a console command; the service starts only when the first
@@ -86,6 +87,8 @@ func Run(name string, args []string) error {
 		return searchIndexCommand(args)
 	case "virtual-files":
 		return virtualFilesCommand(args)
+	case "names":
+		return namesCommand(args)
 	}
 	printUsage(os.Stderr)
 	return fmt.Errorf("unknown command %q", name)

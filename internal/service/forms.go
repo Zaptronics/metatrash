@@ -11,6 +11,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"metatrash.com/metatrash/names"
 )
 
 // Forms (0.49.0). A form template is a Markdown file whose front matter has
@@ -722,6 +724,11 @@ func checkAnswer(f formField, s, today string) string {
 			return "This answer is required."
 		}
 		return ""
+	}
+	// No form may take a payment card number (0.150.0): a page in a space
+	// is anyone's, and one asking for card details is most likely a trick.
+	if (f.Type == "text" || f.Type == "textarea" || f.Type == "number") && names.CardNumber(s) {
+		return "Don't send a card number in a form. Payments never go through a form here, so a form asking for one is not genuine."
 	}
 	a := f.attrs
 	switch f.Type {

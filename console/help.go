@@ -72,6 +72,14 @@ var helpGroups = []HelpGroup{
   virtual-files sweep -dry-run [<space>] [-json]
                                 what the daily sweep would delete, deleting nothing
   <space> is owner/slug or a space ID. -data defaults to /var/lib/metatrash.`},
+	{Name: "names", Summary: "taken names that pass as the service", AccountConfig: true,
+		Subcommands: []string{"check"},
+		Detail: `  names check [-word WORD]... [-json]
+                                list usernames and spaces already taken that
+                                new ones may not be (lookalikes of Metatrash or
+                                of each -word, reserved words such as support,
+                                invisible characters). Changes nothing: rename
+                                tricks with users rename or spaces rename`},
 	{Name: "users", Summary: "accounts", AccountConfig: true,
 		Subcommands: []string{"list", "show", "usage", "email-login", "set-limit", "rename"},
 		Detail: `  users list [-json]            list accounts with their spaces and sign-in methods

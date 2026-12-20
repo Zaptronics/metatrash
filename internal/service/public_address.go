@@ -101,5 +101,10 @@ func (s *Service) chooseUsername(ctx context.Context, id, value string) error {
 	if a := s.publicAddressName(); a != "" && strings.EqualFold(strings.TrimSpace(value), a) {
 		return invalid("That username is reserved. Please choose another.")
 	}
+	if normal, err := normalizeUsername(value); err == nil {
+		if why := s.protectedUsername(normal); why != "" {
+			return invalid(why)
+		}
+	}
 	return s.accounts.store.ChooseUsername(ctx, id, value)
 }

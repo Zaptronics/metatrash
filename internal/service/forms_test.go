@@ -161,6 +161,8 @@ func TestCheckAnswers(t *testing.T) {
 		{"signature", "false"},
 		{"signature", ""},
 		{"nonsense", "x"},
+		{"full_name", "4111 1111 1111 1111"},
+		{"notes", "My card is 5555-5555-5555-4444, expiry 12/29"},
 	}
 	for _, c := range cases {
 		v := map[string]any{}

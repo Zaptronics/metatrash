@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+
+	"metatrash.com/metatrash/internal/service"
 )
 
 func TestHelpListsGroupsAndAddedCommands(t *testing.T) {
@@ -59,5 +61,29 @@ func TestEveryCommandHasHelp(t *testing.T) {
 		if g, _, _ := strings.Cut(usage, " "); !HasHelp(g) {
 			t.Errorf("no help group for %s", usage)
 		}
+	}
+}
+
+func TestNameFindings(t *testing.T) {
+	users := []service.AdminUser{{Username: "dave-zap"}, {Username: "co11umii-pay"}, {Username: "support"}, {Username: "acme-support"}, {}}
+	spaces := []service.AdminSpace{
+		{Owner: "dave-zap", Slug: "accounts", Name: "Accounts"},
+		{Owner: "dave-zap", Slug: "billing", Name: "Collumii Billing"},
+		{Owner: "acme", Slug: "metatrash-notes", Name: "Notes"},
+		{Owner: "acme", Slug: "x", Name: "Acc\u200bounts"},
+		{Owner: "acme", Slug: "gone", Name: "Collumii", State: "deleted"},
+	}
+	got := nameFindings(users, spaces, []string{"Metatrash", "Collumii"})
+	var names []string
+	for _, f := range got {
+		names = append(names, f.Name)
+	}
+	if strings.Join(names, ",") != "co11umii-pay,support,dave-zap/billing,acme/metatrash-notes,acme/x" {
+		t.Fatalf("findings: %v", got)
+	}
+	var out bytes.Buffer
+	printNameFindings(&out, nil)
+	if !strings.Contains(out.String(), "No taken names") {
+		t.Fatal(out.String())
 	}
 }

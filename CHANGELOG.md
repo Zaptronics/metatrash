@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.150.0 - Names that pass as the service are refused, and forms take no card numbers (2026-12-20)
+
+Tier: Core (any server owner needs to stop people passing as their service; Collumii adds its own words through its brand). On top of 0.149.0. See docs/release-0.150.0.md.
+
+- **Protected names** (new public package `names`, `internal/service/protected_names.go`): names are compared by their skeleton (lowercase, accents dropped, wide letters plain, lookalikes made the same: 0/o, 1/i/l/|, rn/m, vv/w, Cyrillic and Greek letters that look Latin, separators removed, doubled letters made one). No username, space address or space name people choose may contain a brand word: "Metatrash", the brand's `Name` and its new `ProtectedNames` (so `collumii-payments`, `co11umii`, `colummii` and a space called "Collumii Billing" are refused). No username may be a reserved word on its own (`names.Reserved`: support, billing, security, admin, verify, ...; `acme-support` stays free). New space names may not hold invisible or direction-turning characters (zero-width, bidi overrides). Checked where people choose: the username check and suggestions, choosing a username, creating a space. Names already taken stay; admins still give any name with `users rename` and `spaces rename`.
+- **Brand** `ProtectedNames`: up to 20 more words, each 3 to 32 letters and digits.
+- **Forms take no card numbers** (`forms.go`, `names.CardNumber`): a text, textarea or number answer holding a payment card number (13 to 19 digits, spaces or hyphens between, a card network's start, passing the Luhn checksum) is refused with "Don't send a card number in a form. Payments never go through a form here, so a form asking for one is not genuine."
+- **Console** `names check [-word WORD]... [-json]`: lists usernames and spaces already taken that would now be refused. Changes nothing.
+- No configuration or database change. Rollback to 0.149.0 is safe.
+- Tests: `names/names_test.go`, `TestProtectedNames`, `TestProtectedNamesAgainstDatabase`, `TestCheckAnswers` (card cases), `TestNameFindings`.
+
 ## 0.149.0 - The public space's own name and address, and usernames for new accounts (2026-12-20)
 
 Tier: Core. On top of 0.148.0 (both ride the same site release). See docs/release-0.149.0.md.

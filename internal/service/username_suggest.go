@@ -61,6 +61,9 @@ func (s *Service) usernameCheck(ctx context.Context, name string) (string, error
 	if a := s.publicAddressName(); a != "" && normal == a {
 		return "That username is reserved. Please choose another.", nil
 	}
+	if why := s.protectedUsername(normal); why != "" {
+		return why, nil
+	}
 	taken, err := s.accounts.store.UsernameTaken(ctx, normal)
 	if err != nil {
 		return "", err
@@ -80,7 +83,8 @@ const maxUsernameAlternatives = 3
 // made from the account's email address.
 func (s *Service) usernameAlternatives(ctx context.Context, typed, email string) ([]string, error) {
 	base := usernameBase(typed)
-	if len(base) < 3 {
+	if len(base) < 3 || s.protectedUsername(base) != "" {
+		// Numbering a protected name only makes more protected names.
 		base = usernameBase(email)
 	}
 	if len(base) < 3 {

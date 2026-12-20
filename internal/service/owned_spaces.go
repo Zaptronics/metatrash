@@ -224,6 +224,9 @@ func (s *Service) createOwnedSpace(ctx context.Context, ownerID, name, slug stri
 	if err := refuseSoloAddress(slug); err != nil {
 		return ownedSpace{}, err
 	}
+	if why := s.protectedSpaceName(name, slug); why != "" {
+		return ownedSpace{}, invalid(why)
+	}
 	if !idPattern.MatchString(ownerID) || s.ownedDB == nil {
 		return ownedSpace{}, fmt.Errorf("owned spaces unavailable")
 	}

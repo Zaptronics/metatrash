@@ -50,4 +50,9 @@ type Brand struct {
 	// short sign-up page (/login/start, Core 0.147.0), such as "Start your
 	// free trial"; empty uses Core's.
 	StartTitle, StartNote string
+	// ProtectedNames are more words, beside Name and "Metatrash", that no
+	// username, space address or space name people choose may contain,
+	// lookalikes included (Core 0.150.0, package names): the company's own
+	// name, say. Each is 3 to 32 letters and digits.
+	ProtectedNames []string
 }

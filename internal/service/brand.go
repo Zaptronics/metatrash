@@ -56,6 +56,14 @@ func validBrand(b extension.Brand) error {
 	if len(b.ShareImage) > 0 && (len(b.ShareImage) > 1<<20 || !bytes.HasPrefix(b.ShareImage, []byte("\x89PNG\r\n\x1a\n"))) {
 		return fmt.Errorf("share image is a PNG of at most 1 MiB")
 	}
+	if len(b.ProtectedNames) > 20 {
+		return fmt.Errorf("at most 20 protected names")
+	}
+	for _, w := range b.ProtectedNames {
+		if !protectedWord.MatchString(w) {
+			return fmt.Errorf("protected names are 3 to 32 letters and digits")
+		}
+	}
 	if h := b.MailHeader; h != "" && (len(h) > 8<<10 || unsafeMailHeader.MatchString(h)) {
 		return fmt.Errorf("mail header is at most 8 KiB of markup with no script, link, image, form or url()")
 	}
@@ -70,6 +78,8 @@ func validBrand(b extension.Brand) error {
 // unsafeMailHeader finds what a mail header may not carry: anything that
 // runs, fetches or leads somewhere. Mail clients strip most of it anyway.
 var unsafeMailHeader = regexp.MustCompile(`(?i)<\s*(script|style|iframe|object|embed|img|image|svg|a|form|input|link|meta|base)\b|\son[a-z]+\s*=|\s(xlink:)?(href|src)\s*=|javascript:|url\s*\(|@import|\{\{`)
+
+var protectedWord = regexp.MustCompile(`^[A-Za-z0-9]{3,32}$`)
 
 var mailColour = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
 
