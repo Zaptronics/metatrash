@@ -16,7 +16,7 @@ Tier: Core. On top of 0.150.0. See docs/release-0.151.0.md.
 
 ## 0.150.0 - Names that pass as the service are refused, and forms take no card numbers (2026-12-20)
 
-Tier: Core (any server owner needs to stop people passing as their service; Collumii adds its own words through its brand). On top of 0.149.0. See docs/release-0.150.0.md.
+Tier: Core (any server owner needs to stop people passing as their service; Collumii adds its own words through its brand). On top of 0.149.0. See docs/released/release-0.150.0.md.
 
 - **Protected names** (new public package `names`, `internal/service/protected_names.go`): names are compared by their skeleton (lowercase, accents dropped, wide letters plain, lookalikes made the same: 0/o, 1/i/l/|, rn/m, vv/w, Cyrillic and Greek letters that look Latin, separators removed, doubled letters made one). No username, space address or space name people choose may contain a brand word: "Metatrash", the brand's `Name` and its new `ProtectedNames` (so `collumii-payments`, `co11umii`, `colummii` and a space called "Collumii Billing" are refused). No username may be a reserved word on its own (`names.Reserved`: support, billing, security, admin, verify, ...; `acme-support` stays free). New space names may not hold invisible or direction-turning characters (zero-width, bidi overrides). Checked where people choose: the username check and suggestions, choosing a username, creating a space. Names already taken stay; admins still give any name with `users rename` and `spaces rename`.
 - **Brand** `ProtectedNames`: up to 20 more words, each 3 to 32 letters and digits.
@@ -27,7 +27,7 @@ Tier: Core (any server owner needs to stop people passing as their service; Coll
 
 ## 0.149.0 - The public space's own name and address, and usernames for new accounts (2026-12-20)
 
-Tier: Core. On top of 0.148.0 (both ride the same site release). See docs/release-0.149.0.md.
+Tier: Core. On top of 0.148.0 (both ride the same site release). See docs/released/release-0.149.0.md.
 
 - **The public space's name and address** (`config.go`, `public_address.go`): in `spaces.json` the `public` space may have `"title"` (one line, at most 80 characters, such as "Collumii demo") and `"address"` (a valid lowercase username, such as "demo"). With an address, the website shows the space at `/spaces/<address>/…`; `/spaces/public/…` answers 301 to the same place (query kept), so old links keep working. Inside, the space is still `public`: the site API, apps and spaces.json keep that name. The title names it in page titles, `llms.txt`, the app's space list and connected AI apps. The address is a reserved username: nobody can choose it. Without either key nothing changes.
 - **Usernames for new accounts** (`username_suggest.go`, `site_account.go`): `GET /api/v1/site/account/username` answers the username, or a free suggestion made from the email address. `POST /api/v1/site/account/username/check` `{"username"}` answers `{"available", "message"?, "suggestions"?}`; a name that can't be had comes with up to three free names close to it. Only an account without a username may check (409 after), at most 30 checks per account and 100 per IP address in 10 minutes. The site session answers `needsUsername: true` until one is chosen, which opens Slate Viewer 0.103.0's getting-started wizard.
@@ -41,11 +41,11 @@ Tier: Core (assigning the level by organisation policy is Collumii Enterprise). 
 - **`read_data` level** (`space_levels.go`, `site_api.go`, `oauth_store.go`, `invitation_permission.go`, `account_apps.go`): a member or invitation may read, change data, or write. `levelRank`, `lowerLevel` and `memberLevel` order them; `accessibleSpace.CanChangeData`; the session lists `read_data`. Connected apps of such a member only read (unchanged `effectiveAccess`).
 - **Data route** (`data_changes.go`): `POST /api/v1/site/spaces/{space}/data` sets and removes notes' properties, or adds a note holding only properties, changed by the service on the note as it is now. For `read_data`: plain Markdown notes only; no templates, forms, filed copies, reserved keys or template read-only keys.
 - **Database**: `deploy/account-data-level.sql` (CHECK constraints allow `read_data`); `deploy/account-schema.sql` too.
-- Tests: `data_changes_test.go`. See docs/release-0.148.0.md.
+- Tests: `data_changes_test.go`. See docs/released/release-0.148.0.md.
 
 ## 0.147.0 - A short sign-up page for new visitors (2026-12-20)
 
-Tier: Core. On top of 0.146.1 (both ride the same site release). See docs/release-0.147.0.md.
+Tier: Core. On top of 0.146.1 (both ride the same site release). See docs/released/release-0.147.0.md.
 
 - **`/login/start`** (`account_http.go`, `web/login.html`): the sign-in page with only a heading, the email box and "Email me a code", one line, and "Already have an account? Sign in" (to `/login`). For someone who has just pressed a "start" button: the full page's passkey, provider, authenticator app and recovery code choices are still one click away. Sending, the code card and signing in are the full page's own; a form that fails (bad address, page left open) shows the short page again. A signed-in browser goes on as from `/login`. A waiting provider sign-in or a code to enter shows the full page, which explains those.
 - **Brand** `StartTitle`, `StartNote`: the short page's heading and line (one line each, at most 200 bytes); Core's are "Create your account" and "A space of your own. No password needed."
@@ -55,7 +55,7 @@ Tier: Core. On top of 0.146.1 (both ride the same site release). See docs/releas
 
 ## 0.146.1 - Drawings get their own font on sites with their own build (2026-12-20)
 
-Tier: Core. On top of 0.146.0. See docs/release-0.146.1.md.
+Tier: Core. On top of 0.146.0. See docs/released/release-0.146.1.md.
 
 - **Excalidraw's fonts** (`frontend.go` `SetFrontend`): a site with its own Slate Viewer build (Collumii) now loads the `.woff2` files under `assets/excalidraw/` too. Slate Viewer's build copies them there itself, so the manifest never named them and they answered 404 since Slate Viewer 0.101.0 (drawings fell back to a plain font). Found by Collumii 0.96.138's check 4b on testserver.
 - No configuration, no database change, no new route. Rollback to 0.146.0 is safe.

@@ -27,7 +27,7 @@ and other binaries are kept as virtual files: the content lives outside Git
 (in B2) and the space holds a small pointer, so agents read a PDF or Word
 file as Markdown and history works as for any file.
 
-**Status: 0.146.0.** The hosted service built on it is Collumii
+**Status: 0.151.0.** The hosted service built on it is Collumii
 (https://collumii.com). Private spaces connect to Claude, ChatGPT and other
 MCP clients through OAuth at `/mcp/account`. What changed in each release is
 in the [changelog](CHANGELOG.md); the newest release guide is in `docs/`,
@@ -42,7 +42,13 @@ Further reading in [docs/](docs/): [app permissions](docs/app-permissions.md),
 [space AGENTS.md template](docs/space-AGENTS.template.md). Since 0.146.0 a
 second check keeps every request inside the spaces it was let into
 (`global.clearance`: log, enforce or off; see
-[docs/release-0.146.0.md](docs/release-0.146.0.md)).
+[docs/released/release-0.146.0.md](docs/released/release-0.146.0.md)).
+Since then: a "change data" access level between read and write with its
+own route (0.148.0), a getting-started wizard with usernames and the public
+space's own `title` and `address` (0.149.0), names that pass as the service
+refused (0.150.0), and sign-in that survives floods and restarts, with
+Replace the authenticator app and a changeable authenticator key
+(0.151.0).
 
 ## Connect from Claude
 
