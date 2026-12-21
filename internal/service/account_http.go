@@ -546,7 +546,28 @@ func (h *httpAdapter) serveAccounts(w http.ResponseWriter, r *http.Request, clie
 			fail(problem(400, "blocked", message))
 			return true
 		}
-		if err := h.service.rates.reserve(codeMailBudget, allowance{"mail:ip:" + client, 10, 3600}, allowance{"mail:email:minute:" + emailKey, 1, 60}, allowance{"mail:email:hour:" + emailKey, 3, 3600}); err != nil {
+		// Addresses with an account and new ones draw on separate day's
+		// budgets (signInMailBudget), so sign-up floods can't stop people
+		// signing in.
+		existing, err := a.store.Exists(r.Context(), email)
+		if err != nil {
+			fail(problem(503, "account_unavailable", "Sign-in is temporarily unavailable. Please try again later."))
+			return true
+		}
+		budget, quiet := signInMailBudget, false
+		if !existing {
+			budget = codeMailBudget
+			// With the sign-up budget spent, a new address gets the same
+			// page as always but no email: answering "rate limited" for new
+			// addresses alone would tell anyone which addresses have an
+			// account.
+			quiet = h.service.rates.full(codeMailBudget)
+		}
+		rules := []allowance{{"mail:ip:" + client, 10, 3600}, {"mail:email:minute:" + emailKey, 1, 60}, {"mail:email:hour:" + emailKey, 3, 3600}}
+		if !quiet {
+			rules = append(rules, budget)
+		}
+		if err := h.service.rates.reserve(rules...); err != nil {
 			h.logMailBudget()
 			fail(err)
 			return true
@@ -555,6 +576,10 @@ func (h *httpAdapter) serveAccounts(w http.ResponseWriter, r *http.Request, clie
 		// a code. The page looks the same either way, so it does not tell
 		// anyone how an address signs in.
 		send, result := a.send, "sent"
+		if quiet {
+			h.logMailBudget()
+			send, result = func(context.Context, string, string) error { return nil }, "budget_full"
+		}
 		if h.service.ownedDB != nil {
 			allowed, err := h.service.ownedDB.emailLoginAllowed(r.Context(), email)
 			if err != nil {

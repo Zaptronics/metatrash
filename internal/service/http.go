@@ -96,6 +96,9 @@ func (s *Service) HandlerWithIngressLimits(schema []byte, trustedProxies []strin
 	}
 	if s.accounts != nil && s.accounts.oauth != nil {
 		h.oauth = newOAuthServer(*s.accounts.oauth, h.publicOrigin+h.basePath)
+		h.oauth.restore(s.restoredOAuth)
+		s.restoredOAuth = nil
+		s.oauthServer = h.oauth
 	}
 	if s.accounts != nil && s.accounts.github != nil {
 		h.github = newGitHubServer(s.accounts.github)

@@ -167,6 +167,8 @@ var accountNotices = map[string]string{
 	"totp-added":                 "Authenticator app added. Next time, choose Use an authenticator app when you sign in. We’ve emailed you a notice of this change.",
 	"totp-removed":               "Authenticator app removed and your other sessions signed out. Also delete Metatrash from the app. We’ve emailed you a notice of this change.",
 	"totp-cancelled":             "Authenticator app setup cancelled.",
+	"totp-replaced":              "Authenticator app replaced and your other sessions signed out. Codes from the old app no longer work: delete Metatrash from it. We’ve emailed you a notice of this change.",
+	"totp-replace-cancelled":     "Replacing the authenticator app cancelled. Your current app still works.",
 	"recovery-created":           "New recovery codes created. Save them now: they are shown only once. We’ve emailed you a notice of this change.",
 	"email-login-off":            "Email sign-in is off and your other sessions are signed out. Sign in with a passkey, your authenticator app or a recovery code. We’ve emailed you a notice of this change.",
 	"email-login-on":             "Email sign-in is back on. We’ve emailed you a notice of this change.",

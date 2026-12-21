@@ -103,17 +103,7 @@ func (h extensionHost) IssueSession(ctx context.Context, id, ip, ua string) (str
 		return "", missing()
 	}
 	ctx = withSessionOrigin(ctx, sessionOrigin{Device: deviceLabel(ua), IP: ip})
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	token, err := a.startSessionLocked(ctx, user.ID, time.Now())
-	if err == nil {
-		for k, pending := range a.challenges {
-			if pending.Email == user.Email {
-				delete(a.challenges, k)
-			}
-		}
-	}
-	return token, err
+	return a.finishSignIn(ctx, user, time.Now())
 }
 
 type extensionHTTP struct {

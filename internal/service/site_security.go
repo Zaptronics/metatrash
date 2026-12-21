@@ -36,9 +36,12 @@ type siteTOTP struct {
 	LastUsed string `json:"lastUsed,omitempty"`
 	// Pending: set up but not turned on; QR (a data: URL of an SVG image)
 	// and Secret are for the app.
-	Pending bool   `json:"pending,omitempty"`
-	QR      string `json:"qr,omitempty"`
-	Secret  string `json:"secret,omitempty"`
+	Pending bool `json:"pending,omitempty"`
+	// Replacing: an app is on and a new one is being set up in its place
+	// (totp_replace.go); QR and Secret are the new app's.
+	Replacing bool   `json:"replacing,omitempty"`
+	QR        string `json:"qr,omitempty"`
+	Secret    string `json:"secret,omitempty"`
 }
 
 type siteDevice struct {
@@ -123,7 +126,7 @@ func siteSecurityOf(user userAccount, page *signInPage) siteSecurity {
 		out.Passkeys = append(out.Passkeys, sitePasskey{ID: p.ID, Name: p.Name, Created: p.Created, LastUsed: p.LastUsed, Synced: p.Synced})
 	}
 	if t := page.TOTP; t != nil {
-		out.TOTP = &siteTOTP{Enabled: t.Enabled, Added: t.Added, LastUsed: t.LastUsed, Pending: t.Pending, Secret: t.Secret}
+		out.TOTP = &siteTOTP{Enabled: t.Enabled, Added: t.Added, LastUsed: t.LastUsed, Pending: t.Pending, Replacing: t.Replacing, Secret: t.Secret}
 		if t.QR != "" {
 			// An image, not markup: the dialog shows it with <img>, so it
 			// never puts server HTML into the page.

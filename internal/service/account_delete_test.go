@@ -132,12 +132,9 @@ func TestDeleteAccountAgainstDatabase(t *testing.T) {
 	}
 
 	// Signing in again keeps the account.
-	w.s.accounts.mu.Lock()
-	if _, err := w.s.accounts.startSessionLocked(ctx, carol.ID, time.Now()); err != nil {
-		w.s.accounts.mu.Unlock()
+	if _, err := w.s.accounts.startSession(ctx, carol.ID, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	w.s.accounts.mu.Unlock()
 	if at, err := w.db.accountDeletion(ctx, carol.ID); err != nil || !at.IsZero() {
 		t.Fatalf("sign-in did not cancel: %v %v", at, err)
 	}

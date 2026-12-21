@@ -81,7 +81,7 @@ func (a *accounts) checkPow(browser, challenge, nonce string, now time.Time) (st
 		return "forged", 0
 	}
 	age := now.Sub(time.Unix(issued, 0))
-	if age < -time.Minute || age > loginPowLifetime {
+	if age < -time.Minute || age > loginPowLifetime || a.beforeReplayFloor(issued) {
 		return "expired", age
 	}
 	a.mu.Lock()

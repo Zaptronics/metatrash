@@ -29,9 +29,7 @@ func TestSessionSlides(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.mu.Lock()
-	token, err := a.startSessionLocked(ctx, user.ID, time.Now())
-	a.mu.Unlock()
+	token, err := a.startSession(ctx, user.ID, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}

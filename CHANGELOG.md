@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.151.0 - Sign-in holds up under attack and restarts; replace your authenticator app (2026-12-21)
+
+Tier: Core. On top of 0.150.0. See docs/release-0.151.0.md.
+
+- **Separate day's budgets for emailed codes**: addresses with an account (sign-in, confirming it's you) get `mail:signin:day` 300, new addresses (sign-up, new address) keep `mail:global:day` 100. With the sign-up budget spent, a new address gets the usual page and no email (so the answer doesn't tell which addresses have accounts); journal `mail budget used up: no more sign-up codes are sent ...`.
+- **Rate limits survive a restart** (security review F7): `rate-limits.json` in the data folder, saved every 30 s while changed and at stop, loaded at start (`rate-limits loaded count=N`).
+- **The accounts secret is kept** in `account-secret` (0600, made at first start); it was new at every start.
+- **Waiting sign-in state survives a clean restart**: emailed codes and attempt counts, spent proof-of-work and passkey challenges, and app connections in progress (pending OAuth requests, answers, unexchanged codes) go to `signin-state.json` at stop and are read back and the file deleted at start. After a crash, challenges issued before the start are refused.
+- **Sign-in no longer holds the accounts lock across the database** (F4, sign-in paths): `startSession` replaces `startSessionLocked`; code, passkey, authenticator, recovery and extension sign-ins hold the lock only to spend the code and reserve the session.
+- **Replace the authenticator app**: `POST /api/v1/site/account/security/totp/replace`, `.../totp/replace/enable {"code"}`, `.../totp/replace/cancel`; security state `totp.replacing` with the new QR and key. Needs a fresh confirmation; swap signs out other sessions and emails a notice. Slate Viewer 0.109.0 shows it.
+- **Change the server's authenticator-app key** without breaking apps: accounts config `totpOldKeyFiles` (up to 4); at start, secrets sealed with an old key are sealed again under `totpKeyFile`'s, journal `totp-keys resealed=N unreadable=M`.
+- No configuration change needed and no database change. Rollback to 0.150.0 is safe (it ignores the new files; don't roll back with `totpOldKeyFiles` set after re-sealing, as 0.150.0 then can't open the new seals with the old key).
+- Tests: `TestRotateTOTPKey`, `TestVerifyReleasesLockDuringAccountLookup`, `TestStartSessionBoundsWithoutLock`, `TestRateLimitsSurviveRestart`, `TestSignInCodesOutliveSignUpFlood`, `TestSignInStateSurvivesCleanRestart`, `TestReplaceAuthenticatorApp`.
+
 ## 0.150.0 - Names that pass as the service are refused, and forms take no card numbers (2026-12-20)
 
 Tier: Core (any server owner needs to stop people passing as their service; Collumii adds its own words through its brand). On top of 0.149.0. See docs/release-0.150.0.md.

@@ -208,58 +208,109 @@ func (a *accounts) loadStoredSessions(ctx context.Context, now time.Time) error 
 	return nil
 }
 
-// startSessionLocked creates a session for userID that has just proved who
-// the user is, and stores it before returning its token. The browser and
-// address come from ctx (withSessionOrigin). Callers hold mu.
-func (a *accounts) startSessionLocked(ctx context.Context, userID string, now time.Time) (string, error) {
+// startSession creates a session for userID that has just proved who the
+// user is, and stores it before returning its token. The browser and address
+// come from ctx (withSessionOrigin). Callers must not hold mu: the lock is
+// held only to choose which sessions make room and to reserve the new one,
+// and every database write runs after it is released, so a slow database
+// holds up this sign-in alone, not every signed-in request (security review
+// 2026-10-31, F4).
+func (a *accounts) startSession(ctx context.Context, userID string, now time.Time) (string, error) {
 	token, err := randomHex(32)
 	if err != nil {
 		return "", err
 	}
+	origin := originFrom(ctx)
+	session := accountSession{UserID: userID, Created: now, Expires: now.Add(sessionLifetime), AuthAt: now, LastUsed: now, Device: clip(origin.Device, 64), IP: clip(origin.IP, 45)}
+	key := secretDigest(token)
+	unavailable := problem(503, "account_unavailable", "Sign-in is temporarily unavailable. Please try again later.")
+	db := a.sessionDB()
+
+	a.mu.Lock()
 	// Bound active sessions per account; end the oldest when signing in again.
 	count, oldestKey := 0, ""
 	var oldest time.Time
-	for k, session := range a.sessions {
-		if session.UserID == userID {
+	for k, s := range a.sessions {
+		if s.UserID == userID {
 			count++
-			if oldestKey == "" || session.Expires.Before(oldest) {
-				oldest, oldestKey = session.Expires, k
+			if oldestKey == "" || s.Expires.Before(oldest) {
+				oldest, oldestKey = s.Expires, k
 			}
 		}
 	}
-	unavailable := problem(503, "account_unavailable", "Sign-in is temporarily unavailable. Please try again later.")
+	var ended []string
 	if count >= maxUserSessions {
-		if err := a.endSessionsLocked(oldestKey); err != nil {
-			return "", unavailable
-		}
+		delete(a.sessions, oldestKey)
+		ended = append(ended, oldestKey)
 	}
 	// At the limit across all accounts, end the session idle longest rather
 	// than turning everyone away (0.95.11; before, every new sign-in got 503
 	// until sessions expired).
 	if len(a.sessions) >= maxSessions {
-		if err := a.endSessionsLocked(idlestSession(a.sessions)); err != nil {
-			return "", unavailable
-		}
+		idlest := idlestSession(a.sessions)
+		delete(a.sessions, idlest)
+		ended = append(ended, idlest)
 		log.Printf("account session-limit ended=idlest")
 	}
-	origin := originFrom(ctx)
-	session := accountSession{UserID: userID, Created: now, Expires: now.Add(sessionLifetime), AuthAt: now, LastUsed: now, Device: clip(origin.Device, 64), IP: clip(origin.IP, 45)}
-	key := secretDigest(token)
-	if db := a.sessionDB(); db != nil {
-		if now.Sub(a.sessionSwept) >= sessionSweepEvery {
-			a.sessionSwept = now
+	// Reserved now so sign-ins running at the same time count it; nobody can
+	// use it before the token is returned.
+	a.sessions[key] = session
+	sweep := db != nil && now.Sub(a.sessionSwept) >= sessionSweepEvery
+	if sweep {
+		a.sessionSwept = now
+	}
+	a.mu.Unlock()
+
+	if db != nil {
+		failed := func() (string, error) {
+			a.mu.Lock()
+			delete(a.sessions, key)
+			a.mu.Unlock()
+			return "", unavailable
+		}
+		if len(ended) > 0 {
+			// They have already ended in this process; the database must
+			// lose them too, or they would come back after a restart.
+			if err := db.deleteSessions(ended); err != nil {
+				log.Printf("account session-delete failed count=%d", len(ended))
+				return failed()
+			}
+		}
+		if sweep {
 			if err := db.sweepSessions(now); err != nil {
 				log.Printf("account sessions-sweep failed")
 			}
 		}
 		if err := db.insertSession(key, session); err != nil {
 			log.Printf("account session-store failed user=%s", userID)
-			return "", unavailable
+			return failed()
 		}
 	}
-	a.sessions[key] = session
 	a.cancelDeletionOnSignIn(userID, now)
 	return token, nil
+}
+
+// finishSignIn starts a session for user and drops the emailed codes still
+// waiting for their address: signing in any way makes them pointless.
+// Callers must not hold mu.
+func (a *accounts) finishSignIn(ctx context.Context, user userAccount, now time.Time) (string, error) {
+	token, err := a.startSession(ctx, user.ID, now)
+	if err != nil {
+		return "", err
+	}
+	a.dropCodesFor(user.Email)
+	return token, nil
+}
+
+// dropCodesFor forgets every emailed code waiting for email.
+func (a *accounts) dropCodesFor(email string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for k, pending := range a.challenges {
+		if pending.Email == email {
+			delete(a.challenges, k)
+		}
+	}
 }
 
 // idlestSession is the key of the session last used longest ago (its start

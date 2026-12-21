@@ -413,7 +413,7 @@ func (a *accounts) spendWebAuthnChallenge(purpose, binding, encoded string, now 
 		return passkeyFailed()
 	}
 	age := now.Sub(time.Unix(issued, 0))
-	if age < -time.Minute || age > webauthnChallengeLifetime {
+	if age < -time.Minute || age > webauthnChallengeLifetime || a.beforeReplayFloor(issued) {
 		return expired
 	}
 	a.mu.Lock()

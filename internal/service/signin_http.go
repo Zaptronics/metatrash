@@ -25,19 +25,22 @@ import (
 // (with /account/ dropped). Confirming it's you is site_account.go's
 // /api/v1/site/account/confirm/....
 var signInRoutes = map[string]bool{
-	"/account/passkeys/add":    true,
-	"/account/passkeys/rename": true,
-	"/account/passkeys/remove": true,
-	"/account/totp/start":      true,
-	"/account/totp/enable":     true,
-	"/account/totp/remove":     true,
-	"/account/recovery/create": true,
-	"/account/email-login":     true,
-	"/account/email/change":    true,
-	"/account/email/verify":    true,
-	"/account/email/cancel":    true,
-	"/account/sessions/end":    true,
-	"/account/sessions/remove": true,
+	"/account/passkeys/add":        true,
+	"/account/passkeys/rename":     true,
+	"/account/passkeys/remove":     true,
+	"/account/totp/start":          true,
+	"/account/totp/enable":         true,
+	"/account/totp/remove":         true,
+	"/account/totp/replace":        true,
+	"/account/totp/replace/enable": true,
+	"/account/totp/replace/cancel": true,
+	"/account/recovery/create":     true,
+	"/account/email-login":         true,
+	"/account/email/change":        true,
+	"/account/email/verify":        true,
+	"/account/email/cancel":        true,
+	"/account/sessions/end":        true,
+	"/account/sessions/remove":     true,
 }
 
 var passkeyAssertionFields = []string{"credential", "client_data", "authenticator_data", "signature", "user_handle"}
@@ -191,6 +194,7 @@ func passkeyAssertionFrom(get func(string) string) (passkeyAssertion, error) {
 var signsOutOthers = map[string]bool{
 	"passkey-removed": true,
 	"totp-removed":    true,
+	"totp-replaced":   true,
 	"email-login-off": true,
 	"email-changed":   true,
 }
@@ -211,7 +215,8 @@ func (h *httpAdapter) signInChange(w http.ResponseWriter, r *http.Request, sessi
 	err := h.service.rates.take(allowance{"signin:user:" + user.ID, 30, 600})
 	if err == nil {
 		switch path {
-		case "/account/totp/start", "/account/totp/enable", "/account/totp/remove":
+		case "/account/totp/start", "/account/totp/enable", "/account/totp/remove",
+			"/account/totp/replace", "/account/totp/replace/enable", "/account/totp/replace/cancel":
 			notice, err = h.submitTOTP(ctx, path, session, user, get("code"), now)
 		case "/account/recovery/create":
 			err = h.createRecoveryCodes(ctx, session, user, now)
@@ -357,17 +362,9 @@ func (h *httpAdapter) passkeySignIn(r *http.Request, browser string) (string, us
 	if err := db.usePasskey(ctx, p, count, backedUp, now); err != nil {
 		return "", user, err
 	}
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	token, err := a.startSessionLocked(ctx, user.ID, now)
+	token, err := a.finishSignIn(ctx, user, now)
 	if err != nil {
 		return "", user, err
-	}
-	// As with a code: signing in invalidates outstanding codes for this email.
-	for k, pending := range a.challenges {
-		if pending.Email == user.Email {
-			delete(a.challenges, k)
-		}
 	}
 	return token, user, nil
 }
@@ -385,9 +382,18 @@ func (h *httpAdapter) notifySignInChange(user userAccount, change, what string) 
 // used (security review 2026-10-31, F2).
 var noticeBudget = allowance{"mail:notice:day", 200, 86400}
 
-// codeMailBudget is the day's allowance for emailed codes (sign-in,
-// confirmation and new-address codes), across the whole site.
+// codeMailBudget is the day's allowance for emailed codes to addresses that
+// have no account yet (signing up, moving an account to a new address),
+// across the whole site.
 var codeMailBudget = allowance{"mail:global:day", 100, 86400}
+
+// signInMailBudget is the day's allowance for emailed codes to addresses that
+// already have an account (signing in, confirming it's you). It is separate
+// from codeMailBudget, so sign-up requests for made-up addresses, from
+// however many places, can no longer stop the people who already use the
+// site from getting their sign-in codes. Each address still gets at most 3
+// an hour, and each IP 10.
+var signInMailBudget = allowance{"mail:signin:day", 300, 86400}
 
 // Other emails have budgets of their own, so no amount of them can use up
 // the codes' allowance and keep people from signing in or up (security
@@ -405,7 +411,10 @@ var (
 // people not getting codes.
 func (h *httpAdapter) logMailBudget() {
 	if h.service.rates.full(codeMailBudget) && h.service.rates.take(allowance{"log:mail-budget", 1, 3600}) == nil {
-		log.Printf("mail budget used up: no more emailed codes are sent until 00:00 UTC")
+		log.Printf("mail budget used up: no more sign-up codes are sent until 00:00 UTC (sign-in codes still are)")
+	}
+	if h.service.rates.full(signInMailBudget) && h.service.rates.take(allowance{"log:signin-mail-budget", 1, 3600}) == nil {
+		log.Printf("sign-in mail budget used up: no more emailed sign-in codes are sent until 00:00 UTC")
 	}
 }
 

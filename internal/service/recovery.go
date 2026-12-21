@@ -344,22 +344,13 @@ func (h *httpAdapter) recoverySignIn(ctx context.Context, rawEmail, code string,
 		return "", user, failed
 	}
 	now := time.Now()
-	a.mu.Lock()
-	token, err := a.startSessionLocked(ctx, user.ID, now)
-	if err == nil {
-		// Someone using a recovery code has usually lost a device: sign out
-		// the sessions that device (or whoever has it) may still hold.
-		a.endOtherSessionsLocked(user.ID, token)
-		for k, pending := range a.challenges {
-			if pending.Email == user.Email {
-				delete(a.challenges, k)
-			}
-		}
-	}
-	a.mu.Unlock()
+	token, err := a.finishSignIn(ctx, user, now)
 	if err != nil {
 		return "", user, err
 	}
+	// Someone using a recovery code has usually lost a device: sign out the
+	// sessions that device (or whoever has it) may still hold.
+	a.endOtherSessions(user.ID, token)
 	h.sendSecurityNotice(user, "Recovery code used on your Metatrash account", recoveryUsedMail(a.config.Origin, left, now))
 	return token, user, nil
 }

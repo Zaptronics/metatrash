@@ -910,7 +910,7 @@ func (h *httpAdapter) siteConfirm(ctx context.Context, user userAccount, session
 	switch how {
 	case "send":
 		emailKey := a.mac("email:" + user.Email)
-		err := h.service.rates.reserve(codeMailBudget, allowance{"mail:ip:" + client, 10, 3600}, allowance{"mail:email:minute:" + emailKey, 1, 60}, allowance{"mail:email:hour:" + emailKey, 3, 3600})
+		err := h.service.rates.reserve(signInMailBudget, allowance{"mail:ip:" + client, 10, 3600}, allowance{"mail:email:minute:" + emailKey, 1, 60}, allowance{"mail:email:hour:" + emailKey, 3, 3600})
 		h.logMailBudget()
 		if err == nil {
 			err = a.issueCode(ctx, confirmKey(session), user.Email, a.sendConfirm)

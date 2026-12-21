@@ -44,7 +44,6 @@ func TestSessionLimitEndsIdlest(t *testing.T) {
 	a := s.accounts
 	now := time.Now()
 	a.mu.Lock()
-	defer a.mu.Unlock()
 	for i := 0; i < maxSessions; i++ {
 		used := now.Add(-time.Duration(i%100) * time.Minute)
 		a.sessions[secretDigest(fmt.Sprint("t", i))] = accountSession{UserID: fmt.Sprintf("%032x", i), Created: now.Add(-time.Hour), LastUsed: used, Expires: now.Add(time.Hour)}
@@ -52,10 +51,13 @@ func TestSessionLimitEndsIdlest(t *testing.T) {
 	idle := secretDigest("idle")
 	a.sessions[idle] = accountSession{UserID: "u-idle", Created: now.Add(-3 * time.Hour), Expires: now.Add(time.Hour)}
 	delete(a.sessions, secretDigest("t1"))
-	token, err := a.startSessionLocked(context.Background(), "u-new", now)
+	a.mu.Unlock()
+	token, err := a.startSession(context.Background(), "u-new", now)
 	if err != nil || token == "" {
 		t.Fatalf("sign-in at the limit: %v", err)
 	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
 	if _, ok := a.sessions[idle]; ok {
 		t.Fatal("the session idle longest was kept")
 	}
@@ -112,9 +114,7 @@ func TestSessionsSurviveRestart(t *testing.T) {
 	a := w.s.accounts
 	start := func(a *accounts, u userAccount, now time.Time) string {
 		t.Helper()
-		a.mu.Lock()
-		defer a.mu.Unlock()
-		token, err := a.startSessionLocked(context.Background(), u.ID, now)
+		token, err := a.startSession(context.Background(), u.ID, now)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -240,9 +240,7 @@ func TestSignOutSurvivesRestart(t *testing.T) {
 	w := newOAuthWorld(t)
 	ctx := context.Background()
 	a := w.s.accounts
-	a.mu.Lock()
-	token, err := a.startSessionLocked(context.Background(), w.owner.ID, time.Now())
-	a.mu.Unlock()
+	token, err := a.startSession(context.Background(), w.owner.ID, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -298,9 +296,7 @@ func TestSignedInDevices(t *testing.T) {
 	a := w.s.accounts
 	start := func(u userAccount, device, ip string, ago time.Duration) *http.Cookie {
 		t.Helper()
-		a.mu.Lock()
-		defer a.mu.Unlock()
-		token, err := a.startSessionLocked(withSessionOrigin(ctx, sessionOrigin{Device: device, IP: ip}), u.ID, time.Now().Add(-ago))
+		token, err := a.startSession(withSessionOrigin(ctx, sessionOrigin{Device: device, IP: ip}), u.ID, time.Now().Add(-ago))
 		if err != nil {
 			t.Fatal(err)
 		}

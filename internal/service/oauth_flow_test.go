@@ -77,6 +77,13 @@ func newOAuthWorld(t *testing.T) *oauthWorld {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Worlds share the data folder: what one world's stop saves (attempt
+	// budgets, waiting sign-in state) must not reach the next one. Cleanups
+	// run last first, so these run after Close.
+	t.Cleanup(func() {
+		os.Remove(filepath.Join(integrationDataDir, rateFileName))
+		os.Remove(filepath.Join(integrationDataDir, signInStateFile))
+	})
 	t.Cleanup(s.Close)
 	settings, err := (&oauthConfig{Enabled: true}).settings()
 	if err != nil {

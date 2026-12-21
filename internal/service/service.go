@@ -72,10 +72,18 @@ type Service struct {
 	keys             map[string]Keys
 	repos            map[string]*repository
 	rates            limiter
-	cursorKey        []byte
-	writes           extension.WriteScheduler
-	stop             chan struct{}
-	lockPath         string
+	// rateStore keeps rates across restarts (rate_store.go).
+	rateStore *rateStore
+	// dataDir is the data folder; restoredOAuth holds the app connections
+	// a clean stop left until the OAuth server starts, and oauthServer is
+	// that server, for saving them at the next stop (signin_state.go).
+	dataDir       string
+	restoredOAuth *waitingState
+	oauthServer   *oauthServer
+	cursorKey     []byte
+	writes        extension.WriteScheduler
+	stop          chan struct{}
+	lockPath      string
 	// githubSourceHook replaces the GitHub reader in tests.
 	githubSourceHook func(ctx context.Context, r *repository, repo string) (githubSource, error)
 	// githubPushHook replaces the GitHub writer in tests.
@@ -158,6 +166,9 @@ func OpenWithWriteScheduler(ctx context.Context, configPath, keysPath, dataDir s
 	}
 	setClearanceMode(c.Global.Clearance)
 	s = &Service{ownedRepos: map[string]*repository{}, ownedRoot: filepath.Join(dataDir, "owned-repos"), config: c, keys: keys, repos: map[string]*repository{}, rates: limiter{buckets: map[string]bucket{}}, cursorKey: make([]byte, 32), stop: make(chan struct{}), lockPath: lock, rootAgents: rootAgents}
+	s.dataDir = dataDir
+	s.rateStore = newRateStore(dataDir)
+	s.rateStore.load(&s.rates, time.Now())
 	s.databases = newSpaceDatabases(filepath.Join(dataDir, "databases"))
 	s.linksDir = filepath.Join(dataDir, "links")
 	s.linksBG = &linksBackground{}
@@ -213,6 +224,7 @@ func OpenWithWriteScheduler(ctx context.Context, configPath, keysPath, dataDir s
 		}
 	}
 	s.startResets(dataDir)
+	s.rateStore.run(&s.rates, s.stop)
 	success = true
 	return s, nil
 }
@@ -224,6 +236,10 @@ func (s *Service) Close() {
 		a.stop()
 	}
 	close(s.stop)
+	s.saveSignInState(time.Now())
+	if s.rateStore != nil {
+		s.rateStore.close(&s.rates)
+	}
 	// A reset in progress gives up and is joined before writes stop.
 	s.resets.wg.Wait()
 	// Reject pending work and join every executing write before closing the

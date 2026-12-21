@@ -41,7 +41,11 @@ type accountConfig struct {
 	SMTPPasswordFile string `json:"smtpPasswordFile"`
 	// TOTPKeyFile holds the key that seals authenticator-app secrets (64 hex
 	// digits). Without it the authenticator app is not offered.
-	TOTPKeyFile        string        `json:"totpKeyFile"`
+	TOTPKeyFile string `json:"totpKeyFile"`
+	// TOTPOldKeyFiles lists earlier key files while the key changes: at
+	// start, secrets sealed with them are re-sealed with totpKeyFile's key
+	// (totp_keys.go).
+	TOTPOldKeyFiles    []string      `json:"totpOldKeyFiles"`
 	DatabaseConfigFile string        `json:"databaseConfigFile"`
 	OAuth              *oauthConfig  `json:"oauth"`
 	GitHub             *githubConfig `json:"github"`
@@ -130,6 +134,14 @@ type accounts struct {
 	// recoveryReveals holds new recovery codes until their page shows them
 	// once (recovery.go).
 	recoveryReveals map[string]recoveryReveal
+	// totpReplacements holds a new authenticator-app secret (sealed) for an
+	// account replacing its app, until a code from the new app confirms it
+	// (totp_replace.go). The old app keeps working until then.
+	totpReplacements map[string]totpReplacement
+	// replayFloor: challenges issued before it are refused, because the
+	// record of which were spent did not survive the last stop
+	// (signin_state.go). Zero after a clean restart.
+	replayFloor int64
 }
 
 // Email identity is case-insensitive. Do not collapse dots or plus aliases.
@@ -190,6 +202,17 @@ func (s *Service) EnableAccounts(configPath string) error {
 		return err
 	}
 	a.store = store
+	if s.dataDir != "" {
+		if a.secret, err = loadAccountSecret(s.dataDir); err != nil {
+			store.Close()
+			return err
+		}
+		s.restoreSignInState(a, time.Now())
+	}
+	if err := a.resealAtStart(ctx, store); err != nil {
+		store.Close()
+		return err
+	}
 	if err := a.loadStoredSessions(ctx, time.Now()); err != nil {
 		store.Close()
 		return err
@@ -324,6 +347,11 @@ func (a *accounts) cleanup(now time.Time) {
 			delete(a.recoveryReveals, key)
 		}
 	}
+	for key, r := range a.totpReplacements {
+		if !now.Before(r.Expires) {
+			delete(a.totpReplacements, key)
+		}
+	}
 }
 
 func (a *accounts) issue(ctx context.Context, browser, email string) error {
@@ -382,12 +410,15 @@ func (a *accounts) issueCode(ctx context.Context, key, email string, send func(c
 
 // verify also returns the email the code was sent to ("" when this browser has
 // no code waiting) and whether signing in created the account, for the login log.
+//
+// The accounts lock is held only to check and consume the code; the account
+// lookups and the new session run after it is released (F4).
 func (a *accounts) verify(ctx context.Context, browser, code string) (token, email string, created bool, err error) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
 	now := time.Now()
+	a.mu.Lock()
 	a.cleanup(now)
 	email, err = a.checkCodeLocked(secretDigest(browser), code)
+	a.mu.Unlock()
 	if err != nil {
 		return "", email, false, err
 	}
@@ -412,16 +443,12 @@ func (a *accounts) verify(ctx context.Context, browser, code string) (token, ema
 	if err != nil {
 		return "", email, false, problem(503, "account_unavailable", "We could not load or save your account. Please request a new code later.")
 	}
-	token, err = a.startSessionLocked(ctx, user.ID, now)
+	token, err = a.startSession(ctx, user.ID, now)
 	if err != nil {
 		return "", email, false, err
 	}
 	// A successful login also invalidates outstanding codes for this email.
-	for k, pending := range a.challenges {
-		if pending.Email == email {
-			delete(a.challenges, k)
-		}
-	}
+	a.dropCodesFor(email)
 	return token, email, created, nil
 }
 

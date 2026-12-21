@@ -16,6 +16,9 @@ type allowance struct {
 type limiter struct {
 	mu      sync.Mutex
 	buckets map[string]bucket
+	// changed is set by every charge; rate_store.go saves the buckets
+	// when it is.
+	changed bool
 }
 
 func (l *limiter) take(rules ...allowance) error {
@@ -47,6 +50,7 @@ func (l *limiter) take(rules ...allowance) error {
 			wait = left
 		}
 		l.buckets[rule.key] = b
+		l.changed = true
 	}
 	if wait > 0 {
 		return &Error{Status: 429, Code: "rate_limited", Message: "Rate limit reached.", RetryAfterSeconds: wait}
@@ -98,6 +102,7 @@ func (l *limiter) reserve(rules ...allowance) error {
 	for key, b := range pending {
 		l.buckets[key] = b
 	}
+	l.changed = true
 	return nil
 }
 
