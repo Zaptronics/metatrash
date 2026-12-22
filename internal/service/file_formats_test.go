@@ -10,7 +10,7 @@ import (
 
 func TestFormatGuides(t *testing.T) {
 	kinds := formatKinds()
-	for _, want := range []string{"base", "canvas", "drawing"} {
+	for _, want := range []string{"canvas", "drawing", "lens"} {
 		found := false
 		for _, k := range kinds {
 			found = found || k == want
@@ -28,6 +28,12 @@ func TestFormatGuides(t *testing.T) {
 	all, err := formatGuide("")
 	if err != nil || !strings.Contains(all, "# Drawings (Excalidraw)") || !strings.Contains(all, "# Boards (JSON Canvas)") {
 		t.Fatalf("all: %v", err)
+	}
+	if lens, _ := formatGuide("lens"); !strings.HasPrefix(lens, "# Lenses") {
+		t.Fatalf("lens guide: %q", lens[:min(40, len(lens))])
+	}
+	if old, err := formatGuide("base"); err != nil || !strings.HasPrefix(old, "# Lenses") {
+		t.Fatalf("base (Obsidian's name) should give the lens guide: %v", err)
 	}
 	if _, err := formatGuide("../secrets"); err == nil || !strings.Contains(err.Error(), "drawing") {
 		t.Fatalf("unknown kind: %v", err)

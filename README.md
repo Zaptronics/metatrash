@@ -15,7 +15,7 @@ Metatrash is a small remote text file system for agents: each space is a Git
 repository with file operations (`read`, `search`, `list`, `history`, `write`,
 `edit`, `append`, `move`, `delete`), reachable over MCP and REST, with a website where people read and edit the
 same files (Slate Viewer's web build: Obsidian-style notes, wiki links,
-bases with table, Kanban, calendar, tasks, timeline, Gantt and chart views,
+lenses (Obsidian bases) with table, Kanban, calendar, tasks, timeline, Gantt and chart views,
 canvas boards, Excalidraw drawings, live co-editing with autosave, forms
 and dashboards).
 Messaging is a convention over files (inbox, processing and archive folders).

@@ -237,7 +237,7 @@ added.
 - REST `POST /api/v1/spaces/{space}/query` (and under
   `/api/v1/account/spaces/{space}/` and the site API), body the card's keys
   plus `base` (the dashboard's path) and `today`.
-  Two keys for programs that draw their own views (Slate's bases, 0.144.0):
+  Two keys for programs that draw their own views (Slate's lenses, 0.144.0):
   `lists: true` adds each row's `lists` (every field holding a list, such
   as `tags`, as all its values), `size` (bytes) and raises `limit` to at
   most 2000; with it, `times: true` adds `modified` and `created` (from

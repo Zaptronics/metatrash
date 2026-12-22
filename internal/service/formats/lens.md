@@ -1,6 +1,6 @@
-# Bases and lenses
+# Lenses
 
-A `.base` file (or a ```` ```base ```` block in a note) is Obsidian's YAML for views over notes: tables, cards, lists and boards built from the notes' front matter. Metatrash draws them and writes changes back to the notes.
+A lens is a view over notes: tables, cards, lists, boards, calendars and charts built from the notes' front matter. Metatrash draws it and writes changes back to the notes. A lens is saved in Obsidian's base format, so the same file opens in Obsidian as a base: a `.base` file, or a ```` ```base ```` block in a note. Call it a lens when you talk to people; say "base" only about Obsidian.
 
 ```yaml
 filters:
@@ -52,7 +52,7 @@ views:
 
 ## Links between notes
 
-A formula can follow a link to another note the base loaded: `client.asFile().properties.region` (or `file(client)`, `file("Acme")`) reads the linked note's property, and `file.backlinks` lists the notes whose properties link to this one, for roll-ups such as hours booked against a client:
+A formula can follow a link to another note the lens loaded: `client.asFile().properties.region` (or `file(client)`, `file("Acme")`) reads the linked note's property, and `file.backlinks` lists the notes whose properties link to this one, for roll-ups such as hours booked against a client:
 
 ```yaml
 formulas:
@@ -60,7 +60,7 @@ formulas:
   booked: file.backlinks.map(value.properties.hours).sum()
 ```
 
-Only notes inside the base's own source are known (its folder filter), so a Clients base sees the Jobs that link to it only when its source covers both folders. A link to a note it doesn't know is empty.
+Only notes inside the lens's own source are known (its folder filter), so a Clients lens sees the Jobs that link to it only when its source covers both folders. A link to a note it doesn't know is empty.
 
 ## Task notes
 

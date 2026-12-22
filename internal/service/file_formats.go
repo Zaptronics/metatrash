@@ -10,8 +10,8 @@ import (
 )
 
 // Guides to the file formats Metatrash draws as more than text (0.145.0):
-// drawings, boards, bases and the views over them (calendar, tasks,
-// timeline). An agent asks with the file_formats tool before writing one,
+// drawings, boards, lenses (Obsidian bases) and the views over them
+// (calendar, tasks, timeline). An agent asks with the file_formats tool before writing one,
 // so it writes what the app shows, not a guess.
 //
 //go:embed formats/*.md
@@ -40,6 +40,11 @@ func formatGuide(kind string) (string, error) {
 			b.Write(text)
 		}
 		return b.String(), nil
+	}
+	if kind == "base" {
+		// Obsidian's name for a lens (0.152.1 renamed the guide): agents that
+		// learnt "base" still get it.
+		kind = "lens"
 	}
 	for _, k := range formatKinds() {
 		if k == kind {

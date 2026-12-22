@@ -2,7 +2,7 @@ package metatrash
 
 import _ "embed"
 
-const Version = "0.152.0"
+const Version = "0.152.1"
 
 //go:embed api/tool-schema.json
 var ToolSchema []byte

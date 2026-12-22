@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.152.1 - Lenses, not bases (2026-12-22)
+
+Tier: Core. On top of 0.152.0. See docs/release-0.152.1.md.
+
+- **Lenses**: the agents' `file_formats` guide is now kind `lens` ("# Lenses", `formats/lens.md`); `base` still answers with it. It says a lens is kept in Obsidian's base format and to call it a lens with people. Tool schema, README and docs/dashboards.md say lenses. The `.base` format and the query's `base` key are unchanged.
+
 ## 0.152.0 - Text PDFs read on the server; failed agent runs under your account (2026-12-22)
 
 Tier: Core. On top of 0.151.0. See docs/release-0.152.0.md.

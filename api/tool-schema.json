@@ -3284,12 +3284,12 @@
     },
     {
       "name": "file_formats",
-      "description": "How to write the files Collumii draws as more than text (0.145.0): drawings (.excalidraw, Obsidian .excalidraw.md), boards (.canvas), bases and lenses (.base, ```base blocks) and the views over them. Read the guide for a kind before creating or changing such a file. Takes no space; reads nothing from your spaces.",
+      "description": "How to write the files Collumii draws as more than text (0.145.0): drawings (.excalidraw, Obsidian .excalidraw.md), boards (.canvas), lenses (kept as Obsidian bases: .base files and ```base blocks) and the views over them. Read the guide for a kind before creating or changing such a file. Takes no space; reads nothing from your spaces.",
       "annotations": {"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false},
       "inputSchema": {
         "type": "object",
         "properties": {
-          "kind": {"type": "string", "maxLength": 32, "description": "drawing, canvas, base, ... or all (the default). An unknown kind's error lists them."}
+          "kind": {"type": "string", "maxLength": 32, "description": "drawing, canvas, lens, ... or all (the default). An unknown kind's error lists them."}
         },
         "additionalProperties": false
       }
