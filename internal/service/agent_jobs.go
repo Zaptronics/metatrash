@@ -280,7 +280,24 @@ func stillFailing(jobs []agentJob) map[string]bool {
 			settled[key] = true
 		case jobFailed:
 			out[j.ID] = true
+		case jobSkipped:
+			if skipNeedsAction(j.Error) {
+				out[j.ID] = true
+			}
 		}
 	}
 	return out
+}
+
+// skipNeedsAction says a skipped run didn't run for a reason a person must
+// put right, so it counts with the failed ones (0.154.0): the agent's daily
+// cap, the folder's hourly limit, or no agent to run it. A moved file, a
+// member's own action or a contributor who hasn't opted in doesn't.
+func skipNeedsAction(why string) bool {
+	for _, s := range []string{"tokens today, its daily cap", "already ran", "has no agent for this action", "no longer runs"} {
+		if strings.Contains(why, s) {
+			return true
+		}
+	}
+	return false
 }

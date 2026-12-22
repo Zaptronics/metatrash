@@ -99,6 +99,23 @@ func TestFailedRuns(t *testing.T) {
 	}
 }
 
+// TestSkipsThatNeedAction: a run skipped for the agent's daily cap counts
+// and shows with the failures; one skipped for a moved file doesn't (0.154.0).
+func TestSkipsThatNeedAction(t *testing.T) {
+	now := time.Now()
+	jobs := []agentJob{
+		{ID: "1", Folder: "a/", Action: "x", File: "a/f.md", Status: jobSkipped, FinishedAt: now.Add(-3 * time.Hour), Error: "skipped: the agent Main used 900 tokens today, its daily cap is 800 (Settings → Services → Agents)"},
+		{ID: "2", Folder: "a/", Action: "x", File: "a/g.md", Status: jobSkipped, FinishedAt: now.Add(-3 * time.Hour), Error: "skipped: the file was moved or deleted before the job started"},
+	}
+	if f := stillFailing(jobs); !f["1"] || f["2"] {
+		t.Fatalf("%v", f)
+	}
+	items := jobActivity(jobs, now)
+	if len(items) != 1 || items[0].State != jobFailed || items[0].Job != "1" || !strings.Contains(items[0].Hint, "daily token cap") || strings.Contains(items[0].Message, "skipped:") {
+		t.Fatalf("%+v", items)
+	}
+}
+
 func TestFailureHint(t *testing.T) {
 	for err, want := range map[string]string{
 		"model provider answered 401: invalid x-api-key":      "new key",

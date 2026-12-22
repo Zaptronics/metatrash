@@ -218,6 +218,12 @@ func failureHint(j agentJob) string {
 		return false
 	}
 	switch {
+	case has("tokens today, its daily cap"):
+		return "The agent used its daily token cap. Raise the cap in Settings → Services → Agents and Try Again, or Try Again tomorrow."
+	case has("already ran"):
+		return "The folder ran as many jobs as it may in an hour. Try Again in an hour."
+	case has("has no agent for this action", "no longer runs"):
+		return "There's no agent that can run this action. Add or choose one in Settings → Services → Agents, then Try Again."
 	case has("credit", "balance", "insufficient", "quota", "billing", "payment") || has("answered 402"):
 		return "The agent's account with its provider looks out of credit. Top it up with the provider (or pick another agent in Settings → Services → Agents), then Try Again."
 	case has("answered 401", "answered 403", "api key", "api_key", "unauthorized", "authentication"):

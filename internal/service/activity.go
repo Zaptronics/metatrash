@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"path"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 )
@@ -292,7 +293,12 @@ func jobActivity(jobs []agentJob, now time.Time) []ActivityItem {
 					item.Job, item.Hint = j.ID, failureHint(j)
 				}
 			default:
-				item.Message = what + " didn't run: " + j.Error
+				item.Message = what + " didn't run: " + strings.TrimPrefix(j.Error, "skipped: ")
+				if failing[j.ID] {
+					// Skipped for something a person must put right
+					// (skipNeedsAction): listed with the failures.
+					item.State, item.Job, item.Hint = jobFailed, j.ID, failureHint(j)
+				}
 			}
 		default:
 			continue
