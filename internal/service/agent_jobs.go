@@ -252,10 +252,24 @@ func (a *agentRunner) failingRuns(ctx context.Context, spaceID string, now time.
 	if err != nil {
 		return 0, err
 	}
-	// recent is newest first: count each action's failures until its
-	// newest good run.
+	return len(stillFailing(jobs)), nil
+}
+
+// Statuses a person gives a failed run from the activity line (0.153.0,
+// failed_runs.go): dismissed (they don't need it) or retried (a new job
+// runs the file again and carries the outcome). Neither counts as failing
+// nor as working: the action's next run decides.
+const (
+	jobDismissed = "dismissed"
+	jobRetried   = "retried"
+)
+
+// stillFailing picks the failed runs that no later run of the same action
+// in the same folder has put right, by job ID, from jobs newest first (as
+// recent returns them).
+func stillFailing(jobs []agentJob) map[string]bool {
 	settled := map[string]bool{}
-	n := 0
+	out := map[string]bool{}
 	for _, j := range jobs {
 		key := j.Folder + "\x00" + j.Action
 		if settled[key] {
@@ -265,8 +279,8 @@ func (a *agentRunner) failingRuns(ctx context.Context, spaceID string, now time.
 		case jobDone:
 			settled[key] = true
 		case jobFailed:
-			n++
+			out[j.ID] = true
 		}
 	}
-	return n, nil
+	return out
 }

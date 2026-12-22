@@ -231,7 +231,7 @@ func opAbility(op, path, sqlText, method string) ability {
 		return abReadTables
 	case "table_lock", "manage_database":
 		return abManageTables
-	case "configure", "rerun":
+	case "configure", "rerun", "failedRuns":
 		return abFolderSettings
 	case "wipeHistory":
 		if method == "POST" {

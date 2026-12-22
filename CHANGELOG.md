@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.153.0 - Failed agent runs you can find, try again or dismiss (2026-12-23)
+
+Tier: Core. On top of 0.152.2. See docs/release-0.153.0.md.
+
+- **Failed runs stay on the activity line** until their action works again (within 7 days), as the account menu counts them; before, the line dropped them after 15 minutes. Each failed run carries `job` and `hint` (what to do, in plain words: out of credit, key refused, provider busy, too big, ...).
+- **Try again or dismiss**: `POST /api/v1/site/spaces/{owner}/{slug}/failed-runs {"jobs", "do": "retry"|"dismiss"}` (website, folder settings ability). Retry queues the file again for whoever pays (re-run rules, `actionPayer`) and marks the old run `retried`; dismiss marks it `dismissed`. No schema change.
 ## 0.152.2 - One file the space can't give no longer stops a folder's sync (2026-12-23)
 
 Tier: Core (anyone syncing a folder with their own instance can meet a file whose content is gone). On top of 0.152.1. With Slate Viewer 0.110.2. See docs/release-0.152.2.md.

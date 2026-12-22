@@ -97,59 +97,16 @@ func (s *Service) rerunAction(ctx context.Context, r *repository, actorID string
 		return nil, problem(503, "unavailable", "Folder actions aren't available here.")
 	}
 	folder := in.Folder
-	if folder != "" && (!strings.HasSuffix(folder, "/") || !validPath(strings.TrimSuffix(folder, "/"))) {
-		return nil, invalid(`folder is "" for the top of the space, or a folder path ending in /, such as inbound/.`)
+	action, contributor, payer, model, err := s.actionPayer(ctx, r, a, actorID, folder, in.Action, "run it again")
+	if err != nil {
+		return nil, err
 	}
 	_, files, err := r.snapshot(ctx, "")
 	if err != nil {
 		return nil, err
 	}
-	var action *folderAction
-	if f, ok := files[configPath(files, folder)]; ok {
-		c, err := r.cachedConfig(ctx, f.Blob)
-		if err != nil {
-			return nil, err
-		}
-		for i := range c.Actions {
-			if c.Actions[i].Name == in.Action {
-				action = &c.Actions[i]
-			}
-		}
-	}
-	if action == nil {
-		return nil, problem(404, "not_found", fmt.Sprintf("%s has no saved action %q. Save the folder's settings first.", folderLabel(folder), in.Action))
-	}
 	if len(action.On) == 0 {
 		return nil, invalid("This action runs on a schedule, not for files, so there is nothing to run again.")
-	}
-
-	// Who pays, and so who may: see the comment at the top.
-	owner := s.repositoryOwner(r)
-	actsForOwner := actorID == owner || s.ownedDB != nil && s.ownedDB.actsFor(ctx, actorID, owner)
-	contributor := actorID
-	switch {
-	case action.Member != "":
-		if s.userIDOf(ctx, action.Member) != actorID {
-			return nil, problem(403, "forbidden", fmt.Sprintf("This is %s's own action and runs on their agent, so only they can run it again.", action.Member))
-		}
-	case actsForOwner:
-		contributor = owner
-	case action.paysContributor():
-		if _, opted, err := a.optInOf(ctx, actorID, r.id, folder, action.Name); err != nil {
-			return nil, err
-		} else if !opted {
-			return nil, problem(409, "conflict", "Whoever brings a file pays for this action, and you haven't agreed to pay for it yet. Add a file it covers: Collumii emails you a link to choose your agent. Then you can run it again.")
-		}
-	default:
-		return nil, problem(403, "forbidden", "This action runs on the space owner's agent, so only the owner can run it again.")
-	}
-	payer := "you"
-	if contributor == owner && actorID != owner {
-		payer = orSomeone(a.ownerName(ctx, r))
-	}
-	model := "the default agent"
-	if action.Model != "" {
-		model = modelName(action.Model)
 	}
 
 	var covered []string
@@ -209,6 +166,62 @@ func (s *Service) rerunAction(ctx context.Context, r *repository, actorID string
 	}
 	a.poke()
 	return out, nil
+}
+
+// actionPayer finds folder's saved action and decides who pays for running
+// it by hand (re-runs, and failed runs tried again, failed_runs.go): see the
+// comment at the top. contributor is the user the jobs are queued for;
+// payer says who pays, "you" or a name; doing finishes "only they can ...".
+func (s *Service) actionPayer(ctx context.Context, r *repository, a *agentRunner, actorID, folder, name, doing string) (action *folderAction, contributor, payer, model string, err error) {
+	if folder != "" && (!strings.HasSuffix(folder, "/") || !validPath(strings.TrimSuffix(folder, "/"))) {
+		return nil, "", "", "", invalid(`folder is "" for the top of the space, or a folder path ending in /, such as inbound/.`)
+	}
+	_, files, err := r.snapshot(ctx, "")
+	if err != nil {
+		return nil, "", "", "", err
+	}
+	if f, ok := files[configPath(files, folder)]; ok {
+		c, err := r.cachedConfig(ctx, f.Blob)
+		if err != nil {
+			return nil, "", "", "", err
+		}
+		for i := range c.Actions {
+			if c.Actions[i].Name == name {
+				action = &c.Actions[i]
+			}
+		}
+	}
+	if action == nil {
+		return nil, "", "", "", problem(404, "not_found", fmt.Sprintf("%s has no saved action %q. Save the folder's settings first.", folderLabel(folder), name))
+	}
+	owner := s.repositoryOwner(r)
+	actsForOwner := actorID == owner || s.ownedDB != nil && s.ownedDB.actsFor(ctx, actorID, owner)
+	contributor = actorID
+	switch {
+	case action.Member != "":
+		if s.userIDOf(ctx, action.Member) != actorID {
+			return nil, "", "", "", problem(403, "forbidden", fmt.Sprintf("This is %s's own action and runs on their agent, so only they can %s.", action.Member, doing))
+		}
+	case actsForOwner:
+		contributor = owner
+	case action.paysContributor():
+		if _, opted, err := a.optInOf(ctx, actorID, r.id, folder, action.Name); err != nil {
+			return nil, "", "", "", err
+		} else if !opted {
+			return nil, "", "", "", problem(409, "conflict", fmt.Sprintf("Whoever brings a file pays for this action, and you haven't agreed to pay for it yet. Add a file it covers: Collumii emails you a link to choose your agent. Then you can %s.", doing))
+		}
+	default:
+		return nil, "", "", "", problem(403, "forbidden", fmt.Sprintf("This action runs on the space owner's agent, so only the owner can %s.", doing))
+	}
+	payer = "you"
+	if contributor == owner && actorID != owner {
+		payer = orSomeone(a.ownerName(ctx, r))
+	}
+	model = "the default agent"
+	if action.Model != "" {
+		model = modelName(action.Model)
+	}
+	return action, contributor, payer, model, nil
 }
 
 // folderLabel names a folder for people: "the top of the space" for "".

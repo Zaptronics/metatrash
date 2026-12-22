@@ -60,6 +60,11 @@ type ActivityItem struct {
 	// Who is the person present; Action the folder action's name.
 	Who    string `json:"who,omitempty"`
 	Action string `json:"action,omitempty"`
+	// Job is a failed agent run's ID, while it still fails (no later run
+	// of its action worked), for Try Again and Dismiss (0.153.0,
+	// failed_runs.go); Hint says what to do about it, in plain words.
+	Job  string `json:"job,omitempty"`
+	Hint string `json:"hint,omitempty"`
 }
 
 // ActivityResult answers activity.
@@ -150,7 +155,9 @@ func (s *Service) activity(ctx context.Context, r *repository, space string, vie
 		result.Items = append(result.Items, q.activity(r, files)...)
 	}
 	if a := s.agents.Load(); a != nil && a.store != nil {
-		jobs, err := a.store.recent(ctx, r.id, time.Now().Add(-24*time.Hour))
+		// A week back: failed runs stay listed until their action works
+		// again, as the account menu counts them (0.153.0).
+		jobs, err := a.store.recent(ctx, r.id, time.Now().Add(-failingRunsWindow))
 		if err == nil {
 			result.Items = append(result.Items, jobActivity(jobs, time.Now())...)
 		}
@@ -254,17 +261,25 @@ func (q *doclingQueue) pairedNotes(r *repository, outcomes []pairOutcome) {
 // jobActivity lists folder action jobs: waiting and running ones, and
 // those that ended in the last activityResultFor.
 func jobActivity(jobs []agentJob, now time.Time) []ActivityItem {
+	failing := stillFailing(jobs)
 	var items []ActivityItem
 	for _, j := range jobs {
 		item := ActivityItem{Kind: "agent", Path: j.File, Folder: j.Folder, Action: j.Action, State: j.Status}
 		what := fmt.Sprintf("Folder action %q", j.Action)
 		switch j.Status {
-		case jobQueued:
-			item.Since, item.Message = stamp(j.QueuedAt), what+" is waiting to run."
-		case jobRunning:
-			item.Since, item.Message = stamp(j.StartedAt), what+" is running."
+		case jobQueued, jobRunning:
+			if now.Sub(j.QueuedAt) > 24*time.Hour {
+				continue
+			}
+			if j.Status == jobQueued {
+				item.Since, item.Message = stamp(j.QueuedAt), what+" is waiting to run."
+			} else {
+				item.Since, item.Message = stamp(j.StartedAt), what+" is running."
+			}
 		case jobDone, jobFailed, jobSkipped:
-			if j.FinishedAt.IsZero() || now.Sub(j.FinishedAt) > activityResultFor {
+			// A failed run stays until its action works again (0.153.0);
+			// other results for a while.
+			if !failing[j.ID] && (j.FinishedAt.IsZero() || now.Sub(j.FinishedAt) > activityResultFor) {
 				continue
 			}
 			item.Since = stamp(j.FinishedAt)
@@ -273,6 +288,9 @@ func jobActivity(jobs []agentJob, now time.Time) []ActivityItem {
 				item.Message = what + " finished. Its notes are in " + j.Folder + runnerLogName + "."
 			case jobFailed:
 				item.Message = what + " failed: " + j.Error
+				if failing[j.ID] {
+					item.Job, item.Hint = j.ID, failureHint(j)
+				}
 			default:
 				item.Message = what + " didn't run: " + j.Error
 			}
