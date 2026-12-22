@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -525,8 +524,7 @@ func mcpValue(value any, err error) (*mcp.CallToolResult, error) {
 func mcpFailure(err error) *mcp.CallToolResult {
 	var p *Error
 	if !errors.As(err, &p) {
-		log.Printf("MCP operation failed: %v", err)
-		p = problem(500, "internal_error", "Service operation failed.")
+		p = unexpected("MCP operation failed", err)
 	}
 	b, _ := json.Marshal(struct {
 		Error *Error `json:"error"`

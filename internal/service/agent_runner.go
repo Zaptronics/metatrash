@@ -1223,8 +1223,7 @@ func (a *agentRunner) callTool(ctx context.Context, r *repository, space string,
 	fail := func(err error) (string, bool, string, *imageResult) {
 		var p *Error
 		if !errors.As(err, &p) {
-			log.Printf("agent runner: tool %s: %v", name, err)
-			p = problem(500, "internal_error", "Service operation failed.")
+			p = unexpected("agent runner: tool "+name, err)
 		}
 		e := *p
 		e.Message = strings.ReplaceAll(e.Message, string(pin), "")

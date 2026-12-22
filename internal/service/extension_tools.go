@@ -14,7 +14,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
 	"regexp"
 	"sort"
 	"strings"
@@ -194,8 +193,7 @@ func callModuleTool(ctx context.Context, t *moduleTool, call extension.ToolCall)
 			p = problem(400, te.Code, te.Message)
 		}
 		if p == nil {
-			log.Printf("tool %s: %v", t.Name, err)
-			p = problem(500, "internal_error", "Service operation failed.")
+			p = unexpected("tool "+t.Name, err)
 		}
 		b, _ := json.Marshal(struct {
 			Error *Error `json:"error"`

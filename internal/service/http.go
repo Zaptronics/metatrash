@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"mime"
 	"net"
 	"net/http"
@@ -161,8 +160,7 @@ func sendJSON(w http.ResponseWriter, status int, value any) {
 func sendError(w http.ResponseWriter, err error) {
 	var p *Error
 	if !errors.As(err, &p) {
-		log.Printf("request failed: %v", err)
-		p = problem(500, "internal_error", "Service operation failed.")
+		p = unexpected("request failed", err)
 	}
 	if p.RetryAfterSeconds > 0 {
 		w.Header().Set("Retry-After", strconv.Itoa(p.RetryAfterSeconds))

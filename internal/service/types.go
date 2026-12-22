@@ -15,6 +15,9 @@ type Error struct {
 	// Fields lists each refused answer of a form submission.
 	Fields []FieldError `json:"fields,omitempty"`
 	Status int          `json:"-"`
+	// Ref is an unexpected error's reference, also in the server's log
+	// (error_ref.go, 0.154.0).
+	Ref string `json:"ref,omitempty"`
 }
 
 func (e *Error) Error() string { return e.Message }
