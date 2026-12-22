@@ -197,6 +197,9 @@ func listFolders(asJSON bool, out io.Writer) error {
 			State    string `json:"state"`
 			LastSync string `json:"lastSync,omitempty"`
 			Error    string `json:"error,omitempty"`
+			// Skipped (0.152.2): files the space can't give, left out so
+			// the rest syncs; state stays in-sync.
+			Skipped []skippedFile `json:"skipped,omitempty"`
 		}
 		list := []folder{}
 		for _, e := range r.Folders {
@@ -213,6 +216,7 @@ func listFolders(asJSON bool, out io.Writer) error {
 					if !st.LastSync.IsZero() {
 						f.LastSync = st.LastSync.UTC().Format(time.RFC3339)
 					}
+					f.Skipped = st.Skipped
 				}
 			}
 			list = append(list, f)
@@ -237,6 +241,13 @@ func listFolders(asJSON bool, out io.Writer) error {
 			}
 		}
 		fmt.Fprintf(out, "%s\n  %s  %s\n", e.Folder, e.Space, state)
+		if running {
+			for _, f := range board.Folders[e.Folder].Skipped {
+				// Slate Viewer 0.110.2 reads these lines; since names the
+				// version, so a dismissed notice comes back for a new one.
+				fmt.Fprintf(out, "  skipped %s: %s (since %s)\n", f.Path, f.Reason, f.Since.UTC().Format(time.RFC3339))
+			}
+		}
 		if e.Server != defaultServer {
 			fmt.Fprintf(out, "  on %s\n", e.Server)
 		}
@@ -249,6 +260,9 @@ type folderStatus struct {
 	Space    string    `json:"space"`
 	LastSync time.Time `json:"lastSync,omitempty"`
 	Error    string    `json:"error,omitempty"`
+	// Skipped lists the files left out because the space can't give their
+	// content (0.152.2).
+	Skipped []skippedFile `json:"skipped,omitempty"`
 }
 
 // statusBoard is written by the service to sync-status.json; Updated also

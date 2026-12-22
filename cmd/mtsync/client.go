@@ -235,7 +235,15 @@ func (c *client) sendRaw(ctx context.Context, hc *http.Client, method, resource 
 			}
 			continue
 		}
-		if (resp.StatusCode == 429 || resp.StatusCode == 503 && e.Code != "virtual_unavailable") && attempt < 20 {
+		limit := 20
+		if method == "GET" && resource == "content" && e.Code == "unavailable" {
+			// The space can't give this file's content (lost from its
+			// bucket, say): two quick tries, then the pass skips the file
+			// and tries it again in an hour (0.152.2). Twenty tries held
+			// the whole folder for about twenty minutes a pass.
+			limit = 2
+		}
+		if (resp.StatusCode == 429 || resp.StatusCode == 503 && e.Code != "virtual_unavailable") && attempt < limit {
 			wait := httpRetryWait(resp.Header.Get("Retry-After"), attempt, time.Now())
 			if err := c.sleep(ctx, wait); err != nil {
 				return nil, err

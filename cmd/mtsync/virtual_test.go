@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 	"unicode/utf8"
 )
 
@@ -27,6 +28,7 @@ type fakeSpace struct {
 	ids     int
 	uploads map[string]int
 	reads   int
+	gets    map[string]int // content downloads asked for, by path
 }
 
 type fakeFile struct {
@@ -34,6 +36,7 @@ type fakeFile struct {
 	text    string // an ordinary file's text, or a virtual file's pointer
 	content []byte // a virtual file's content
 	virtual *virtualInfo
+	lost    bool // its content is gone from the bucket: downloads get 503
 }
 
 func (f *fakeFile) remote(path string) remoteFile {
@@ -166,6 +169,14 @@ func (fs *fakeSpace) serve(w http.ResponseWriter, r *http.Request) {
 		f := fs.files[path]
 		if f == nil || f.virtual == nil {
 			fail(404, "not_found")
+			return
+		}
+		if fs.gets == nil {
+			fs.gets = map[string]int{}
+		}
+		fs.gets[path]++
+		if f.lost {
+			fail(503, "unavailable")
 			return
 		}
 		_, _ = w.Write(f.content)
@@ -357,5 +368,146 @@ func TestSyncBinaryWithKeyStaysLocal(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(h.logs, "\n"), "stays local") {
 		t.Fatalf("no warning: %v", h.logs)
+	}
+}
+
+// A virtual file whose content the space can't give (lost from the bucket)
+// is skipped, named once and listed; the rest of the folder still syncs and
+// the pass completes. It is tried again after retryUnavailable, at once
+// when the space has a new version, and forgotten when it is deleted there.
+func TestSyncSkipsUnavailableContent(t *testing.T) {
+	fs, server := newFakeSpace(t)
+	dir := t.TempDir()
+	h := newVirtualHarness(t, server, dir)
+	now := time.Date(2026, 12, 23, 7, 0, 0, 0, time.UTC)
+	h.s.now = func() time.Time { return now }
+	h.s.c.sleep = func(context.Context, time.Duration) error { return nil }
+
+	fs.mu.Lock()
+	fs.putVirtual("a/lost.png", []byte("\x89PNG lost"), "", "")
+	fs.files["a/lost.png"].lost = true
+	fs.putVirtual("b/fine.png", []byte("\x89PNG fine"), "", "")
+	fs.files["c/notes.md"] = &fakeFile{id: "idn", text: "notes\n"}
+	fs.state++
+	fs.mu.Unlock()
+
+	h.sync()
+	if got, _ := h.localText("b/fine.png"); got != "\x89PNG fine" {
+		t.Fatalf("the rest did not sync: %q; logs %v", got, h.logs)
+	}
+	if got, _ := h.localText("c/notes.md"); got != "notes\n" {
+		t.Fatalf("text not synced: %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "a", "lost.png")); !os.IsNotExist(err) {
+		t.Fatalf("lost file written locally: %v", err)
+	}
+	if h.s.st.State == "" {
+		t.Fatal("the pass did not complete: state still empty")
+	}
+	// Two quick retries, not twenty: a lost file must not hold the folder.
+	if got := fs.gets["a/lost.png"]; got != 3 {
+		t.Fatalf("asked for the lost file %d times, want 3", got)
+	}
+	skipped := h.s.skipped()
+	if len(skipped) != 1 || skipped[0].Path != "a/lost.png" || !strings.HasPrefix(skipped[0].Key, contentKey) {
+		t.Fatalf("skipped = %+v", skipped)
+	}
+	named := 0
+	for _, l := range h.logs {
+		if strings.Contains(l, "skipped a/lost.png") {
+			named++
+		}
+	}
+	if named != 1 {
+		t.Fatalf("want the file named once, logs %v", h.logs)
+	}
+	// Saved with the state, so a restart still knows it.
+	b, _ := os.ReadFile(h.s.statePath)
+	if !strings.Contains(string(b), `"a/lost.png"`) || !strings.Contains(string(b), `"unavailable"`) {
+		t.Fatalf("state.json lacks the skipped file: %s", b)
+	}
+
+	// Within the hour it is not asked for again, and not named again.
+	fs.mu.Lock()
+	fs.files["c/notes.md"].text = "notes 2\n"
+	fs.state++
+	fs.mu.Unlock()
+	h.sync()
+	if got, _ := h.localText("c/notes.md"); got != "notes 2\n" {
+		t.Fatalf("later change not synced: %q", got)
+	}
+	if len(h.s.skipped()) != 1 {
+		t.Fatalf("skipped lost: %+v", h.s.skipped())
+	}
+	if got := fs.gets["a/lost.png"]; got != 3 {
+		t.Fatalf("asked again within the hour (%d)", got)
+	}
+
+	// After the hour, once its content is back, it downloads and is cleared.
+	now = now.Add(retryUnavailable + time.Minute)
+	fs.mu.Lock()
+	fs.files["a/lost.png"].lost = false
+	fs.state++
+	fs.mu.Unlock()
+	h.sync()
+	if got, _ := h.localText("a/lost.png"); got != "\x89PNG lost" {
+		t.Fatalf("not downloaded after the retry: %q; logs %v", got, h.logs)
+	}
+	if len(h.s.skipped()) != 0 {
+		t.Fatalf("still skipped: %+v", h.s.skipped())
+	}
+
+	// A new lost file deleted in the space is forgotten.
+	fs.mu.Lock()
+	fs.putVirtual("a/gone.png", []byte("\x89PNG gone"), "", "")
+	fs.files["a/gone.png"].lost = true
+	fs.mu.Unlock()
+	h.sync()
+	if len(h.s.skipped()) != 1 {
+		t.Fatalf("want gone.png skipped: %+v", h.s.skipped())
+	}
+	fs.mu.Lock()
+	delete(fs.files, "a/gone.png")
+	fs.state++
+	fs.mu.Unlock()
+	h.sync()
+	if len(h.s.skipped()) != 0 {
+		t.Fatalf("deleted file still listed: %+v", h.s.skipped())
+	}
+
+	// A new version uploaded over a lost one is tried at once, within the hour.
+	fs.mu.Lock()
+	fs.putVirtual("a/again.png", []byte("\x89PNG v1"), "", "")
+	fs.files["a/again.png"].lost = true
+	fs.mu.Unlock()
+	h.sync()
+	fs.mu.Lock()
+	fs.putVirtual("a/again.png", []byte("\x89PNG v2"), "", "")
+	fs.files["a/again.png"].lost = false
+	fs.mu.Unlock()
+	h.sync()
+	if got, _ := h.localText("a/again.png"); got != "\x89PNG v2" {
+		t.Fatalf("new version not downloaded: %q", got)
+	}
+	if len(h.s.skipped()) != 0 {
+		t.Fatalf("still skipped: %+v", h.s.skipped())
+	}
+}
+
+// Any other download error still fails the pass, and names the file.
+func TestSyncDownloadErrorNamesFile(t *testing.T) {
+	fs, server := newFakeSpace(t)
+	dir := t.TempDir()
+	h := newVirtualHarness(t, server, dir)
+	fs.mu.Lock()
+	fs.putVirtual("x/broken.bin", []byte("\x00broken"), "", "")
+	fs.files["x/broken.bin"].content = []byte("other bytes")
+	fs.mu.Unlock()
+	err := h.s.cycle(h.ctx)
+	if err == nil || !strings.Contains(err.Error(), "x/broken.bin") {
+		t.Fatalf("err = %v", err)
+	}
+	if len(h.s.skipped()) != 0 {
+		t.Fatalf("a mismatch was skipped: %+v", h.s.skipped())
 	}
 }

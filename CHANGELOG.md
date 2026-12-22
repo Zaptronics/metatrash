@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.152.2 - One file the space can't give no longer stops a folder's sync (2026-12-23)
+
+Tier: Core (anyone syncing a folder with their own instance can meet a file whose content is gone). On top of 0.152.1. With Slate Viewer 0.110.2. See docs/release-0.152.2.md.
+
+- **mtsync skips a file whose content the space can't give** (503 `unavailable` on `GET .../content`, e.g. content lost from the bucket) and syncs the rest: the pass completes and the folder's state is saved. Before, one such file failed every pass, so a first download never finished (Dave's dave-zap/metatrash sync, stuck on `branding/collumii-logo-themes.png`, whose content was lost in November).
+- Two quick tries for that answer, not twenty: twenty held the whole folder for about twenty minutes a pass.
+- The skipped file is named once in the log (`skipped <path>: the space can't give its content ...`), kept in `.mtsync/state.json` (`unavailable`), tried again after an hour, at once when the space has a new version, and forgotten when it is deleted there or downloads.
+- `mtsync list` shows `  skipped <path>: <reason> (since <time>)` under the folder and `mtsync list -json` gives each folder `skipped: [{path, key, reason, since}]`; the folder stays in sync. Slate Viewer 0.110.2 shows them on the sync chip.
+- Any other download error still fails the pass, and now names the file.
+- Tests: `TestSyncSkipsUnavailableContent`, `TestSyncDownloadErrorNamesFile`, `TestListFoldersJSON` (skipped). No server, database or config change.
+
 ## 0.152.1 - Lenses, not bases (2026-12-22)
 
 Tier: Core. On top of 0.152.0. See docs/release-0.152.1.md.

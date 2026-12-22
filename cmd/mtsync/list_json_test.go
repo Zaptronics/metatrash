@@ -88,6 +88,33 @@ func TestListFoldersJSON(t *testing.T) {
 		t.Fatalf("text output %q does not contain in sync, checked", buf.String())
 	}
 
+	// Skipped files (0.152.2): listed in both forms; the folder stays in sync.
+	since := time.Date(2026, 12, 23, 6, 29, 0, 0, time.UTC)
+	writeStatus(t, statusBoard{Folders: map[string]folderStatus{dir: {Space: "dave/notes", LastSync: since, Skipped: []skippedFile{{Path: "branding/a b.png", Key: "sha256:abc", Reason: "The file's content could not be fetched; try again later.", Since: since}}}}})
+	var skippedOut struct {
+		Folders []struct {
+			State   string        `json:"state"`
+			Skipped []skippedFile `json:"skipped"`
+		} `json:"folders"`
+	}
+	buf.Reset()
+	if err := listFolders(true, &buf); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(buf.Bytes(), &skippedOut); err != nil {
+		t.Fatal(err)
+	}
+	if f := skippedOut.Folders; len(f) != 1 || f[0].State != "in-sync" || len(f[0].Skipped) != 1 || f[0].Skipped[0].Path != "branding/a b.png" || f[0].Skipped[0].Key != "sha256:abc" {
+		t.Fatalf("skipped json = %s", buf.String())
+	}
+	buf.Reset()
+	if err := listFolders(false, &buf); err != nil {
+		t.Fatal(err)
+	}
+	if want := "  skipped branding/a b.png: The file's content could not be fetched; try again later. (since 2026-12-23T06:29:00Z)\n"; !strings.Contains(buf.String(), want) {
+		t.Fatalf("text output %q lacks %q", buf.String(), want)
+	}
+
 	writeStatus(t, statusBoard{Folders: map[string]folderStatus{dir: {Space: "dave/notes", Error: "boom"}}})
 	buf.Reset()
 	if err := listFolders(true, &buf); err != nil {

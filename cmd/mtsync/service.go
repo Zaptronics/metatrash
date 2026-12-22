@@ -155,7 +155,7 @@ func startWorker(parent context.Context, e folderEntry, token func(context.Conte
 			if ctx.Err() != nil {
 				return
 			}
-			status.set(e, err)
+			status.set(e, err, nil)
 			logf("stopped: %v; trying again in %s", err, workerRetry)
 			select {
 			case <-ctx.Done():
@@ -179,7 +179,7 @@ func syncFolder(ctx context.Context, e folderEntry, token func(context.Context, 
 		return err
 	}
 	defer unlock()
-	s.onPass = func(err error) { status.set(e, err) }
+	s.onPass = func(err error) { status.set(e, err, s.skipped()) }
 	s.poke = poke
 	err = s.loop(ctx, interval, false)
 	if err == nil && ctx.Err() == nil {
@@ -201,11 +201,19 @@ type statusWriter struct {
 	board statusBoard
 }
 
-func (s *statusWriter) set(e folderEntry, err error) {
+// set records how a pass ended; skipped (nil when the worker stopped: the
+// last known list is kept) lists the files the pass left out.
+func (s *statusWriter) set(e folderEntry, err error, skipped []skippedFile) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	st := s.board.Folders[e.Folder]
 	st.Space = e.Space
+	if skipped != nil {
+		st.Skipped = skipped
+		if len(skipped) == 0 {
+			st.Skipped = nil
+		}
+	}
 	if err != nil {
 		st.Error = err.Error()
 	} else {

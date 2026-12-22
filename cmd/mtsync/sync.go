@@ -87,6 +87,36 @@ type syncState struct {
 	// 0.61.0); a state from before lists the space in full once, as only a
 	// listing says so.
 	Virtual bool `json:"virtual,omitempty"`
+	// Unavailable holds the space's files whose content the server could
+	// not give (mtsync 0.152.2): skipped so the rest of the folder still
+	// syncs, never agreed, and tried again after retryUnavailable.
+	Unavailable map[string]unavailableFile `json:"unavailable,omitempty"`
+}
+
+// unavailableFile is a space file mtsync could not download: the space's
+// version (kept so a pass that lists only changes still knows it), why, when
+// it was first and last tried.
+type unavailableFile struct {
+	File   remoteFile `json:"file"`
+	Reason string     `json:"reason"`
+	Since  time.Time  `json:"since"`
+	Tried  time.Time  `json:"tried"`
+}
+
+// retryUnavailable is how long a skipped file waits before mtsync asks for
+// its content again; a new version in the space is tried at once.
+const retryUnavailable = time.Hour
+
+// contentUnavailable reports a download the server refused because the
+// file's content can't be had (503 unavailable: lost from the bucket, or the
+// bucket unreachable). Only that file is skipped; any other error still
+// fails the pass.
+func contentUnavailable(err error) (*apiError, bool) {
+	var e *apiError
+	if errors.As(err, &e) && e.Code == "unavailable" {
+		return e, true
+	}
+	return nil, false
 }
 
 type localEntry struct {
@@ -513,6 +543,7 @@ func (p *pass) remoteFromChanges() (bool, error) {
 		}
 		p.snapshot, p.current = head, head
 		fromBase()
+		p.addUnavailable()
 		return true, nil
 	}
 	state, changed, removed, err := p.c.changes(p.ctx, p.st.State)
@@ -530,6 +561,7 @@ func (p *pass) remoteFromChanges() (bool, error) {
 	}
 	p.snapshot, p.current = state, state
 	fromBase()
+	p.addUnavailable()
 	for _, path := range removed {
 		delete(p.remote, path)
 	}
@@ -623,10 +655,87 @@ func (p *pass) run() error {
 			return err
 		}
 	}
+	p.pruneUnavailable()
 	if len(problems) > 0 {
 		return describePathProblems(allPaths, problems)
 	}
 	return nil
+}
+
+// skipped lists the files left out because the space can't give their
+// content, by path, for mtsync list -json and status.
+func (s *syncer) skipped() []skippedFile {
+	out := []skippedFile{}
+	for path, u := range s.st.Unavailable {
+		out = append(out, skippedFile{Path: path, Key: u.File.key(), Reason: u.Reason, Since: u.Since})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
+	return out
+}
+
+// skippedFile is a file mtsync could not download, as status shows it.
+// Key tells versions apart, so a dismissed notice can come back for a new
+// one.
+type skippedFile struct {
+	Path   string    `json:"path"`
+	Key    string    `json:"key"`
+	Reason string    `json:"reason"`
+	Since  time.Time `json:"since"`
+}
+
+// addUnavailable puts the skipped files back into a pass that knows the
+// space from its changes only: they are not in the base, which never agreed
+// them, and the space may still have them as they were.
+func (p *pass) addUnavailable() {
+	for path, u := range p.st.Unavailable {
+		p.remote[path] = u.File
+	}
+}
+
+// waitUnavailable is true for a file skipped less than retryUnavailable ago
+// whose version in the space is still the one that failed.
+func (p *pass) waitUnavailable(path string, rf remoteFile) bool {
+	u, ok := p.st.Unavailable[path]
+	return ok && u.File.key() == rf.key() && p.now().Sub(u.Tried) < retryUnavailable
+}
+
+// skipUnavailable leaves a file whose content the server can't give for a
+// later pass and lets the rest of the folder sync. The log names it once per
+// version; mtsync list -json lists it (skipped) until it downloads or goes.
+func (p *pass) skipUnavailable(path string, rf remoteFile, e *apiError) {
+	if p.st.Unavailable == nil {
+		p.st.Unavailable = map[string]unavailableFile{}
+	}
+	now := p.now().UTC()
+	u, ok := p.st.Unavailable[path]
+	if !ok || u.File.key() != rf.key() {
+		u = unavailableFile{Since: now}
+	}
+	u.File, u.Reason, u.Tried = rf, e.Message, now
+	p.st.Unavailable[path] = u
+	p.changed = true
+	p.warn(path, rf.key(), "skipped %s: the space can't give its content (%v). The rest of the folder still syncs; mtsync tries it again every hour. Upload it again or delete it in the space to clear this", path, e)
+}
+
+func (p *pass) clearUnavailable(path string) {
+	if _, ok := p.st.Unavailable[path]; ok {
+		delete(p.st.Unavailable, path)
+		delete(p.warned, path)
+		p.changed = true
+	}
+}
+
+// pruneUnavailable forgets skipped files the space no longer has in that
+// version (deleted, or replaced: the new version is tried on its own), or
+// that are agreed by now.
+func (p *pass) pruneUnavailable() {
+	for path, u := range p.st.Unavailable {
+		rf, inSpace := p.remote[path]
+		base, agreed := p.st.Files[path]
+		if !inSpace || rf.key() != u.File.key() || agreed && base.key() == rf.key() {
+			p.clearUnavailable(path)
+		}
+	}
 }
 
 // agree records the space's version of path as the agreed one (none when
@@ -825,9 +934,17 @@ func (p *pass) pullChange(path string, lf localFile, rf remoteFile) error {
 		return nil
 	}
 	if rf.Virtual != nil {
-		if err := p.downloadVirtual(path, rf); err != nil {
-			return err
+		if p.waitUnavailable(path, rf) {
+			return nil
 		}
+		if err := p.downloadVirtual(path, rf); err != nil {
+			if e, ok := contentUnavailable(err); ok {
+				p.skipUnavailable(path, rf, e)
+				return nil
+			}
+			return fmt.Errorf("%s: %w", path, err)
+		}
+		p.clearUnavailable(path)
 	} else {
 		text, err := p.content(path, rf.Blob)
 		if err != nil {
