@@ -235,6 +235,7 @@ func (s *Service) Close() {
 	s.closeExtensions()
 	if a := s.agents.Load(); a != nil {
 		a.stop()
+		a.docling.saveFailures(s.dataDir)
 	}
 	close(s.stop)
 	s.saveSignInState(time.Now())

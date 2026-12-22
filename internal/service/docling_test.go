@@ -362,13 +362,14 @@ func TestDoclingRemote(t *testing.T) {
 			t.Fatalf("try %d: %v", try, err)
 		}
 	}
+	// Given up, it stays listed with why (0.154.0; it went quiet before).
 	q.mu.Lock()
-	_, listed := q.failures[badKey]
+	kept, listed := q.failures[badKey]
 	gaveUp := q.gaveUp[badKey]
 	delete(q.failed, badKey)
 	q.mu.Unlock()
-	if !gaveUp || listed {
-		t.Fatalf("after %d tries: gaveUp %v, still listed %v", doclingGiveUpAfter, gaveUp, listed)
+	if !gaveUp || !listed || !kept.gaveUp || kept.tries != doclingGiveUpAfter {
+		t.Fatalf("after %d tries: gaveUp %v, listed %v %+v", doclingGiveUpAfter, gaveUp, listed, kept)
 	}
 	q.enqueue(w.repo, *bad.File.Virtual)
 	q.mu.Lock()

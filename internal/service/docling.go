@@ -299,6 +299,9 @@ func newDoclingQueue(s *Service, d *doclingSettings) *doclingQueue {
 		q.run = q.convertRemote
 		q.http = &http.Client{Timeout: d.timeout + time.Minute}
 	}
+	if s != nil {
+		q.restoreFailures(s.dataDir, time.Now())
+	}
 	return q
 }
 
@@ -370,12 +373,19 @@ func (q *doclingQueue) start(ctx context.Context) {
 						if q.tries[j.key] >= doclingGiveUpAfter && ctx.Err() == nil {
 							if len(q.gaveUp) >= doclingGaveUpMax {
 								q.gaveUp = map[string]bool{}
+								for key, f := range q.failures {
+									if f.gaveUp {
+										delete(q.failures, key)
+									}
+								}
 							}
 							q.gaveUp[j.key] = true
 							delete(q.tries, j.key)
-							delete(q.failures, j.key)
+							// Kept, so the file still says why it isn't
+							// converted (0.154.0); it went quiet before.
+							q.failures[j.key] = doclingFailure{why: err.Error(), at: now, reason: doclingReason(err), gaveUp: true, tries: doclingGiveUpAfter}
 						} else {
-							q.failures[j.key] = doclingFailure{why: err.Error(), at: now, due: now.Add(doclingRetryAfter), reason: doclingReason(err)}
+							q.failures[j.key] = doclingFailure{why: err.Error(), at: now, due: now.Add(doclingRetryAfter), reason: doclingReason(err), tries: q.tries[j.key]}
 						}
 					} else {
 						delete(q.missing, j.key)
@@ -391,7 +401,7 @@ func (q *doclingQueue) start(ctx context.Context) {
 						delete(q.freshWant, j.key)
 					}
 					for key, f := range q.failures {
-						if now.After(f.due) {
+						if !f.gaveUp && now.After(f.due) {
 							delete(q.failures, key)
 						}
 					}

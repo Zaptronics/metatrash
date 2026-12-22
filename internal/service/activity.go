@@ -104,6 +104,10 @@ type doclingFailure struct {
 	// reason is why in a word, for the page's pop-up (0.109.0,
 	// doclingReason).
 	reason string
+	// gaveUp: no more tries by itself (doclingGiveUpAfter); listed until it
+	// converts, is converted again by hand, or the file goes (0.154.0).
+	gaveUp bool
+	tries  int
 }
 
 // note records pairing's word on path in space. Callers hold q.mu.
@@ -229,11 +233,18 @@ func (q *doclingQueue) activity(r *repository, files map[string]record) []Activi
 				Message: "Waiting to be converted to Markdown."})
 		default:
 			fail, ok := q.failures[key]
-			if !ok || now.After(fail.due) {
+			if !ok || !fail.gaveUp && now.After(fail.due) {
+				continue
+			}
+			if fail.gaveUp {
+				items = append(items, ActivityItem{Kind: "conversion", Path: p, State: "failed", Since: stamp(fail.at), Reason: fail.reason,
+					Message: fmt.Sprintf("Docling couldn't convert this %s after %d tries: %s. Agents read its plain text instead.", label, max(fail.tries, 1), fail.why),
+					Hint:    "Right-click it and choose Convert to Markdown to try again, or upload a better copy."})
 				continue
 			}
 			item := ActivityItem{Kind: "conversion", Path: p, State: "failed", Since: stamp(fail.at), RetryAt: stamp(fail.due), Reason: fail.reason,
-				Message: "Docling couldn't convert this " + label + ": " + fail.why + ". Agents read its plain text instead."}
+				Message: "Docling couldn't convert this " + label + ": " + fail.why + ". Agents read its plain text instead.",
+				Hint:    "It's tried again by itself at the time shown. To try now, right-click it and choose Convert to Markdown."}
 			if fail.soon {
 				item.State = "retrying"
 				item.Message = "The converter couldn't take this " + label + " (" + fail.why + "). It is tried again in a few minutes."
