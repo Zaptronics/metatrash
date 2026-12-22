@@ -1,8 +1,15 @@
 # Changelog
 
+## 0.152.0 - Text PDFs read on the server; failed agent runs under your account (2026-12-22)
+
+Tier: Core. On top of 0.151.0. See docs/release-0.152.0.md.
+
+- **PDFs with a text layer are read on this server** when a converter extension (the Runpod compactor) does conversions: a PDF with text on every page and no pictures goes through poppler-utils' `pdftotext` at once (`docling: ... read on this server from its text layer (N pages, Xs)`), not to the converter. Scanned pages (a page with under 20 letters or digits), PDFs with pictures and Convert again still go to the converter. Without `pdftotext` and `pdfimages` every PDF goes to the converter, as before, and the start says so.
+- **Failed agent runs under your account**: `GET /api/v1/site/todo` gives each space `failedRuns`, the folder action runs that failed and haven't worked since, in the last 7 days, for people who can change the space; they count in `total` (the account icon's red number). Slate Viewer 0.110.0 shows them in the account menu.
+
 ## 0.151.0 - Sign-in holds up under attack and restarts; replace your authenticator app (2026-12-21)
 
-Tier: Core. On top of 0.150.0. See docs/release-0.151.0.md.
+Tier: Core. On top of 0.150.0. See docs/released/release-0.151.0.md.
 
 - **Separate day's budgets for emailed codes**: addresses with an account (sign-in, confirming it's you) get `mail:signin:day` 300, new addresses (sign-up, new address) keep `mail:global:day` 100. With the sign-up budget spent, a new address gets the usual page and no email (so the answer doesn't tell which addresses have accounts); journal `mail budget used up: no more sign-up codes are sent ...`.
 - **Rate limits survive a restart** (security review F7): `rate-limits.json` in the data folder, saved every 30 s while changed and at stop, loaded at start (`rate-limits loaded count=N`).

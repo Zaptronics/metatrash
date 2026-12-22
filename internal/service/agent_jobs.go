@@ -236,3 +236,37 @@ func (s dbJobStore) finish(ctx context.Context, j agentJob) error {
 	}
 	return nil
 }
+
+// failingRunsWindow is how far back the account menu looks for folder
+// actions that keep failing (0.152.0).
+const failingRunsWindow = 7 * 24 * time.Hour
+
+// failingRuns counts a space's failed folder action runs that no later run
+// of the same action in the same folder has put right: the runs since that
+// action last finished well, within failingRunsWindow (0.152.0, Dave
+// 2026-12-22). An agent out of credit fails every run quietly; the activity
+// line in Files shows each failure for minutes only, so the account menu
+// counts them until the action works again.
+func (a *agentRunner) failingRuns(ctx context.Context, spaceID string, now time.Time) (int, error) {
+	jobs, err := a.store.recent(ctx, spaceID, now.Add(-failingRunsWindow))
+	if err != nil {
+		return 0, err
+	}
+	// recent is newest first: count each action's failures until its
+	// newest good run.
+	settled := map[string]bool{}
+	n := 0
+	for _, j := range jobs {
+		key := j.Folder + "\x00" + j.Action
+		if settled[key] {
+			continue
+		}
+		switch j.Status {
+		case jobDone:
+			settled[key] = true
+		case jobFailed:
+			n++
+		}
+	}
+	return n, nil
+}

@@ -257,6 +257,10 @@ func newAgentRunner(s *Service, settings *agentSettings, store agentJobStore) (*
 			log.Printf("docling: a converter extension converts documents; agents docling is not used")
 		}
 		settings.docling = converterSettings(hook)
+		settings.docling.textLayer = newTextLayerReader(settings.pdftotext, findPDFImages())
+		if settings.docling.textLayer == nil {
+			log.Printf("docling: every PDF goes to the converter extension (install poppler-utils so PDFs with a text layer are read on this server)")
+		}
 	}
 	if settings.docling != nil {
 		a.docling = newDoclingQueue(s, settings.docling)

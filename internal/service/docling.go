@@ -113,6 +113,10 @@ type doclingSettings struct {
 	// hook is a converter extension doing the conversions instead
 	// (docling_converter.go); command and url are then empty.
 	hook *extension.Converter
+	// textLayer reads a PDF's own text on this server when it has text on
+	// every page and no pictures (0.152.0, docling_textlayer.go); nil
+	// without poppler-utils' pdftotext and pdfimages.
+	textLayer *textLayerReader
 }
 
 func (c *doclingConfig) settings() (*doclingSettings, error) {
@@ -702,7 +706,10 @@ func (q *doclingQueue) convert(ctx context.Context, j doclingJob) error {
 	defer os.RemoveAll(dir)
 	var text string
 	if q.settings.hook != nil {
-		if text, err = q.convertHook(ctx, j); err != nil {
+		local, ok := q.convertTextLayer(ctx, j, dir)
+		if ok {
+			text = local
+		} else if text, err = q.convertHook(ctx, j); err != nil {
 			return err
 		}
 	} else {

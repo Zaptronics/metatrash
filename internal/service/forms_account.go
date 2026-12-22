@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"sort"
 	"sync"
+	"time"
 )
 
 // Forms across all of a person's spaces (0.95.22), for the website's account
@@ -47,6 +48,9 @@ type todoSpace struct {
 	ToRead   int `json:"toRead"`
 	ToReview int `json:"toReview"`
 	SentBack int `json:"sentBack"`
+	// FailedRuns counts folder action runs that failed and haven't worked
+	// since (agentRunner.failingRuns), for people who can change the space.
+	FailedRuns int `json:"failedRuns,omitempty"`
 }
 
 type todoResult struct {
@@ -210,7 +214,14 @@ func (s *Service) accountTodo(ctx context.Context, user userAccount, client stri
 				return
 			}
 			item := todoSpace{Space: name, Name: sp.Name, ToRead: result.Outstanding, ToReview: len(result.ToReview), SentBack: len(result.ToFix)}
-			if item.ToRead+item.ToReview+item.SentBack > 0 {
+			if a := s.agents.Load(); a != nil && sp.CanWrite {
+				if n, err := a.failingRuns(ctx, sp.ID, time.Now()); err == nil {
+					item.FailedRuns = n
+				} else {
+					failed[i] = true
+				}
+			}
+			if item.ToRead+item.ToReview+item.SentBack+item.FailedRuns > 0 {
 				found[i] = &item
 			}
 		}(i, sp, repo)
@@ -222,7 +233,7 @@ func (s *Service) accountTodo(ctx context.Context, user userAccount, client stri
 		}
 		if item != nil {
 			out.Spaces = append(out.Spaces, *item)
-			out.Total += item.ToRead + item.ToReview + item.SentBack
+			out.Total += item.ToRead + item.ToReview + item.SentBack + item.FailedRuns
 		}
 	}
 	sort.SliceStable(out.Spaces, func(a, b int) bool { return out.Spaces[a].Space < out.Spaces[b].Space })
