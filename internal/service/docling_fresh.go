@@ -63,7 +63,7 @@ func doclingReason(err error) string {
 		return "timeout"
 	case msg == "no text" || strings.Contains(msg, "no text"):
 		return "no_text"
-	case strings.Contains(msg, "could not be fetched") || strings.Contains(msg, "space-files bucket"):
+	case strings.Contains(msg, "stored copy is missing") || strings.Contains(msg, "missing from storage") || strings.Contains(msg, "could not be fetched") || strings.Contains(msg, "space-files bucket"):
 		return "missing_content"
 	case strings.Contains(msg, "too large") || strings.Contains(msg, "too big"):
 		return "too_big"

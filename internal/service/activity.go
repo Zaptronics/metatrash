@@ -34,7 +34,8 @@ import (
 
 // ActivityItem is one thing happening in a space.
 type ActivityItem struct {
-	// Kind is conversion, agent or presence.
+	// Kind is conversion, agent, presence, or file: a virtual file whose
+	// stored copy is missing (lost_content.go, 0.154.0).
 	Kind string `json:"kind"`
 	// Path is the file it concerns; for an agent job with no file (a
 	// scheduled one) and for presence in no file, it is empty and Folder
@@ -163,6 +164,7 @@ func (s *Service) activity(ctx context.Context, r *repository, space string, vie
 			result.Items = append(result.Items, jobActivity(jobs, time.Now())...)
 		}
 	}
+	result.Items = append(result.Items, s.lostActivity(ctx, r)...)
 	if viewer != nil {
 		s.presence.see(r.id, *viewer)
 	}
@@ -404,7 +406,7 @@ func (h *httpAdapter) serveActivity(w http.ResponseWriter, r *http.Request, repo
 	if outsider {
 		kept := value.Items[:0]
 		for _, item := range value.Items {
-			if item.Kind != "presence" && item.Kind != "agent" {
+			if item.Kind != "presence" && item.Kind != "agent" && item.Kind != "file" {
 				kept = append(kept, item)
 			}
 		}

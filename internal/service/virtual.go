@@ -3,6 +3,7 @@ package service
 import (
 	"container/list"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -358,7 +359,10 @@ func (s *Service) pointerTextOf(ctx context.Context, r *repository, path string,
 	b, err := store.get(ctx, key)
 	if err != nil {
 		log.Printf("virtual file %s: %v", path, err)
-		return "", problem(503, "unavailable", path+" is a virtual file whose content could not be fetched; try again later.")
+		if errors.Is(err, errObjectMissing) {
+			return "", problem(503, "unavailable", path+"'s text is missing from storage. "+lostContentHint)
+		}
+		return "", problem(503, "unavailable", path+" is a virtual file whose content could not be fetched just now; try again in a few minutes.")
 	}
 	s.virtualTexts.add(key, string(b))
 	return string(b), nil
@@ -438,7 +442,7 @@ func (s *Service) virtualContent(ctx context.Context, r *repository, v VirtualIn
 	b, err := store.get(ctx, v.key(r.filesID()))
 	if err != nil {
 		log.Printf("virtual file: %v", err)
-		return nil, problem(503, "unavailable", "The file's content could not be fetched; try again later.")
+		return nil, s.contentFetchFailed(r, v, err)
 	}
 	return b, nil
 }
@@ -453,7 +457,7 @@ func (s *Service) openVirtual(ctx context.Context, r *repository, v VirtualInfo)
 	body, size, err := store.open(ctx, v.key(r.filesID()))
 	if err != nil {
 		log.Printf("virtual file: %v", err)
-		return nil, 0, problem(503, "unavailable", "The file's content could not be fetched; try again later.")
+		return nil, 0, s.contentFetchFailed(r, v, err)
 	}
 	return body, size, nil
 }

@@ -352,6 +352,37 @@ func TestVirtualFilesAgainstDatabase(t *testing.T) {
 	if rows, err := runner.refreshes.refreshes(ctx, w.ownedID); err != nil || len(rows) != 0 {
 		t.Errorf("rows after removal %+v %v", rows, err)
 	}
+
+	// A stored copy that's gone says what to do, keeps 503 unavailable (which
+	// mtsync skips on), and lists the file on the activity line (0.154.0).
+	objects.mu.Lock()
+	objects.objects = map[string][]byte{}
+	objects.mu.Unlock()
+	res = call("GET", base+"pics/logo.png", "", nil)
+	if res.Code != 503 || !strings.Contains(res.Body.String(), `"unavailable"`) || !strings.Contains(res.Body.String(), "stored copy is missing") || !strings.Contains(res.Body.String(), "Upload the file again") {
+		t.Fatalf("lost content: %d %s", res.Code, res.Body)
+	}
+	act, err := w.s.activity(ctx, w.s.ownedRepository(w.ownedID), w.ownedName, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lost := 0
+	for _, item := range act.Items {
+		if item.Kind == "file" && item.Path == "pics/logo.png" && item.State == "failed" && item.Hint != "" {
+			lost++
+		}
+	}
+	if lost != 1 {
+		t.Fatalf("activity: %+v", act.Items)
+	}
+	// Deleted, it goes from the line.
+	w.tool(token, "delete", map[string]any{"space": w.ownedName, "path": "pics/logo.png", "ifInState": w.tool(token, "list", map[string]any{"space": w.ownedName}, "")["state"]}, "")
+	act, _ = w.s.activity(ctx, w.s.ownedRepository(w.ownedID), w.ownedName, nil)
+	for _, item := range act.Items {
+		if item.Kind == "file" {
+			t.Fatalf("still listed after delete: %+v", item)
+		}
+	}
 }
 
 // 0.60.1: search inside virtual text, pictures for models, export with the

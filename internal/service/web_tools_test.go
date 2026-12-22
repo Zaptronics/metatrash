@@ -41,7 +41,7 @@ func (m *memoryObjects) get(_ context.Context, key string) ([]byte, error) {
 	defer m.mu.Unlock()
 	b, ok := m.objects[key]
 	if !ok {
-		return nil, fmt.Errorf("no such object")
+		return nil, errObjectMissing
 	}
 	return b, nil
 }

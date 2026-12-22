@@ -128,7 +128,8 @@ func TestDoclingConvertAgain(t *testing.T) {
 		errors.New("took longer than 10m0s"):                    "timeout",
 		errors.New("no text"):                                   "no_text",
 		errors.New("The file's content could not be fetched"):   "missing_content",
-		errors.New("odd"):                                       "error",
+		errors.New("This file's stored copy is missing"):        "missing_content",
+		errors.New("odd"): "error",
 	} {
 		if got := doclingReason(err); got != want {
 			t.Errorf("%v: %s", err, got)

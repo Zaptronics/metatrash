@@ -123,6 +123,10 @@ func (s *s3Store) get(ctx context.Context, key string) ([]byte, error) {
 		return nil, fmt.Errorf("downloads bucket unreachable")
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound {
+		io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<16))
+		return nil, errObjectMissing
+	}
 	if resp.StatusCode != http.StatusOK {
 		io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<16))
 		return nil, fmt.Errorf("downloads bucket answered %d", resp.StatusCode)
@@ -173,6 +177,11 @@ func (s *s3Store) stream(ctx context.Context, key, byteRange string, want int) (
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, 0, fmt.Errorf("downloads bucket unreachable")
+	}
+	if resp.StatusCode == http.StatusNotFound {
+		io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<16))
+		resp.Body.Close()
+		return nil, 0, errObjectMissing
 	}
 	if resp.StatusCode != want || resp.ContentLength < 0 {
 		io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<16))
