@@ -100,6 +100,8 @@ Forms (a form template is a .md file whose front matter has form:):
                            "note": ...} for a form (needs-info needs a note), {"marks": {"field": true|false}} for a quiz (-json)
   query DASHBOARD QUERY    answer one card of a dashboard: QUERY is a JSON file, or -
                            for stdin, such as {"source": "jobs/", "group": "type"} (-json)
+  activity FOLDER          what is happening in FOLDER's space: conversions, agent runs
+                           (failed ones with what to do), missing files, who is here (-json)
   properties FOLDER        the property types FOLDER's templates declare and the property
                            names the space's notes use (-json)
   notices FILE...          whether you have acknowledged each notice or sent each form
@@ -238,6 +240,8 @@ func run(args []string) error {
 		return runQuery(ctx, rest[1], rest[2], *asJSON, os.Stdin, os.Stdout)
 	case cmd == "notices" && len(rest) >= 2:
 		return showNotices(ctx, rest[1:], *asJSON, os.Stdout)
+	case cmd == "activity" && len(rest) == 2:
+		return showActivity(ctx, rest[1], *asJSON, os.Stdout)
 	case cmd == "properties" && len(rest) == 2:
 		return showProperties(ctx, rest[1], *asJSON, os.Stdout)
 	case cmd == "notice" && len(rest) == 3:
