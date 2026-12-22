@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -136,4 +137,38 @@ func fmtItems(items []ActivityItem) string {
 		b.WriteString(i.Message + "\n")
 	}
 	return b.String()
+}
+
+// TestFailedRunEmail: a failed run emails whoever pays with the error, the
+// hint and a link to the list (0.154.0).
+func TestFailedRunEmail(t *testing.T) {
+	w := newRunnerWorld(t)
+	var mu sync.Mutex
+	var sent []agentJob
+	w.runner.failedMail = func(_ context.Context, _ *repository, j agentJob, paidBy string) {
+		mu.Lock()
+		defer mu.Unlock()
+		if j.Status == jobFailed && paidBy == "" {
+			sent = append(sent, j)
+		}
+	}
+	w.model.mu.Lock()
+	w.model.turns = append(w.model.turns, func(agentRequest) (agentResponse, error) {
+		return agentResponse{}, &providerError{status: 402, message: "insufficient balance"}
+	})
+	w.model.mu.Unlock()
+	w.write("hr/.mt.json", tidyConfig)
+	w.write("hr/inbound/a.md", "a\n")
+	w.wait(1)
+	mu.Lock()
+	defer mu.Unlock()
+	if len(sent) != 1 {
+		t.Fatalf("emails: %+v", sent)
+	}
+	body := failedRunMail("https://collumii.com", "dave/space", sent[0])
+	for _, want := range []string{`"tidy-draft"`, "hr/inbound/a.md", "402", "out of credit", "https://collumii.com/spaces/dave/space/#failed-runs"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("no %q in:\n%s", want, body)
+		}
+	}
 }

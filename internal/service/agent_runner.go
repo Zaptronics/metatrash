@@ -62,6 +62,9 @@ type agentRunner struct {
 	// notice emails a user about a job of theirs that did not run (best
 	// effort, at most once a day per action); tests replace it.
 	notice func(ctx context.Context, userID string, j agentJob, why string)
+	// failedMail emails whoever pays when a run fails (failed_runs_mail.go,
+	// 0.154.0); tests replace it.
+	failedMail func(ctx context.Context, r *repository, j agentJob, paidBy string)
 	// origin is the site address, for links in notices and runner.md.
 	origin  string
 	tools   []json.RawMessage
@@ -245,6 +248,7 @@ func newAgentRunner(s *Service, settings *agentSettings, store agentJobStore) (*
 		a.origin = s.accounts.config.Origin
 	}
 	a.notice = a.mailNotice
+	a.failedMail = a.mailFailedRun
 	a.spaceZone = func(ctx context.Context, spaceID string) string { return s.dbSpaceZone(ctx, spaceID) }
 	a.fetcher = newWebFetcher(false)
 	if settings.pdftotext != "" {
@@ -737,6 +741,9 @@ func (a *agentRunner) record(j agentJob, out jobOutcome) {
 	r := a.s.ownedRepository(j.SpaceID)
 	if r == nil {
 		return
+	}
+	if a.failedMail != nil {
+		a.failedMail(ctx, r, j, out.paidBy)
 	}
 	ctx = context.WithValue(ctx, runnerWriteKey{}, true)
 	name := a.ownerName(ctx, r)
