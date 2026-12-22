@@ -1,8 +1,19 @@
 # Changelog
 
+## 0.154.0 - Errors people can do something about (2026-12-23)
+
+Tier: Core. On top of 0.153.0. See docs/release-0.154.0.md.
+
+- **Unexpected errors carry a reference** ("Something went wrong on the server (reference K7QX2M). Try again; ..."), logged as `request failed ref=K7QX2M: <error>`, instead of "Service operation failed.".
+- **Lost file content says what to do** (upload it again or delete it) instead of "try again later", and the file shows on the activity line (kind `file`) until then. Still 503 `unavailable`.
+- **Skips that need a person count as failures**: the agent's daily cap, the folder's hourly limit, no agent for the action.
+- **An email when an action fails**: whoever pays, once a day per action, with the hint and a link to `#failed-runs`.
+- **Conversion failures are kept** across a clean restart (`conversion-failures.json`), and a file the converter gave up on stays listed with why.
+- **mtsync `activity FOLDER`** (`-json`): the activity line for the desktop app.
+
 ## 0.153.0 - Failed agent runs you can find, try again or dismiss (2026-12-23)
 
-Tier: Core. On top of 0.152.2. See docs/release-0.153.0.md.
+Tier: Core. On top of 0.152.2. See docs/released/release-0.153.0.md.
 
 - **Failed runs stay on the activity line** until their action works again (within 7 days), as the account menu counts them; before, the line dropped them after 15 minutes. Each failed run carries `job` and `hint` (what to do, in plain words: out of credit, key refused, provider busy, too big, ...).
 - **Try again or dismiss**: `POST /api/v1/site/spaces/{owner}/{slug}/failed-runs {"jobs", "do": "retry"|"dismiss"}` (website, folder settings ability). Retry queues the file again for whoever pays (re-run rules, `actionPayer`) and marks the old run `retried`; dismiss marks it `dismissed`. No schema change.
