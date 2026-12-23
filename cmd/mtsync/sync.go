@@ -91,6 +91,11 @@ type syncState struct {
 	// not give (mtsync 0.152.2): skipped so the rest of the folder still
 	// syncs, never agreed, and tried again after retryUnavailable.
 	Unavailable map[string]unavailableFile `json:"unavailable,omitempty"`
+	// NotUploaded holds the local files the space refused (mtsync 0.155.0,
+	// not_uploaded.go): too big, the space full, a name it won't take. They
+	// stay here, are shown in list and status, and are tried again every
+	// retryRefused or at mtsync sync.
+	NotUploaded map[string]notUploadedFile `json:"notUploaded,omitempty"`
 }
 
 // unavailableFile is a space file mtsync could not download: the space's
@@ -153,6 +158,9 @@ type syncer struct {
 	onPass func(err error)
 	// poke, when set, asks for a pass at once (mtsync sync).
 	poke <-chan struct{}
+	// retryRefused, set by a poke, has the next pass try refused uploads
+	// again at once (not_uploaded.go).
+	retryRefused bool
 	// remoteLive is true while watchRemote's last request to the space
 	// succeeded, so a quiet scan can count as a check of both sides.
 	remoteLive atomic.Bool
@@ -449,6 +457,7 @@ type pass struct {
 // can't give changes.
 func (s *syncer) cycle(ctx context.Context) error {
 	p := &pass{syncer: s, ctx: ctx, remote: map[string]remoteFile{}, touched: map[string]bool{}}
+	s.refusedDue(true)
 	known := false
 	if s.st.State != "" && s.st.Virtual {
 		var err error
@@ -656,6 +665,7 @@ func (p *pass) run() error {
 		}
 	}
 	p.pruneUnavailable()
+	p.pruneNotUploaded()
 	if len(problems) > 0 {
 		return describePathProblems(allPaths, problems)
 	}
@@ -750,6 +760,7 @@ func (p *pass) agree(path string) {
 		}
 		return
 	}
+	p.clearNotUploaded(path)
 	next := baseFile{ID: f.ID, Blob: f.Blob, Virtual: f.Virtual}
 	if !had || !sameBase(old, next) {
 		p.st.Files[path] = next
@@ -1116,10 +1127,10 @@ func (p *pass) push(path string, lf localFile) error {
 		// keeps the source's version, so a local change goes to a copy.
 		return p.restoreLocked(path, lf, rf, fmt.Sprintf("%s comes from %s, so it can't be changed here", path, rf.Virtual.Source))
 	case virtual && !p.c.account:
-		p.warn(path, lf.blob, "%s is not UTF-8 text; a space reached with a key holds text only, so it stays local", path)
+		p.keepLocal(path, lf.blob, "text_only", "a space reached with a key holds text only, and this file is not UTF-8 text")
 		return nil
 	case virtual && len(b) > maxVirtualBytes:
-		p.warn(path, lf.blob, "%s is larger than %d MB, the most a space holds in one file, so it stays local", path, maxVirtualBytes>>20)
+		p.keepLocal(path, lf.blob, "too_large", fmt.Sprintf("it is larger than %d MB, the most a space holds in one file", maxVirtualBytes>>20))
 		return nil
 	case virtual:
 		if m, err = p.upload(path, lf, b); err != nil || m.NewState == "" {
@@ -1156,7 +1167,7 @@ func (p *pass) upload(path string, lf localFile, b []byte) (mutation, error) {
 	m, err := p.c.upload(p.ctx, path, b, p.current)
 	if errorCode(err) == "not_found" {
 		// The route is missing: a server before 0.60.0.
-		p.warn(path, lf.blob, "%s is not UTF-8 text or is too large for a text file, and this server keeps text only (binary files need metatrash 0.60.0), so it stays local", path)
+		p.keepLocal(path, lf.blob, "text_only", "it is not UTF-8 text or is too large for a text file, and this server keeps text only (binary files need metatrash 0.60.0)")
 		return mutation{}, nil
 	}
 	if err != nil {
@@ -1201,7 +1212,7 @@ func (p *pass) refused(path, blob string, err error) error {
 			return p.restoreLocked(path, localFile{}, r, path+" can't be deleted: its folder is locked against deleting in the space")
 		}
 	}
-	p.warn(path, blob, "%s was not uploaded: %s", path, e.Message)
+	p.keepLocal(path, blob, e.Code, e.Message)
 	return nil
 }
 

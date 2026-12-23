@@ -52,8 +52,12 @@ Linux and macOS.
   0.61.0 holds such files' text; the first pass replaces it with the file.
 - **What stays local.** Files a space can't hold (over 100 MB, binaries in a
   space reached with a key, which holds text only, invalid or reserved paths) and editor or
-  system files (`*.swp`, `*~`, `*.tmp`, `.DS_Store`, `Thumbs.db`, …). A `.git` folder is skipped entirely, so you can `git init` a synced folder for your own local history. Windows-incompatible names and case collisions are skipped on affected computers, with a sync error explaining the paths; unrelated files continue syncing. Neither local nor server copies are renamed or removed. Ordinary upload refusals
-  are reported once and retried when the file changes. A folder's `AGENTS.md`
+  system files (`*.swp`, `*~`, `*.tmp`, `.DS_Store`, `Thumbs.db`, …). A `.git` folder is skipped entirely, so you can `git init` a synced folder for your own local history. Windows-incompatible names and case collisions are skipped on affected computers, with a sync error explaining the paths; unrelated files continue syncing. Neither local nor server copies are renamed or removed. A file the space refuses
+  (its storage limit, a file too large) is named once in the log, listed by
+  `mtsync list` (`  not uploaded <path>: <reason> (since <time>)` under the
+  folder) and `list -json`
+  (`notUploaded`), and offered again every 15 minutes, at `mtsync sync`, or
+  as soon as the file changes. A folder's `AGENTS.md`
   and `.mt.json` can't be deleted in a space, so deleting them locally
   brings them back; delete the folder's other files and the space removes
   them too.

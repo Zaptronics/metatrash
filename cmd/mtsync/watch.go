@@ -25,6 +25,8 @@ func (s *syncer) loop(ctx context.Context, interval time.Duration, once bool) er
 	dirty, failures := true, 0
 	var lastScan map[string]localFile
 	for {
+		// Refused uploads due another try (not_uploaded.go) need a pass.
+		dirty = dirty || s.refusedDue(false)
 		if !dirty {
 			local, unstable, err := s.scan()
 			dirty = err != nil || len(unstable) > 0 || !maps.Equal(local, lastScan)
@@ -69,6 +71,7 @@ func (s *syncer) loop(ctx context.Context, interval time.Duration, once bool) er
 			dirty = true
 		case <-s.poke:
 			dirty = true
+			s.retryRefused = true
 		case <-time.After(wait):
 		}
 	}

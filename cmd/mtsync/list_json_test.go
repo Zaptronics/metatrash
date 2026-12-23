@@ -115,6 +115,35 @@ func TestListFoldersJSON(t *testing.T) {
 		t.Fatalf("text output %q lacks %q", buf.String(), want)
 	}
 
+	// Refused uploads (0.155.0): listed in both forms; the state line stays
+	// as it was (Slate Viewer reads its time).
+	writeStatus(t, statusBoard{Folders: map[string]folderStatus{dir: {Space: "dave/notes", LastSync: since, NotUploaded: []notUploadedEntry{{Path: "pics/big.png", Key: "abc", Code: "space_limit", Reason: "the space is full", Since: since}}}}})
+	var refusedOut struct {
+		Folders []struct {
+			State       string             `json:"state"`
+			NotUploaded []notUploadedEntry `json:"notUploaded"`
+		} `json:"folders"`
+	}
+	buf.Reset()
+	if err := listFolders(true, &buf); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(buf.Bytes(), &refusedOut); err != nil {
+		t.Fatal(err)
+	}
+	if f := refusedOut.Folders; len(f) != 1 || f[0].State != "in-sync" || len(f[0].NotUploaded) != 1 || f[0].NotUploaded[0].Code != "space_limit" {
+		t.Fatalf("notUploaded json = %s", buf.String())
+	}
+	buf.Reset()
+	if err := listFolders(false, &buf); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"in sync, checked", "  not uploaded pics/big.png: the space is full (since 2026-12-23T06:29:00Z)\n"} {
+		if !strings.Contains(buf.String(), want) {
+			t.Fatalf("text output %q lacks %q", buf.String(), want)
+		}
+	}
+
 	writeStatus(t, statusBoard{Folders: map[string]folderStatus{dir: {Space: "dave/notes", Error: "boom"}}})
 	buf.Reset()
 	if err := listFolders(true, &buf); err != nil {

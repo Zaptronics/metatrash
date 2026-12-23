@@ -29,6 +29,7 @@ type fakeSpace struct {
 	uploads map[string]int
 	reads   int
 	gets    map[string]int // content downloads asked for, by path
+	full    string         // set: uploads are refused, as a space at its storage limit
 }
 
 type fakeFile struct {
@@ -182,6 +183,12 @@ func (fs *fakeSpace) serve(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(f.content)
 	case resource == "content" && r.Method == "PUT":
 		b, _ := io.ReadAll(r.Body)
+		if fs.full != "" {
+			fs.uploads[path]++ // counted as offered
+			w.WriteHeader(507)
+			fmt.Fprintf(w, `{"error":{"code":"space_limit","message":%q}}`, fs.full)
+			return
+		}
 		if f := fs.files[path]; f != nil && f.virtual == nil && utf8.Valid(b) {
 			fail(409, "not_virtual")
 			return
@@ -366,7 +373,7 @@ func TestSyncBinaryWithKeyStaysLocal(t *testing.T) {
 			t.Fatal("uploaded a binary file over a key")
 		}
 	}
-	if !strings.Contains(strings.Join(h.logs, "\n"), "stays local") {
+	if !strings.Contains(strings.Join(h.logs, "\n"), "a.bin was not uploaded") || len(h.s.notUploaded()) != 1 {
 		t.Fatalf("no warning: %v", h.logs)
 	}
 }

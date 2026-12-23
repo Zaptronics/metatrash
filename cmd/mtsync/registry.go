@@ -200,6 +200,9 @@ func listFolders(asJSON bool, out io.Writer) error {
 			// Skipped (0.152.2): files the space can't give, left out so
 			// the rest syncs; state stays in-sync.
 			Skipped []skippedFile `json:"skipped,omitempty"`
+			// NotUploaded (0.155.0): local files the space refused (its
+			// storage limit, a file too large); state stays in-sync.
+			NotUploaded []notUploadedEntry `json:"notUploaded,omitempty"`
 		}
 		list := []folder{}
 		for _, e := range r.Folders {
@@ -217,6 +220,7 @@ func listFolders(asJSON bool, out io.Writer) error {
 						f.LastSync = st.LastSync.UTC().Format(time.RFC3339)
 					}
 					f.Skipped = st.Skipped
+					f.NotUploaded = st.NotUploaded
 				}
 			}
 			list = append(list, f)
@@ -236,6 +240,8 @@ func listFolders(asJSON bool, out io.Writer) error {
 				case st.Error != "":
 					state = "error: " + st.Error
 				case !st.LastSync.IsZero():
+					// Slate Viewer reads the time from this line, so it
+					// stays as it is; refused files are listed below it.
 					state = "in sync, checked " + st.LastSync.Local().Format("Jan 2 15:04:05")
 				}
 			}
@@ -246,6 +252,10 @@ func listFolders(asJSON bool, out io.Writer) error {
 				// Slate Viewer 0.110.2 reads these lines; since names the
 				// version, so a dismissed notice comes back for a new one.
 				fmt.Fprintf(out, "  skipped %s: %s (since %s)\n", f.Path, f.Reason, f.Since.UTC().Format(time.RFC3339))
+			}
+			for _, f := range board.Folders[e.Folder].NotUploaded {
+				// Slate Viewer 0.113.0 reads these lines too.
+				fmt.Fprintf(out, "  not uploaded %s: %s (since %s)\n", f.Path, f.Reason, f.Since.UTC().Format(time.RFC3339))
 			}
 		}
 		if e.Server != defaultServer {
@@ -263,6 +273,8 @@ type folderStatus struct {
 	// Skipped lists the files left out because the space can't give their
 	// content (0.152.2).
 	Skipped []skippedFile `json:"skipped,omitempty"`
+	// NotUploaded lists the local files the space refused (0.155.0).
+	NotUploaded []notUploadedEntry `json:"notUploaded,omitempty"`
 }
 
 // statusBoard is written by the service to sync-status.json; Updated also
