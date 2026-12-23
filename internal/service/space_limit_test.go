@@ -76,6 +76,11 @@ func TestSpaceStorageLimitAgainstDatabase(t *testing.T) {
 	repo := w.s.ownedRepository(w.ownedID)
 	repo.usage.setGit(20<<20, time.Now())
 	text := "over the limit"
+	mails := make(chan string, 4)
+	w.s.accounts.sendNotice = func(_ context.Context, to, subject, body string) error {
+		mails <- to + "|" + subject + "|" + body
+		return nil
+	}
 	head := func() string {
 		t.Helper()
 		h, err := repo.head(ctx)
@@ -89,6 +94,24 @@ func TestSpaceStorageLimitAgainstDatabase(t *testing.T) {
 	if !errors.As(err, &p) || p.Code != "space_limit" {
 		t.Fatalf("write over the limit: %v", err)
 	}
+	// Someone other than the owner was refused, so the owner is emailed
+	// (0.155.0), once a day for the space.
+	select {
+	case m := <-mails:
+		if !strings.Contains(m, "|A Collumii space is at its storage limit|") || !strings.Contains(m, "is limited to 20.0 MB") || !strings.Contains(m, "/spaces/#settings/spaces/"+w.ownedID) {
+			t.Fatalf("owner email: %s", m)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("owner not emailed")
+	}
+	if _, err := w.s.dispatchRepository(ctx, repo, w.ownedName, "write", Input{Path: "limit/over.md", Text: &text, IfInState: head()}); err == nil {
+		t.Fatal("second write over the limit went through")
+	}
+	select {
+	case m := <-mails:
+		t.Fatalf("emailed twice in a day: %s", m)
+	case <-time.After(200 * time.Millisecond):
+	}
 	if out := post(`{"limit":null}`); !strings.Contains(out["notice"].(string), "no limit of its own") {
 		t.Fatalf("remove: %v", out)
 	}
@@ -97,5 +120,23 @@ func TestSpaceStorageLimitAgainstDatabase(t *testing.T) {
 	}
 	if _, ok := overview()["limit"]; ok {
 		t.Fatal("limit still listed")
+	}
+}
+
+// The owner's own refusals are shown where they made the change: no email.
+func TestSpaceFullMailSkipsOwner(t *testing.T) {
+	s := &Service{accounts: &accounts{}}
+	sent := false
+	s.accounts.sendNotice = func(context.Context, string, string, string) error { sent = true; return nil }
+	r := &repository{id: "sp1", owner: "u1"}
+	s.mailSpaceFull(context.Background(), r, "u1")
+	if sent {
+		t.Fatal("emailed the owner about their own change")
+	}
+	body := spaceFullMail("https://collumii.com", "sp1", "dave/notes", "1.0 GB", "1023.0 MB")
+	for _, want := range []string{"dave/notes is limited to 1.0 GB and holds 1023.0 MB", "https://collumii.com/spaces/#settings/spaces/sp1", "at most once a day"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("mail lacks %q:\n%s", want, body)
+		}
 	}
 }

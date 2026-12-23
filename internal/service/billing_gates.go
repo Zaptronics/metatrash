@@ -100,6 +100,7 @@ func (s *Service) checkWrite(ctx context.Context, r *repository, bytes int64, on
 	}
 	// The owner's own limit for the space comes first (0.99.3, space_limit.go).
 	if err := checkSpaceLimit(r, bytes, onlyRemoves); err != nil {
+		s.mailSpaceFull(ctx, r, actorOf(ctx))
 		return err
 	}
 	if len(s.gates.write) == 0 {
