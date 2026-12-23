@@ -1,8 +1,15 @@
 # Changelog
 
+## 0.155.0 - Uploads the space refused don't hide in the log (2026-12-23)
+
+Tier: Core. On top of 0.154.0. With Slate Viewer 0.113.0. See docs/release-0.155.0.md.
+
+- **mtsync keeps refused uploads** (a space at its storage limit, a file too large) in `.mtsync/state.json` (`notUploaded`), lists them (`mtsync list`: `  not uploaded <path>: <reason> (since <time>)` under the folder; `list -json`: `notUploaded`), and offers them again every 15 minutes, at `mtsync sync`, or when the file changes. Before, the refusal was a single log line and the folder still read "in sync".
+- **The owner is emailed when the space's own limit refuses someone else's change**, once a day per space, with a link to the space's settings.
+
 ## 0.154.0 - Errors people can do something about (2026-12-23)
 
-Tier: Core. On top of 0.153.0. See docs/release-0.154.0.md.
+Tier: Core. On top of 0.153.0. See docs/released/release-0.154.0.md.
 
 - **Unexpected errors carry a reference** ("Something went wrong on the server (reference K7QX2M). Try again; ..."), logged as `request failed ref=K7QX2M: <error>`, instead of "Service operation failed.".
 - **Lost file content says what to do** (upload it again or delete it) instead of "try again later", and the file shows on the activity line (kind `file`) until then. Still 503 `unavailable`.
