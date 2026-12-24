@@ -20,6 +20,17 @@ type Tool struct {
 	// every tool of the group at once (for example "compute"). Same
 	// pattern as Name, and no tool may have it as its name.
 	Group string
+	// Title is the short human name apps show for the tool (MCP "title",
+	// Core 0.156.0), for example "Read workflow". With Title set Core also
+	// sends the tool's annotations: readOnlyHint from ReadOnly, and for a
+	// tool that changes things destructiveHint from Destructive. Directories
+	// such as Claude's connector directory require both.
+	Title string
+	// ReadOnly says the tool changes nothing.
+	ReadOnly bool
+	// Destructive says the tool may delete or overwrite (ignored when
+	// ReadOnly).
+	Destructive bool
 	// Description is what apps see on MCP.
 	Description string
 	// Short is the shorter description folder-action jobs see (every step

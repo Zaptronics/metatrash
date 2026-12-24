@@ -129,7 +129,16 @@ func prepareModuleTool(t extension.Tool) (*moduleTool, error) {
 		return nil, err
 	}
 	var tool mcp.Tool
-	b, _ := json.Marshal(map[string]any{"name": t.Name, "description": t.Description, "inputSchema": schema})
+	definition := map[string]any{"name": t.Name, "description": t.Description, "inputSchema": schema}
+	if t.Title != "" {
+		definition["title"] = t.Title
+		if t.ReadOnly {
+			definition["annotations"] = map[string]any{"readOnlyHint": true}
+		} else {
+			definition["annotations"] = map[string]any{"readOnlyHint": false, "destructiveHint": t.Destructive}
+		}
+	}
+	b, _ := json.Marshal(definition)
 	if err := json.Unmarshal(b, &tool); err != nil {
 		return nil, err
 	}

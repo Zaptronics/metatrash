@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.156.0 - Connector tools carry titles, for Claude's connector directory (2026-12-24)
+
+Tier: Core (anyone listing their own instance as a connector meets the same rule). On top of 0.155.0.
+
+- **Every MCP tool has a `title`** ("Read file", "Search space", "Push to GitHub", ...) next to its existing `readOnlyHint`/`destructiveHint` annotations. Claude's connector directory (claude.ai/directory/manage) refuses a server whose tools lack either. Tool schema 0.25.0; no other change to the tools.
+- **Module tools can say the same**: `extension.Tool` gains `Title`, `ReadOnly` and `Destructive`. With `Title` set, Core sends the title and the annotations (`readOnlyHint`, and `destructiveHint` for a tool that changes things); without it the tool is sent as before.
+- Tests: `TestEveryToolHasTitleAndHint`, `TestModuleToolTitleAndHints`. No schema, grant, configuration or dependency change.
+
 ## 0.155.0 - Uploads the space refused don't hide in the log (2026-12-23)
 
 Tier: Core. On top of 0.154.0. With Slate Viewer 0.113.0. See docs/release-0.155.0.md.
