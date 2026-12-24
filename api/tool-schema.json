@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "0.25.0",
+  "schemaVersion": "0.26.0",
   "status": "implemented",
   "clients": {
     "mtsync": {"minVersion": "0.124.0"},
@@ -24,6 +24,7 @@
       "title": "Read file",
       "description": "Read a file at the head or a revision; returns the state. Start with AGENTS.md: instructions for agents; each folder has its own. For a long file read only the lines you need with startLine and lineCount (search gives line numbers). To check a file you read before, pass its blob as ifBlob: if it is the same, the answer has unchanged: true and no text. A .mt.json that inherits also returns effective: its settings with the parent's filled in. A virtual file (file.virtual: content kept outside Git) returns its text, a PDF or Word file as Markdown, with a note; a picture comes with the result as an image; another file without text returns the note only.",
       "annotations": {
+        "title": "Read file",
         "readOnlyHint": true,
         "openWorldHint": true
       },
@@ -216,6 +217,7 @@
       "title": "Search space",
       "description": "Find lines in a space's files, like grep: each match with path, file ID, line number and optional context. Use it to locate text for edit or choose lines to read instead of reading whole files. Virtual files are searched in their text. Plain text, or RE2 with regex. With rank, finds the files that best match the query's words (in any order, each matching the start of a word, any case) instead, best first, each with its best lines; use it when you don't know the exact wording. On an account connection, space \"*\" with rank searches every connected space.",
       "annotations": {
+        "title": "Search space",
         "readOnlyHint": true,
         "openWorldHint": true
       },
@@ -391,6 +393,7 @@
       "title": "Write file",
       "description": "Create a file or replace its whole text; or, with fromTemplate in place of text, create a new file from a template (a .md file of the space; {{@today}}, {{@now}}, {{@name}}, {{@email}} and {{@title}} are filled in, and its newName front matter is left out). To change part of a file use edit; to add to one use append. Every folder has an AGENTS.md (what it holds and how to work in it; keep it current) and a .mt.json (its settings); they come with the folder's first file (write either to make an empty folder), stay when its last other file goes (the folder stays until it is deleted), and cannot be deleted or moved on their own. A .mt.json is checked: a JSON object with optional inherit (true: take the parent's settings but services), purpose (text), children ({\"name\" or \"folder/\": text}), readOnly ({\"name\", \"*.pdf\" or \"folder/\": level}), locked ({\"key\": level}: settings only people may change; also \"fillForms\" and \"takeQuizzes\": who may send the folder's forms and quizzes; levels: \"folderAgents\" stops the agents of folder actions, \"connectedAgents\" other agents, \"agents\" both, \"everyone\" people too), publishedVersion (a whole number; raising it publishes the folder's current files for people to read: only when asked), print ({\"image\":\"https://…\"}: an image Slate Viewer prints above the first page's title; only when asked), footer (up to 3 lines of Markdown, separated by \\n, the website shows centred below the folder's pages and its subfolders'; links to https, mailto: or /site paths, no HTML; :metatrash: is the wordmark; \"\" turns it off; only when asked), deleteLock (\"folder\": the folder can't be deleted, \"all\": nothing in it can; only people set or lift it), home (the name of a .md file in the folder that opens first, such as dashboard.md; only when asked), sort (\"z-a\" lists the folder Z to A for people, \"a-z\" A to Z, the default; only when asked), templates (up to 20 .md files new files here may start from: /Templates/meeting.md from the space root, otherwise from this folder; inherited) and defaultTemplate (the one a plain New File in Slate Viewer starts from; \"\" turns an inherited one off), services ([{\"type\":\"github\",\"repo\":\"owner/name\",\"branch\":\"main\"}] or [{\"type\":\"acknowledge\"}] (people confirm reading each published version; with \"newFiles\":true and no publishedVersion, each file added later instead) or [{\"type\":\"email\",\"allow\":[\"example.com\"]}]: messages to the folder's address arrive as .md files; allow/block senders, keep the -<id>.md ending when renaming; only when asked) and actions ([{\"name\":\"tidy-draft\",\"on\":\"inbound/*.md\",\"do\":\"plain-language instructions\"}]: an agent pinned to the folder runs once for each file that arrives and records the outcome in runner.md; only when asked); a refusal says which rule. Names starting with a dot are allowed only in a github folder. In a github folder: pull at the start of a session, change files, check pending, then push with a message.",
       "annotations": {
+        "title": "Write file",
         "readOnlyHint": false,
         "destructiveHint": true,
         "idempotentHint": false,
@@ -552,6 +555,7 @@
       "title": "Edit file",
       "description": "Change part of a file without sending its whole text: each edit replaces oldText, which must match the current text exactly once (include more surrounding text, or set replaceAll), with newText. Edits apply in order, all or none. No ifInState needed: an oldText that no longer matches is refused with conflict; search or read again. LF oldText matches CRLF files. Same rules as write otherwise.",
       "annotations": {
+        "title": "Edit file",
         "readOnlyHint": false,
         "destructiveHint": true,
         "idempotentHint": false,
@@ -728,6 +732,7 @@
       "title": "Append to file",
       "description": "Add text to a file without reading it: at the end (creating the file if absent), or before a line with line (1 = top), e.g. a log entry, a note, or the newest entry under a changelog's title. The text starts on a line of its own. No ifInState needed. To retry safely, pass ifBlob (the file's blob from your last result): nothing is added if the file changed since. Same rules as write otherwise.",
       "annotations": {
+        "title": "Append to file",
         "readOnlyHint": false,
         "destructiveHint": true,
         "idempotentHint": false,
@@ -879,6 +884,7 @@
       "title": "List folder",
       "description": "List files and the state; folders are implicit. With since (a state you had), only files added or changed since (with blob) and removed paths, in one answer.",
       "annotations": {
+        "title": "List folder",
         "readOnlyHint": true,
         "openWorldHint": true
       },
@@ -1040,6 +1046,7 @@
       "title": "Move or rename",
       "description": "Move or rename a file in the space, keeping its ID and history; or, with from naming a folder, the whole folder with its subfolders, in one change. The destination must be absent. A folder's own AGENTS.md and .mt.json move only with their folder; readOnly files never move. Agents can't move a folder where it would take other locks from the folders around it, or out of a folder locked against deleting.",
       "annotations": {
+        "title": "Move or rename",
         "readOnlyHint": false,
         "destructiveHint": true,
         "idempotentHint": false,
@@ -1212,6 +1219,7 @@
       "title": "Delete file or folder",
       "description": "Delete a file; old revisions stay readable. A folder stays when its last other file goes; with path naming a folder that holds only its AGENTS.md and .mt.json, the folder is deleted (a folder with files in it: delete them first). readOnly files are refused, and so are deletes in a folder whose deleteLock (set by people in .mt.json: \"folder\" keeps the folder, \"all\" everything in it) covers them: delete_locked.",
       "annotations": {
+        "title": "Delete file or folder",
         "readOnlyHint": false,
         "destructiveHint": true,
         "idempotentHint": false,
@@ -1371,6 +1379,7 @@
       "title": "File history",
       "description": "File history across moves and deletes, newest first, with who made each change (by) and, where published, the versions (published). Read old text with an entry's path and revision; for a delete, use the next older entry.",
       "annotations": {
+        "title": "File history",
         "readOnlyHint": true,
         "openWorldHint": true
       },
@@ -1511,6 +1520,7 @@
       "title": "Query notes",
       "description": "Answer a dashboard card's query, to check one before writing it into a dashboard (a ```card fence in a .md file). A source is a folder of Markdown files (each a row; its front matter keys are the fields, and a filed form copy's answers too) or a .csv file (its first line names the fields), or a pattern such as forms/*.md or guides/**/*.md that lists the matching files (fields name, file and folder, plus a Markdown file's front matter). where filters (all must hold, separated by ;): field, !field, field=A|B, field!=A, field>N (also >=, <, <=, for numbers, YYYY-MM-DD dates with today, HH:MM times); @me is the signed-in person. group gives one entry per value; measure is count, or sum, avg, min or max of a field. Returns the fields, the rows (or groups), count and value.",
       "annotations": {
+        "title": "Query notes",
         "readOnlyHint": true,
         "openWorldHint": true
       },
@@ -1665,6 +1675,7 @@
       "title": "List data sources",
       "description": "List the structured data in a space without browsing it: CSV files, folders of filed form copies, and folders of Markdown notes that share front matter fields. Each source has a logical name, its kind and path, and what it can do. Describe one with get_schema; query reads it by path.",
       "annotations": {
+        "title": "List data sources",
         "readOnlyHint": true,
         "openWorldHint": true
       },
@@ -1756,6 +1767,7 @@
       "title": "Get table schema",
       "description": "Describe one data source: its rows and each field's name, type (number, date, time, boolean, list or text, guessed from the values), how many rows fill it, and a few example values. Name a source from list_data_sources, or give the path of a .csv file or a folder ending in /.",
       "annotations": {
+        "title": "Get table schema",
         "readOnlyHint": true,
         "openWorldHint": true
       },
@@ -1874,6 +1886,7 @@
       "title": "Run SQL",
       "description": "Run one SQL statement on a space's data. A SELECT (DuckDB dialect; WITH, joins, GROUP BY and window functions allowed) reads the data sources: tables are the source names from list_data_sources (get_schema gives their fields), up to 10 in one query; it returns the columns with their types and up to 500 rows as arrays in column order, with truncated when there were more. Reads need the server's SQL turned on (sql_unavailable otherwise; use query). One INSERT, UPDATE, DELETE or REPLACE, or CREATE, ALTER or DROP of a TABLE or INDEX (SQLite dialect), changes the space's own database instead and needs write access; it returns how many rows changed and which tables were created, altered or dropped. Tables a person created are locked: agents may change their rows but not alter or drop them (table_locked). Names starting with _metatrash or sqlite_ are reserved.",
       "annotations": {
+        "title": "Run SQL",
         "readOnlyHint": false,
         "destructiveHint": true,
         "openWorldHint": true
@@ -1985,6 +1998,7 @@
       "title": "Configure virtual files",
       "description": "Set where a virtual file comes from and how often it is fetched again, or make one from a URL. source: an http or https URL, fetched now when new or changed (a new version); \"\" removes the source and refresh. refresh: an every schedule (hour, day 06:00, weekday 08:00, monday 08:00, month 1 09:00, in the space's time zone); \"\" keeps the current version. A failed refresh keeps the content and read says it is stale.",
       "annotations": {
+        "title": "Configure virtual files",
         "readOnlyHint": false,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -2417,6 +2431,7 @@
       "title": "List connected spaces",
       "description": "List the spaces this connection can use and its access to each. Pass a returned space value (owner/slug) to the other tools.",
       "annotations": {
+        "title": "List connected spaces",
         "readOnlyHint": true,
         "openWorldHint": false
       },
@@ -2484,6 +2499,7 @@
       "title": "Pull from GitHub",
       "description": "Fill or update a GitHub folder (the github service in its .mt.json) from its branch; call it at the start of each session. The first pull needs the folder empty apart from .mt.json. Files changed here since the last pull or push stay pending unless GitHub changed them too (conflict, naming them). Binaries and files over the space's file limit (up to 100 MB) come in as virtual files where the server keeps them; files Metatrash cannot hold (bad names, too big, or binaries on a server without virtual files) are skipped and listed; UTF-16/32 files are converted and listed. Needs write access.",
       "annotations": {
+        "title": "Pull from GitHub",
         "readOnlyHint": false,
         "destructiveHint": true,
         "idempotentHint": true,
@@ -2650,6 +2666,7 @@
       "title": "Show pending changes",
       "description": "What push would send from a GitHub folder: files added, modified and deleted since the last pull or push, each with baseState (read the path at it to compare); also notPushed (.gitignore), refused (.github/workflows/) and converted. upToDate: nothing to send. Pass state as ifInState to push to send exactly what you checked.",
       "annotations": {
+        "title": "Show pending changes",
         "readOnlyHint": true,
         "idempotentHint": true,
         "openWorldHint": false
@@ -2835,6 +2852,7 @@
       "title": "Push to GitHub",
       "description": "Send a GitHub folder's pending changes as one signed commit with your message; check pending first. All or nothing: refused if not pulled, if GitHub moved ahead (pull, then push again), for .github/workflows/ changes, or when the folder's push mode is review. Never forces. Virtual files are sent as their content. Limits: 1000 files, 40 MB of text plus 512 MB of virtual files, 10 pushes per space per 10 minutes.",
       "annotations": {
+        "title": "Push to GitHub",
         "readOnlyHint": false,
         "destructiveHint": false,
         "idempotentHint": false,
@@ -3006,6 +3024,7 @@
       "title": "Submit form",
       "description": "Fill in and send a form (a .md file whose front matter names submitTo) as the signed-in person: answers by field name. The form decides where its copy is filed; the copy says an agent sent it. Refused where the folder's locked holds fillForms (or takeQuizzes for a quiz) for agents. Read the form first for its fields. Returns the receipt.",
       "annotations": {
+        "title": "Submit form",
         "readOnlyHint": false,
         "destructiveHint": false,
         "idempotentHint": false,
@@ -3111,6 +3130,7 @@
       "title": "Upload file",
       "description": "Put a file that is not text (a picture, PDF, Office document, archive...) into a space at path, as a virtual file: the file itself is kept beside the space and path holds it like any other file, so reads, search and conversion work as for files people upload on the website. A file already at path is replaced. For text use write. A small file (a few hundred KB at most; you write every base64 character into the call) can come in content as base64. Otherwise leave content out: the answer is a one-time upload address with a ticket valid 15 minutes; send the file there yourself, from a shell or code tool, with an HTTP PUT whose body is the file's bytes (up to 100 MB) and whose Authorization header is the one given, for example with the answer's curl or PowerShell example (its note says what to do). The PUT has to come from a computer that has the file and can reach the site; a cloud sandbox often can't, so run it on the person's own computer, or send a small file in content instead. The ticket works once, only for this space and path, and the PUT's answer is the same as write's. Needs write access.",
       "annotations": {
+        "title": "Upload file",
         "readOnlyHint": false,
         "destructiveHint": true,
         "idempotentHint": false,
@@ -3223,6 +3243,7 @@
       "title": "Space settings",
       "description": "Read or change a space's sharing (private, or readable by anyone on the web) and time zone. Needs the spaceSettings app permission, which only the person who connected this app gives, under Settings → Services; changing needs an app of the space's owner. Locks (locked, deleteLock) and what web visitors see (public: tables and History) are keys of the root .mt.json, which an app with spaceSettings may also change. Making a space readable on the web emails its owner.",
       "annotations": {
+        "title": "Space settings",
         "readOnlyHint": false,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -3261,6 +3282,7 @@
       "title": "App permissions",
       "description": "List the apps this app's person connected to a space, with what each may do there; with app and permissions, set another app's permissions on the space. Needs the appPermissions app permission, which only the person gives, under Settings → Services. An app never changes its own permissions and never gives spaceSettings or appPermissions (those stay as the person set them). Each change emails the person.",
       "annotations": {
+        "title": "App permissions",
         "readOnlyHint": false,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -3308,7 +3330,7 @@
       "name": "file_formats",
       "title": "File formats",
       "description": "How to write the files Collumii draws as more than text (0.145.0): drawings (.excalidraw, Obsidian .excalidraw.md), boards (.canvas), lenses (kept as Obsidian bases: .base files and ```base blocks) and the views over them. Read the guide for a kind before creating or changing such a file. Takes no space; reads nothing from your spaces.",
-      "annotations": {"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false},
+      "annotations": {"title": "File formats", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false},
       "inputSchema": {
         "type": "object",
         "properties": {

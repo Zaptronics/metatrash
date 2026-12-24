@@ -133,9 +133,9 @@ func prepareModuleTool(t extension.Tool) (*moduleTool, error) {
 	if t.Title != "" {
 		definition["title"] = t.Title
 		if t.ReadOnly {
-			definition["annotations"] = map[string]any{"readOnlyHint": true}
+			definition["annotations"] = map[string]any{"title": t.Title, "readOnlyHint": true}
 		} else {
-			definition["annotations"] = map[string]any{"readOnlyHint": false, "destructiveHint": t.Destructive}
+			definition["annotations"] = map[string]any{"title": t.Title, "readOnlyHint": false, "destructiveHint": t.Destructive}
 		}
 	}
 	b, _ := json.Marshal(definition)

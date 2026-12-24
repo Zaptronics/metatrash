@@ -27,6 +27,9 @@ func TestEveryToolHasTitleAndHint(t *testing.T) {
 			t.Errorf("%v has no title", tool["name"])
 		}
 		annotations, _ := tool["annotations"].(map[string]any)
+		if title, _ := annotations["title"].(string); title == "" || title != tool["title"] {
+			t.Errorf("%v: annotations.title %q, want the tool's title", tool["name"], title)
+		}
 		_, ro := annotations["readOnlyHint"]
 		_, de := annotations["destructiveHint"]
 		if !ro && !de {
@@ -59,6 +62,9 @@ func TestModuleToolTitleAndHints(t *testing.T) {
 			t.Fatalf("%s: annotations %v", c.tool.Name, m.mcpTool.Annotations)
 		}
 		if a := m.mcpTool.Annotations; a != nil {
+			if a.Title != c.title {
+				t.Errorf("%s: annotations.title %q", c.tool.Name, a.Title)
+			}
 			if a.ReadOnlyHint != c.readOnly {
 				t.Errorf("%s: readOnlyHint %v", c.tool.Name, a.ReadOnlyHint)
 			}

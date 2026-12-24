@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.156.1 - Tool titles inside the annotations too (2026-12-25)
+
+Tier: Core. On top of 0.156.0.
+
+- **Each tool's title is also `annotations.title`**, where Claude's connector directory portal looks for it (it flagged every tool of 0.156.0 as "Missing title annotation"). The top-level `title` stays, as the MCP spec has it. Module tools with a `Title` get it in both places too. Tool schema 0.26.0.
+- Tests: `TestEveryToolHasTitleAndHint` and `TestModuleToolTitleAndHints` check `annotations.title`.
+
 ## 0.156.0 - Connector tools carry titles, for Claude's connector directory (2026-12-24)
 
 Tier: Core (anyone listing their own instance as a connector meets the same rule). On top of 0.155.0.
