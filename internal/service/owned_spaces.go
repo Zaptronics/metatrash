@@ -310,6 +310,7 @@ func (s *Service) prepareOwnedSpace(ctx context.Context, space ownedSpace) error
 		repo.links.file, repo.links.bg = linksFileFor(s.linksDir, repo), s.linksBG
 		repo.committed = func(ctx context.Context, old, state string) {
 			s.storageChanged(repo)
+			s.notePack(repo)
 			s.agentCommitted(ctx, repo, old, state)
 		}
 		repo.writeGate = func(ctx context.Context, bytes int64, onlyRemoves, settings bool) error {
@@ -385,6 +386,7 @@ func (s *Service) loadOwnedSpaces(ctx context.Context, db *accountDatabase) erro
 		}
 	}
 	s.startStorageMeter(ctx)
+	s.startPacker()
 	s.startWorking(ctx)
 	s.startLive(ctx)
 	return nil

@@ -40,7 +40,11 @@ func (p *pass) keepLocal(path, blob, code, reason string) {
 		if !ok || n.Blob != blob {
 			n = notUploadedFile{Since: now}
 		}
-		p.logf("%s was not uploaded: %s. It stays on this computer; mtsync tries it again every %d minutes and at mtsync sync", path, reason, int(retryRefused/time.Minute))
+		if p.moveFrom != "" {
+			p.logf("moving %s to %s was refused by the space: %s. mtsync tries it again every %d minutes and at mtsync sync", p.moveFrom, path, reason, int(retryRefused/time.Minute))
+		} else {
+			p.logf("%s was not uploaded: %s. It stays on this computer; mtsync tries it again every %d minutes and at mtsync sync", path, reason, int(retryRefused/time.Minute))
+		}
 	}
 	n.Blob, n.Code, n.Reason, n.Tried = blob, code, reason, now
 	p.st.NotUploaded[path] = n

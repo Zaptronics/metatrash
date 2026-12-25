@@ -440,6 +440,9 @@ type pass struct {
 	remote   map[string]remoteFile
 	snapshot string // state the remote listing came from
 	current  string // latest state, for ifInState
+	// moveFrom is the old path while a refused move is recorded, so the
+	// log says move, not upload (0.157.0).
+	moveFrom string
 	local    map[string]localFile
 	unstable map[string]bool
 	// deferred is set when a path whose space version differs from the base
@@ -804,7 +807,11 @@ func (p *pass) moves(paths []string) (map[string]bool, error) {
 		from := gone[key][0]
 		m, err := p.c.move(p.ctx, from, to, p.current)
 		if err != nil {
-			if err := p.refused(to, lf.blob, err); err != nil {
+			// A refused move is logged as one (0.157.0), not as an upload.
+			p.moveFrom = from
+			err := p.refused(to, lf.blob, err)
+			p.moveFrom = ""
+			if err != nil {
 				return nil, err
 			}
 			continue

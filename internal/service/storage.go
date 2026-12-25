@@ -346,10 +346,14 @@ func (s *Service) measureSpace(ctx context.Context, r *repository, sweeper objec
 			return nil, err
 		}
 		r.usage.setGit(size, s.now())
+		if loose, err := looseObjectBytes(r.path); err == nil {
+			r.loose.Store(loose)
+		}
 		return nil, nil
 	})
 	if err == nil {
 		r.usage.setDatabases(s.databases.bytes(databaseKey(r)))
+		s.notePack(r)
 	}
 	if err != nil {
 		return err

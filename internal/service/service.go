@@ -121,6 +121,8 @@ type Service struct {
 	virtualTexts textCache
 	// storage writes spaces' usage to the database (storage.go).
 	storage storageMeter
+	// packs packs busy spaces' repositories (autopack.go).
+	packs packer
 	// resets runs spaces.json spaces' scheduled resets (space_reset.go).
 	resets spaceResets
 	// wipes are owners' history wipes from the website (space_history.go).
@@ -261,6 +263,7 @@ func (s *Service) Close() {
 	s.autoPull.wg.Wait()
 	// The storage meter writes what changed before the database closes.
 	s.stopStorageMeter()
+	s.stopPacker()
 	s.databases.close()
 	if s.accounts != nil {
 		_ = s.accounts.store.Close()

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.157.0 - Busy spaces pack themselves (2026-12-26)
+
+Tier: Core (anyone running their own server meets the same growth). On top of 0.156.1.
+
+- **A space whose loose Git objects pass 64 MB is flagged for packing**, and one background worker packs flagged spaces one at a time (oldest flag first, 10 seconds apart, `git repack -d` at one thread and low priority), then measures the space again at once, so its limit and Settings show the smaller size straight away. Every version is kept. Past 20 packs a pack combines them into one. Each commit writes a fresh `.metatrash/files.json` (every file in the space) as a loose object, so a space with thousands of files grew by about a megabyte a change: in December 2026 a run of ~2,500 moves added 2.8 GB to one space in a day, which packs into about 50 MB, and the space hit its limit between nightly repacks.
+- The estimate of a space's loose objects comes from each full measurement (on start and daily) plus what each commit adds, so a busy space is packed soon after a restart too. A pack runs in the space's write queue: that space's writes wait for it (seconds at 64 MB). A nightly `git gc --auto` (Company `deploy/repack.sh`) can stay as a backstop.
+- **mtsync names a refused move as a move**: "moving a to b was refused by the space: ...", not "b was not uploaded". It is still kept and tried again like a refused upload.
+- Tests: `TestAutoPackPacksABusySpace`, `TestAutoPackCombinesPacks`, `TestAutoPackOneAtATime`. No schema, grant, configuration or dependency change.
+
 ## 0.156.1 - Tool titles inside the annotations too (2026-12-25)
 
 Tier: Core. On top of 0.156.0.

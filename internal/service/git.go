@@ -62,6 +62,9 @@ type repository struct {
 	// usage is what the space takes up (owned spaces, storage.go).
 	usage spaceUsage
 	quota repositoryBytes
+	// loose estimates what the repository's loose objects take up, for
+	// packing busy spaces (autopack.go).
+	loose atomic.Int64
 	// storageLimit is the owner's limit for an owned space in bytes, 0 for
 	// none (space_limit.go).
 	storageLimit atomic.Int64
@@ -471,6 +474,7 @@ func (r *repository) commitFilesLocked(ctx context.Context, old string, files ma
 	if err != nil {
 		return "", err
 	}
+	r.loose.Add(added)
 	if old == "" {
 		old = strings.Repeat("0", 40)
 	}
